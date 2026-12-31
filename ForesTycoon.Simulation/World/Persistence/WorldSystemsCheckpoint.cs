@@ -41,7 +41,8 @@ namespace ForesTycoon
             CheckpointGuard.NonNegative(s.FuelUsed, "vehicle fuel"); CheckpointGuard.NonNegative(s.Distance, "vehicle distance");
             result.FuelUsed = s.FuelUsed; result.Distance = s.Distance; result.Transit = s.Transit; result.TransitArrived = s.TransitArrived; result.Broken = s.Broken;
             if (s.Freight is { } freight) {
-                CheckpointGuard.Require(s.Transit && s.SourceTiles == null && s.Cargo > 0 && s.Cargo == MathF.Truncate(s.Cargo)
+                CheckpointGuard.Require((s.Transit ? s.SourceTiles == null : s.SourceTiles != null && s.State is VehicleTransportState.Loading or VehicleTransportState.Unloading)
+                    && Enum.IsDefined(freight.Leg) && freight.Units >= 0 && (freight.Leg == FreightLeg.Haul ? s.Cargo > 0 : s.Cargo == 0 && s.Transit) && s.Cargo == MathF.Truncate(s.Cargo)
                     && (uint)freight.Mill < (uint)tileCount && Enum.IsDefined(freight.Cargo) && freight.Cargo != IndustrySupply.Food, "industrial freight");
                 CheckpointGuard.NonNegative(freight.Fee, "freight charge");
                 CheckpointGuard.NonNegative(freight.Sale, "freight proceeds");

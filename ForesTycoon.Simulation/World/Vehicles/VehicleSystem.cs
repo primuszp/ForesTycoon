@@ -139,13 +139,17 @@ namespace ForesTycoon
             SmoothRoadDelays(deltaSeconds);
         }
 
+        // shortcut: one time for every load at every stand, make it a rule when loading needs balancing.
+        internal const double FreightTransferSeconds = 16;
+
         private void UpdateVehicle(Vehicle vehicle, double deltaSeconds)
         {
             {
                 vehicle.RoadState = RoadState; vehicle.Passage = Passage;
+                if (vehicle.Freight != null && vehicle.LocalCargo) { vehicle.AdvanceTransfer(deltaSeconds, FreightTransferSeconds); return; }
                 if (vehicle.FleetOwner?.Parking == true) { vehicle.Hold(); return; }
                 if(vehicle.RouteBlocked || vehicle.DockQueued || vehicle.Broken || BehaviorPause?.Invoke(vehicle)==true){vehicle.Hold();return;}
-                if (vehicle.AtDepotGate && vehicle.TrafficLimit > 0 && vehicle.FleetOwner.Home is {} depot) {
+                if (vehicle.AtDepotGate && vehicle.TrafficLimit > 0 && vehicle.FleetOwner?.Home is {} depot) {
                     bool align = vehicle.RoadRoute != null && TruckBay?.Invoke(vehicle.FleetOwner) is {} bay &&
                         Depot.RequiresReverse(vehicle, bay.Centre, bay.Yaw, bay.Tile);
                     if (!depot.Manoeuvre(deltaSeconds, false, truck: vehicle.FleetOwner, align: align)) {

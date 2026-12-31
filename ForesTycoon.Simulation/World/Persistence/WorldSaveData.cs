@@ -50,7 +50,10 @@ namespace ForesTycoon
         Bulldoze,
         DispatchCrew,
         PassingPlace,
-        PlaceParking
+        PlaceParking,
+        BuildLandingLoader,
+        BuildLandingSiding,
+        PlaceGameFixture
     }
 
     readonly record struct WorldCommandRecord(

@@ -40,6 +40,14 @@ public sealed class IndustrySourceTests
         Assert.Equal(limit, mine.SourceStock);
     }
 
+    /// <summary>What an order costs by the time it has arrived.</summary>
+    private static double Delivered(GameWorld world, IndustrySupply cargo)
+    {
+        double carried = world.Logistics.RunningCosts, bought = Order(world, cargo);
+        ContractLorryTests.Arrive(world);
+        return bought + world.Logistics.RunningCosts - carried;
+    }
+
     private static double Order(GameWorld world, IndustrySupply cargo)
     {
         double before = world.Expenses;
@@ -52,7 +60,7 @@ public sealed class IndustrySourceTests
     public void AContractComesFromAStockedSourceWithoutAPurchaseAndFromTheDepotOtherwise()
     {
         using var bare = Estate(ForestIndustry.PowerPlant, null);
-        double fromDepot = Order(bare, IndustrySupply.Coal);
+        double fromDepot = Delivered(bare, IndustrySupply.Coal);
         using var world = Estate(ForestIndustry.PowerPlant, ForestIndustry.CoalMine);
         var l = world.Logistics;
         var (mine, plant) = (l.SourceAt(Source), l.MillAt(Plant));
@@ -61,11 +69,11 @@ public sealed class IndustrySourceTests
         Assert.True(purchase > 0);
 
         mine.Output = load - 1; // not a whole load yet: the depot still supplies
-        Assert.Equal(fromDepot, Order(world, IndustrySupply.Coal), 9);
+        Assert.Equal(fromDepot, Delivered(world, IndustrySupply.Coal), 6);
         Assert.Equal((load, load - 1), (plant.Coal, mine.SourceStock));
 
         mine.Output = load;
-        Assert.True(Order(world, IndustrySupply.Coal) <= fromDepot - purchase + 1e-9);
+        Assert.True(Delivered(world, IndustrySupply.Coal) <= fromDepot - purchase + 1e-6);
         Assert.Equal((2 * load, 0), (plant.Coal, mine.SourceStock));
     }
 

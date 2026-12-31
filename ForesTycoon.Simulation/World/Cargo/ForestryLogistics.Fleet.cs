@@ -102,6 +102,9 @@ namespace ForesTycoon
     {
         internal int Id;
         internal Depot Home;
+        /// <summary>A tractor and semi-trailer without a crane: cheaper, but it needs a loader at the landing.</summary>
+        internal bool Craneless;
+        internal string Name => Craneless ? "Nyerges szerelvény" : "Rönkszállító";
         internal bool Manoeuvring => Id > 0 && Home?.Move.Truck == Id;
         internal bool Parking => Manoeuvring && Home.Move.Parking;
         internal TruckPhase Phase;
@@ -207,7 +210,7 @@ namespace ForesTycoon
                 vehicles = value;
                 if (value == null) return;
                 value.CountsDestinationReceipts = true;
-                value.BehaviorPause = v => { var truck = TruckOf(v); return truck != null && TruckWait(truck); };
+                value.BehaviorPause = v => { var truck = TruckOf(v); return truck != null && (TruckWait(truck) || AwaitsLoader(truck)); };
                 value.BehaviorRule = TruckRule;
                 value.BehaviorDepart = null; // Departure is entirely evaluated by loading.depart, including controller requests.
                 value.ForwarderAt = ForwarderAt;
@@ -218,7 +221,7 @@ namespace ForesTycoon
                 };
                 value.ServiceCars = ServiceCarPoints;
                 value.CarsOnRoad = ServiceCars;
-                value.SourceStock = v => AvailableFor(TruckOf(v));
+                value.SourceStock = v => TruckOf(v) is { } truck ? AvailableFor(truck) : v.CargoAmount;
             }
         }
 
@@ -289,9 +292,9 @@ namespace ForesTycoon
 
         internal void AddFleetVehicle(Depot depot, FleetVehicleType type)
         {
-            if (type == FleetVehicleType.Truck) {
+            if (type is FleetVehicleType.Truck or FleetVehicleType.Semi) {
                 int id = nextTruckId++;
-                Trucks.Add(new FleetTruck { Id = id, Home = depot, Upkeep = new VehicleUpkeep((uint)id * 2246822519u + 1) });
+                Trucks.Add(new FleetTruck { Id = id, Craneless = type == FleetVehicleType.Semi, Home = depot, Upkeep = new VehicleUpkeep((uint)id * 2246822519u + 1) });
             } else {
                 int id = nextMachineId++;
                 Machines.Add(new ForestMachine { Id = id, Kind = type == FleetVehicleType.Processor ? ForestMachineKind.Harvester : ForestMachineKind.Forwarder, Skidder = type == FleetVehicleType.Skidder,
@@ -299,7 +302,9 @@ namespace ForesTycoon
             }
         }
 
-        internal double PurchasePrice(FleetVehicleType type) => type == FleetVehicleType.FireTruck ? Tuning[Tune.FireTruckPrice] :
+        // Both follow the project's truck price: the crane is about a quarter of a timber truck, a used loader costs half of one.
+        internal double LoaderPrice => .5 * PurchasePrice(FleetVehicleType.Truck);
+        internal double PurchasePrice(FleetVehicleType type) => type == FleetVehicleType.Semi ? .75 * PurchasePrice(FleetVehicleType.Truck) : type == FleetVehicleType.FireTruck ? Tuning[Tune.FireTruckPrice] :
             type == FleetVehicleType.Skidder ? Tuning[Tune.SkidderPrice] : Gameplay.Evaluate(type switch {
             FleetVehicleType.Processor => "fleet.processorPrice", FleetVehicleType.Forwarder => "fleet.forwarderPrice",
             FleetVehicleType.Truck => "fleet.truckPrice", _ => throw new ArgumentOutOfRangeException(nameof(type)) });
@@ -376,6 +381,20 @@ namespace ForesTycoon
             !ServiceBooked(home);
         /// <summary>One workshop serves the hall and its lots.</summary>
         internal bool ServiceBooked(Depot home) => Machines.Exists(m => m.Home?.Site == home?.Site && m.Upkeep.ServiceBooked) || Trucks.Exists(t => t.Home?.Site == home?.Site && t.Upkeep.ServiceBooked);
+
+        /// <summary>One loader serves one truck at a time: the one it has got furthest with, then the lower number.</summary>
+        internal bool AwaitsLoader(FleetTruck truck)
+        {
+            int site = truck.Craneless ? Bay(truck) : -1;
+            if (site < 0) return false;
+            float done = Done(truck);
+            return Trucks.Exists(t => t != truck && t.Craneless && Bay(t) == site && t.Vehicle.Broken == false &&
+                (Done(t) > done || Done(t) == done && t.Id < truck.Id));
+
+            static int Bay(FleetTruck t) => t.Phase != TruckPhase.Working || t.Vehicle == null ? -1 : t.Vehicle.TransportState switch {
+                VehicleTransportState.Loading => t.Source.Tile, VehicleTransportState.Unloading => t.Destination, _ => -1 };
+            static float Done(FleetTruck t) => t.Vehicle.TransportState == VehicleTransportState.Loading ? t.Vehicle.CargoFill : 1 - t.Vehicle.CargoFill;
+        }
 
         private static FleetTruck TruckOf(Vehicle vehicle) => vehicle?.FleetOwner;
 

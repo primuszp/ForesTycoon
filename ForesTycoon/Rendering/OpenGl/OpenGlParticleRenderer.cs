@@ -12,11 +12,11 @@ namespace ForesTycoon.OpenGl
     /// </summary>
     internal sealed class OpenGlParticleRenderer : IParticleBackend
     {
-        // Particles per source by kind: Flame, Smoke, Ember, Dust.
-        private static readonly int[] perSource = { 16, 10, 8, 10 };
-        private static readonly bool[] additive = { false, false, true, false };
+        // Particles per source by kind: Flame, Smoke, Ember, Dust, Fume, Steam.
+        private static readonly int[] perSource = { 16, 10, 8, 10, 30, 20 };
+        private static readonly bool[] additive = { false, false, true, false, false, false };
         private readonly RenderResourceOwner owner = new();
-        private readonly List<ParticleSource>[] byKind = { new(), new(), new(), new() };
+        private readonly List<ParticleSource>[] byKind = { new(), new(), new(), new(), new(), new() };
         private float[] upload = Array.Empty<float>();
         private int program, vao, buffer;
         private bool disposed;
@@ -47,11 +47,12 @@ namespace ForesTycoon.OpenGl
                 GL.Uniform3(GlProgram.Uniform(program, "right"), right);
                 GL.Uniform3(GlProgram.Uniform(program, "up"), up);
                 GL.Uniform4(GlProgram.Uniform(program, "wind_time_metre"), wind.X, wind.Y, seconds % 4096, WorldScale.MetresToWorld);
+                GL.Uniform3(GlProgram.Uniform(program, "daylight"), Daylight.Current.SkyTint);
                 GL.BindVertexArray(vao); GL.BindBuffer(BufferTarget.ArrayBuffer, buffer);
                 GL.BufferData(BufferTarget.ArrayBuffer, at * sizeof(float), upload, BufferUsageHint.StreamDraw);
                 using (RenderDevice.CreateStateScope().Enable(RenderCapability.DepthTest).Disable(RenderCapability.CullFace).AlphaBlend().DepthWrite(false)) {
                     // Smoke and dust first (they sit behind the flames), then the glowing kinds additively on top.
-                    foreach (int kind in new[] { 1, 3, 0, 2 }) {
+                    foreach (int kind in new[] { 1, 4, 5, 3, 0, 2 }) {
                         int start = 0; for (int k = 0; k < kind; k++) start += byKind[k].Count;
                         int count = byKind[kind].Count;
                         if (count == 0) continue;
@@ -83,12 +84,12 @@ namespace ForesTycoon.OpenGl
 layout(location=0) in vec4 anchor;   // xyz position, w radius
 layout(location=1) in vec4 source;   // intensity, seed, age, kind
 uniform mat4 camera;
-uniform vec3 right, up;
+uniform vec3 right, up, daylight;
 uniform vec4 wind_time_metre;
 uniform int per_source;
 out vec2 uv;
 out vec4 look;   // rgb colour, a opacity
-out float soft;
+out float soft, round_;
 float hash(float n){ return fract(sin(n) * 43758.5453); }
 void main(){
     const vec2 corners[6] = vec2[6](vec2(-1,-1),vec2(1,-1),vec2(1,1),vec2(-1,-1),vec2(1,1),vec2(-1,1));
@@ -98,7 +99,7 @@ void main(){
     float h1 = hash(seed * 1.31 + i * 7.7), h2 = hash(seed * 2.17 + i * 3.1), h3 = hash(seed * 0.73 + i * 5.3);
     vec2 scatter = (vec2(h1, h2) * 2 - 1) * anchor.w;
     vec2 wind = wind_time_metre.xy;
-    vec3 at = anchor.xyz; float size = 1; soft = 0.55;
+    vec3 at = anchor.xyz; float size = 1; soft = 0.55; round_ = 0;
     // Sizes and heights are in metres (m = world units per metre), so the effects keep the diorama scale.
     float m = wind_time_metre.w;
     if (kind == 0) {          // flame tongue: licks upward, narrows, deep orange to red to clear
@@ -121,6 +122,16 @@ void main(){
         size = 0.18 * m;
         look = vec4(1, .55 + .3 * h3, .15, (1 - life) * heat);
         soft = 0.0;
+    } else if (kind >= 4) {   // smoke of a chimney, steam of a cooling tower: evenly spaced puffs that swell and bend with the wind
+        bool steam = kind == 5;
+        float life = fract(t * (steam ? 0.05 : 0.042) + (i + h1 * 0.6) / float(per_source));
+        float reach = 1.6 * anchor.w + 5 * m;
+        at.z += (steam ? 3.2 : 7.0) * reach * pow(life, 1.25);
+        at.xy += (wind * 2.5 + vec2(5, 1.75)) * m * pow(life, 1.8) * (steam ? 1.6 : 2.4) + (vec2(h2, h3) - 0.5) * anchor.w * (0.5 + 3 * life);
+        size = mix(anchor.w * 1.05, reach, life) * (0.85 + 0.3 * h2);
+        float grey = steam ? 0.96 : mix(0.30, 0.66, sqrt(life));
+        look = vec4(vec3(grey, grey * 0.99, grey * 0.98) * daylight, smoothstep(0, 0.03, life) * pow(1 - life, 1.3) * heat * (steam ? 0.65 : 0.7));
+        soft = 0.15; round_ = 0.1;
     } else {                  // dust of a falling stem: a low ring that spreads and settles
         float life = clamp(source.z / 3, 0, 1);
         float angle = i / float(per_source) * 6.2832 + h1;
@@ -132,13 +143,13 @@ void main(){
 }", @"#version 330 core
 in vec2 uv;
 in vec4 look;
-in float soft;
+in float soft, round_;
 out vec4 output_color;
 void main(){
     float r = length(uv);
     float alpha = look.a * (1 - smoothstep(soft, 1, r));
     if (alpha < 0.004) discard;
-    output_color = vec4(look.rgb, alpha);
+    output_color = vec4(look.rgb * (1 + round_ * uv.y), alpha);
 }");
             vao = GL.GenVertexArray(); buffer = GL.GenBuffer();
             GL.BindVertexArray(vao); GL.BindBuffer(BufferTarget.ArrayBuffer, buffer);

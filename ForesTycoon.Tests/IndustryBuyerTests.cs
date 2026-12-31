@@ -32,6 +32,7 @@ public sealed class IndustryBuyerTests
         var l = world.Logistics;
         var merchant = l.MillAt(Buyer);
         Assert.Equal((ForestIndustry.Sawmill, null, true), (merchant.Buys, merchant.Product, merchant.Trades));
+        Assert.True(merchant.Running); // Its crane works although it makes nothing.
         Assert.Null(l.SourceAt(Buyer));
         Assert.False(merchant.TakesWood);
         Assert.DoesNotContain(Enum.GetValues<IndustrySupply>(), merchant.Accepts);
@@ -48,6 +49,8 @@ public sealed class IndustryBuyerTests
         int load = bare.Logistics.ContractSize;
         bare.Logistics.Mills[0].Output = load;
         Sell(bare);
+        Assert.Equal(0, bare.Logistics.Income); // paid when the lorry is there
+        ContractLorryTests.Arrive(bare);
         double atDepot = bare.Logistics.Income;
         Assert.True(atDepot > 0);
 
@@ -56,13 +59,13 @@ public sealed class IndustryBuyerTests
         var (plant, merchant) = (l.MillAt(Plant), l.MillAt(Buyer));
         plant.Output = 2 * load;
         merchant.Output = load - 1; // not enough demand for a whole load: the depot buys
-        Sell(world);
-        Assert.Equal(atDepot, l.Income, 9);
+        Sell(world); ContractLorryTests.Arrive(world);
+        Assert.Equal(atDepot, l.Income, 6);
         Assert.Equal(load - 1, merchant.SourceStock);
 
         merchant.Output = load;
-        Sell(world);
-        Assert.Equal(atDepot * (1 + ForestryLogistics.BuyerPremium), l.Income, 9);
+        Sell(world); ContractLorryTests.Arrive(world);
+        Assert.Equal(atDepot * (1 + ForestryLogistics.BuyerPremium), l.Income, 6);
         Assert.Equal((2L * load, 0), (plant.Shipped, merchant.SourceStock));
     }
 

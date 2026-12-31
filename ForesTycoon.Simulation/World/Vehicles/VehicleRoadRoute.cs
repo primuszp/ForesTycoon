@@ -17,10 +17,13 @@ namespace ForesTycoon
         internal RoadSurface Surface { get; init; } = RoadSurface.Gravel;
         /// <summary>Tiles with a single lane, where a truck drives in the middle.</summary>
         internal bool[] SingleLane { get; set; }
+        /// <summary>Tiles of a receiving lane: one-way, so a truck drives in the middle and always stops on the same line.</summary>
+        private bool[] oneWay;
 
         internal System.Collections.Generic.IEnumerable<int> RefreshLanesWork(TerrainMap map, int[] route)
         {
             SingleLane ??= new bool[route.Length];
+            oneWay = Array.Exists(route, map.IsLaneTile) ? Array.ConvertAll(route, map.IsLaneTile) : null;
             for (int i = 0; i < route.Length; i++) {
                 yield return 1;
                 SingleLane[i] = !map.IsRoadTile(route[i]) || !map.GetRoadPaving(route[i]).TwoLanes() && !map.HasPassingWidth(route[i]);
@@ -39,6 +42,7 @@ namespace ForesTycoon
         {
             var centers = new Vector3[route.Length];
             var gradients = new Vector2[route.Length];
+            bool shifted = false;
             for (int i = 0; i < route.Length; i++)
             {
                 yield return 1;
@@ -46,18 +50,22 @@ namespace ForesTycoon
                     throw new ArgumentException("Vehicle route contains disconnected network tiles.", nameof(route));
                 if (!map.TryGetNetworkSurface(route[i], out centers[i], out gradients[i]))
                     throw new ArgumentException("Vehicle route contains a missing road tile.", nameof(route));
+                var shift = map.LaneShift(route[i]);
+                shifted |= shift != default;
+                centers[i].Xy += shift;
             }
-            result.Value = new VehicleRoadRoute(centers, gradients);
+            // Beside a stand the first two centres do not measure a tile.
+            result.Value = new VehicleRoadRoute(centers, gradients, shifted ? map.TileWidth : 0);
             foreach (int unit in result.Value.RefreshLanesWork(map, route)) yield return unit;
         }
 
-        public VehicleRoadRoute(Vector3[] centers, Vector2[] gradients)
+        public VehicleRoadRoute(Vector3[] centers, Vector2[] gradients, float tileLength = 0)
         {
             if (centers == null || centers.Length < 1 || gradients?.Length != centers.Length)
                 throw new ArgumentException("Road geometry needs matching centers and gradients.");
             this.centers = (Vector3[])centers.Clone();
             this.gradients = (Vector2[])gradients.Clone();
-            TileLength = centers.Length == 1 ? 1 : (centers[1] - centers[0]).Xy.Length;
+            TileLength = centers.Length == 1 ? 1 : tileLength > 0 ? tileLength : (centers[1] - centers[0]).Xy.Length;
             if (TileLength < 0.001f) throw new ArgumentException("Road centers must be distinct.");
             bendStart = new int[centers.Length];
             bendEnd = new int[centers.Length];
@@ -143,6 +151,11 @@ namespace ForesTycoon
                 double a = SingleLane[i] ? 1 : 0, b = SingleLane[j] ? 1 : 0, t = Math.Clamp(d - i, 0, 1);
                 double open = Math.Clamp((Math.Min(d, Last - d) - 2.5) / 2, 0, 1);
                 own = 1 - (a + (b - a) * t * t * (3 - 2 * t)) * open * open * (3 - 2 * open) * (1 - Math.Clamp(meeting, 0, 1));
+            }
+            if (oneWay != null) {
+                int i = Math.Clamp((int)Math.Floor(d), 0, Last), j = Math.Min(i + 1, Last);
+                double a = oneWay[i] ? 1 : 0, b = oneWay[j] ? 1 : 0, t = Math.Clamp(d - i, 0, 1);
+                own *= 1 - (a + (b - a) * t * t * (3 - 2 * t));
             }
             float right = (float)(blend * (own * (1 - passing) - passing)) * ((leg & 1) == 0 ? 1 : -1);
             // The bay fixes both end poses even with a corner one tile away.

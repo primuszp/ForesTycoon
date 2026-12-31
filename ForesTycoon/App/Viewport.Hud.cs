@@ -303,6 +303,11 @@ namespace ForesTycoon
                 case TerrainEditTool.PlaceStack:
                 case TerrainEditTool.RemoveStack:
                     HudTheme.IconText(GameIcon.Timber, $"{world.Logistics.Stacks.Count} sarang");
+                    if (interaction.ActiveTool != TerrainEditTool.PlaceStack) break;
+                    bool siding = interaction.LandingSiding;
+                    if (ImGui.Checkbox("Kitérővel", ref siding)) world.Graphics.SidingPreview = interaction.LandingSiding = siding;
+                    if (ImGui.IsItemHovered()) ImGui.SetTooltip("Saját egyirányú út a rakodó előtt: a kocsik nem a közúton állva rakodnak, és nem fordulnak meg. A már meglévő, út menti rakodóra kattintva az kap kitérőt.");
+                    if (siding) PlainText.Wrapped(world.SidingPrice(world.HoveredTileId) is { } price ? $"Kitérős rakodó ide: {price:N0} eFt. A rakodó egy csempével hátrébb kerül az úttól." : SimulationWorld.NoSiding);
                     break;
                 case TerrainEditTool.ThinForest:
                     int percent = interaction.ThinningPercent;
@@ -339,14 +344,22 @@ namespace ForesTycoon
                         }
                         Flag("Fák", BulldozeFilter.Trees); Flag("Utak", BulldozeFilter.Roads); Flag("Nyomok", BulldozeFilter.SkidTrails);
                         Flag("Sarangok", BulldozeFilter.Stacks); Flag("Sín", BulldozeFilter.Rails);
-                        Flag("Üzemek", BulldozeFilter.Mills); Flag("Telephelyek", BulldozeFilter.Depots); Flag("Erdészetek", BulldozeFilter.Offices);
+                        Flag("Üzemek", BulldozeFilter.Mills); Flag("Telephelyek", BulldozeFilter.Depots); Flag("Erdészetek", BulldozeFilter.Offices); Flag("Magaslesek, etetők", BulldozeFilter.GameFixtures);
                         ImGui.NewLine();
                         interaction.BulldozeFilter = filter;
                         PlainText.Disabled($"Húzással jelölj ki téglalapot · {world.Tuning[Tune.BulldozeCostPerTile]:N0} eFt/csempe · a fa a terület melletti sarangra kerül · az utolsó telephellyel a járművei is elvesznek · nem vonható vissza");
                         break;
                     }
+                case TerrainEditTool.PlaceGameFixture:
+                    foreach (var kind in Enum.GetValues<GameFixture>()) {
+                        if (ImGui.RadioButton($"{kind.Label()} · {kind.Price():N0} eFt", interaction.GameFixture == kind)) world.Graphics.GameFixture = interaction.GameFixture = kind;
+                        if (kind < GameFixture.SaltLick) ImGui.SameLine();
+                    }
+                    PlainText.Disabled((world.HoveredTileId >= 0 ? world.Logistics.GameFixtureProblem(world.HoveredTileId) : null)
+                        ?? "Fátlan csempére állítható · Tab: forgatás 90°-kal · az etető és a sózó mellett a vad mindig talál táplálékot, ezért ott marad");
+                    break;
                 case TerrainEditTool.PlaceForestryOffice:
-                    HudTheme.IconText(GameIcon.Office, $"2×2 sík, száraz, út mellett · {world.Tuning[Tune.ForestryOfficePrice]:N0} eFt");
+                    HudTheme.IconText(GameIcon.Office, $"2×2 sík, száraz, út mellett · {world.Tuning[Tune.ForestryOfficePrice]:N0} eFt · Tab: másik út felé fordítás");
                     ForestryOfficePanel.Draw(world, FollowCar);
                     break;
                 case TerrainEditTool.SendVehicle:
@@ -364,6 +377,13 @@ namespace ForesTycoon
                             if ((!owned || kind != ForestIndustry.EstateSawmill) && ImGui.Selectable(kind.Label(), interaction.Industry == kind)) interaction.Industry = kind;
                         ImGui.EndCombo();
                     }
+                    world.Graphics.PlantSide = interaction.Industry.PlotSide();
+                    PlainText.Disabled($"{interaction.Industry.PlotSide()}×{interaction.Industry.PlotSide()} sík, száraz csempe kell hozzá · Tab: forgatás 90°-kal");
+                    int faces = world.PlantLane(world.HoveredTileId, interaction.Industry.PlotSide(), interaction.Front);
+                    PlainText.Wrapped(faces > 0 && interaction.Front > 0 && faces != interaction.Front
+                        ? "Így csak a közút felé nézhet. A forgatáshoz a telek körül is kell egy sor üres, sík csempe a fogadóútnak."
+                        : faces > 0 ? "Saját fogadóúttal épül: a kocsik nem a közúton rakodnak."
+                        : $"Itt fogadóút nélkül épülne, a kocsik a közúton állnának. Hagyj az út mellett egy sor üres, sík csempét, {interaction.Industry.PlotSide() + 2} csempe hosszan.");
                     break;
                 case TerrainEditTool.TendPlantation:
                     break;
@@ -471,7 +491,7 @@ namespace ForesTycoon
 
         // A building or landing click answers at the pointer too: the refusal used to stand only in the fleet panels.
         private (int Tile, int Count)? placed, trailAsked;
-        private int PlacedCount() => world.Logistics.Mills.Count + world.Logistics.Depots.Count + world.Logistics.Offices.Count + world.Logistics.Stacks.Count;
+        private int PlacedCount() => world.Logistics.Mills.Count + world.Logistics.Depots.Count + world.Logistics.Offices.Count + world.Logistics.Stacks.Count + world.Logistics.GameFixtures.Count;
 
         // The crew order answers on screen too: what went out, or what is missing (a trail, a free machine).
         private int? crewAsked;
@@ -785,7 +805,7 @@ namespace ForesTycoon
                 TruckPhase.ToHome => ("hazafelé tart", HudTheme.Muted),
                 _ => truck.HomeRequested ? ("hazahívva: leadja a rakományt", HudTheme.AmberAccent) : VehicleStatus(vehicle)
             };
-            HudTheme.IconText(GameIcon.Truck, $"Rönkszállító #{truck.Id}");
+            HudTheme.IconText(GameIcon.Truck, $"{truck.Name} #{truck.Id}");
             ImGui.SameLine();
             StatusLine(truck.Upkeep, truck.Phase == TruckPhase.Parked, state, color);
             if (vehicle != null && truck.Phase == TruckPhase.Working) CargoBar(vehicle);
@@ -842,6 +862,7 @@ namespace ForesTycoon
             return vehicle.TransportState switch
             {
                 VehicleTransportState.Waiting => (WaitReason(vehicle), HudTheme.AmberAccent),
+                _ when vehicle.FleetOwner is { } unit && world.Logistics.AwaitsLoader(unit) => ("A rakodógépre vár", HudTheme.AmberAccent),
                 VehicleTransportState.Loading => ("Rakodik", HudTheme.Info),
                 VehicleTransportState.Unloading => ("Lerakodik", HudTheme.Info),
                 VehicleTransportState.Returning => ("Üres visszaút", HudTheme.Muted),
@@ -1459,7 +1480,7 @@ namespace ForesTycoon
             HudTheme.KeyValue("Q / W / E / R / T", "Megfigyel / Gondoz / Termel / Épít / Szállít");
             HudTheme.KeyValue("1 – 8", "eszközök közvetlenül");
             HudTheme.KeyValue("Esc", "mégse, útlánc vége, vagy vissza a vizsgálathoz");
-            HudTheme.KeyValue("Tab", "út- vagy sínszakasz kanyarjának fordítása, telephely forgatása");
+            HudTheme.KeyValue("Tab", "út- vagy sínszakasz kanyarjának fordítása, épület forgatása");
             HudTheme.KeyValue("B", "buldózer");
             HudTheme.KeyValue("I", "infó: a kurzor alatti csempe adatai");
             HudTheme.KeyValue("P", "erdőrészletek a terepen: be / ki");

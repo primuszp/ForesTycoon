@@ -13,7 +13,7 @@ internal sealed class WorldPresentationFrame
     private readonly List<ActorSoundSample> emitters = new();
     internal IReadOnlyList<ActorSoundSample> Emitters => emitters;
     internal TerrainMap Map { get; private set; }
-    internal TimberInventory Timber { get; private set; }
+    internal TimberInventory Timber { get; set; }
     internal PresentationProfile Profile { get; private set; }
     internal GameTuning Tuning { get; private set; }
     internal EnvironmentSample Environment { get; private set; }

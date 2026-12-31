@@ -20,14 +20,15 @@ internal enum BulldozeFilter
     Mills = 32,
     Depots = 64,
     Rails = 128,
-    All = Trees | Roads | SkidTrails | Stacks | Offices | Mills | Depots | Rails
+    GameFixtures = 256,
+    All = Trees | Roads | SkidTrails | Stacks | Offices | Mills | Depots | Rails | GameFixtures
 }
 
 /// <summary>What one bulldozer stroke would remove.</summary>
 internal sealed record BulldozePlan(int[] Area, int[] Trees, int[] Roads, int[] SkidTrails, int[] Stacks, ForestryOffice[] Offices,
-    Sawmill[] Mills, Depot[] Depots, int[] Rails, float Timber, float Stored, double Cost)
+    Sawmill[] Mills, Depot[] Depots, int[] Rails, int[] GameFixtures, float Timber, float Stored, double Cost)
 {
-    internal int Tiles => Trees.Concat(Roads).Concat(SkidTrails).Concat(Stacks).Concat(Rails).Concat(Offices.SelectMany(o => o.Footprint))
+    internal int Tiles => Trees.Concat(Roads).Concat(SkidTrails).Concat(Stacks).Concat(Rails).Concat(GameFixtures).Concat(Offices.SelectMany(o => o.Footprint))
         .Concat(Mills.SelectMany(m => m.Footprint)).Concat(Depots.SelectMany(d => d.Footprint)).Distinct().Count();
     internal bool FacilityGone(int tile) => Stacks.Contains(tile) || Mills.Any(m => m.TileId == tile) || Depots.Any(d => d.TileId == tile);
     internal bool Cleared(int tile) => Roads.Contains(tile) || SkidTrails.Contains(tile);
@@ -53,7 +54,7 @@ partial class SimulationWorld
         var tiles = area.AsSpan(0, count).ToArray();
         var l = Logistics;
         var trees = new List<int>(); var roads = new List<int>(); var trails = new List<int>(); var stacks = new List<int>();
-        var offices = new HashSet<ForestryOffice>(); var mills = new HashSet<Sawmill>(); var depots = new HashSet<Depot>(); var rails = new List<int>();
+        var offices = new HashSet<ForestryOffice>(); var mills = new HashSet<Sawmill>(); var depots = new HashSet<Depot>(); var rails = new List<int>(); var fixtures = new List<int>();
         float timber = 0, stored = 0;
         foreach (int id in tiles) {
             if (filter.HasFlag(BulldozeFilter.Trees) && forest.HasPhysicalObjects(id)) {
@@ -61,16 +62,17 @@ partial class SimulationWorld
                 if (forest.IndividualTrees.TryGet(id, out var patch))
                     for (int i = 0; i < patch.Count; i++) timber += ForestTree.Volume(patch.Trees[i].At(forest.ForestYear));
             }
-            if (filter.HasFlag(BulldozeFilter.Roads) && map.IsRoadTile(id)) roads.Add(id);
+            if (filter.HasFlag(BulldozeFilter.Roads) && map.IsRoadTile(id) && !map.IsLaneTile(id)) roads.Add(id); // a plant's lane goes with the plant
             if (filter.HasFlag(BulldozeFilter.SkidTrails) && map.IsSkidTrail(id)) trails.Add(id);
             if (filter.HasFlag(BulldozeFilter.Stacks) && l.StackAt(id) is { } stack) { stacks.Add(id); stored += stack.Volume; }
             if (filter.HasFlag(BulldozeFilter.Offices) && l.OfficeAt(id) is { } office) offices.Add(office);
             if (filter.HasFlag(BulldozeFilter.Mills) && l.MillAt(id) is { } mill) mills.Add(mill);
             if (filter.HasFlag(BulldozeFilter.Depots) && l.DepotAt(id) is { } depot) depots.Add(depot);
             if (filter.HasFlag(BulldozeFilter.Rails) && map.IsRail(id)) rails.Add(id);
+            if (filter.HasFlag(BulldozeFilter.GameFixtures) && l.GameFixtures.ContainsKey(id)) fixtures.Add(id);
         }
         var plan = new BulldozePlan(tiles, trees.ToArray(), roads.ToArray(), trails.ToArray(), stacks.ToArray(), offices.ToArray(),
-            mills.ToArray(), depots.ToArray(), rails.ToArray(), timber, stored, 0);
+            mills.ToArray(), depots.ToArray(), rails.ToArray(), fixtures.ToArray(), timber, stored, 0);
         return plan with { Cost = plan.Tiles * Tuning[Tune.BulldozeCostPerTile] };
     }
 
@@ -126,6 +128,7 @@ partial class SimulationWorld
         foreach (var depot in plan.Depots.Where(d => d.Hall == null)) disasters.LoseHome(depot, Logistics);
         if (plan.Rails.Length > 0) notes.Add($"{plan.Rails.Length} síncsempe");
         if (plan.Stacks.Length > 0) notes.Add($"{plan.Stacks.Length} sarang" + (plan.Stored > 0 ? $" ({plan.Stored:F1} m³ átrakva)" : ""));
+        if (plan.GameFixtures.Length > 0) { Logistics.RemoveGameFixtures(plan.GameFixtures); notes.Add($"{plan.GameFixtures.Length} vadgazdálkodási létesítmény"); }
         if (plan.Mills.Length > 0) notes.Add($"{plan.Mills.Length} üzem");
         int halls = plan.Depots.Count(d => d.Hall == null);
         if (halls > 0) notes.Add($"{halls} telephely");

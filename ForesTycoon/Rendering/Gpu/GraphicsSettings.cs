@@ -28,7 +28,9 @@
         internal bool Lighting = true;
         internal bool Shadows = true;
         [System.NonSerialized] internal TerrainEditTool BuildingPreview;
-        [System.NonSerialized] internal int BuildingFront;
+        [System.NonSerialized] internal int BuildingFront, PlantSide = 2;
+        [System.NonSerialized] internal bool SidingPreview;
+        [System.NonSerialized] internal ForesTycoon.Rules.GameFixture GameFixture;
         // Transient map view of the management lenses: trees hidden (their floor patch stays), so the tinted tiles show.
         internal bool HideTrees;
         [System.NonSerialized] internal bool ProjectCrownContours;

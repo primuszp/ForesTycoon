@@ -6,6 +6,7 @@ namespace ForesTycoon
     {
         private float RouteCost(string kind, int id, float cargo, float capacity, int from, int to, float unused)
         {
+            if (terrain.AgainstLane(from, to)) return float.PositiveInfinity;
             double surface = terrain.RouteSurface(to), damage = terrain.RouteDamage(to);
             var inputs = new LogisticsInputs(MachineCargo: cargo, MachineCapacity: capacity, RouteDamage: damage, RouteSurface: surface, RouteFrom: from, RouteTo: to);
             if (rules.Evaluate(Behaviors, "route.allow", kind, (ulong)id, inputs) < .5) return float.PositiveInfinity;

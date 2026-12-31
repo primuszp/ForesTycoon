@@ -179,7 +179,7 @@ namespace ForesTycoon
                     if (Logistics.TreatmentAt(anchor) != plan) SceneProblems.Add(Logistics.Status);
                 }
             }
-            if (scenario.Roads.Count + scenario.PassingPlaces.Count + scenario.Sawmills.Count + scenario.Depots.Count + scenario.Railways.Count == 0) yield break;
+            if (scenario.Roads.Count + scenario.PassingPlaces.Count + scenario.Sawmills.Count + scenario.Depots.Count + scenario.Railways.Count + (scenario.Sidings?.Count ?? 0) + (scenario.GameFixtures?.Count ?? 0) == 0) yield break;
             string status = Logistics?.Status;
             // Timber felled for a road is stacked beside it: not where a later road, trail or building of the scene goes.
             var reserved = new HashSet<int>();
@@ -187,7 +187,8 @@ namespace ForesTycoon
                 foreach (var step in map.RoadPlanSteps(map.Tiles[road.From], map.Tiles[road.To])) { reserved.Add(step.TileId); yield return 1; }
             foreach (int tile in scenario.Sawmills.Concat(scenario.Depots)) {
                 yield return 1;
-                if (map.TryGetBuildingFootprint(tile, scenario.Depots.Contains(tile) ? Depot.Side : 2, out var footprint, out _)) reserved.UnionWith(footprint);
+                if (map.TryGetBuildingFootprint(tile, scenario.Depots.Contains(tile) ? Depot.Side : scenario.IndustryKinds.GetValueOrDefault(tile).PlotSide(), out var footprint, out _)
+                    || map.TryGetBuildingFootprint(tile, 2, out footprint, out _)) reserved.UnionWith(footprint);
             }
             foreach (var road in scenario.Roads.Where(r => r.Surface != "SkidTrail")) {
                 var surface = Enum.Parse<RoadPaving>(road.Surface);
@@ -207,13 +208,21 @@ namespace ForesTycoon
             }
             foreach (int tile in scenario.Sawmills) {
                 var placed = new WorkResult<bool>();
-                if (Logistics != null) foreach (int unit in Logistics.PlaceMillWork(tile, placed, scenario.IndustryKinds.GetValueOrDefault(tile))) yield return unit;
+                if (Logistics != null) foreach (int unit in Logistics.PlaceMillWork(tile, placed, scenario.IndustryKinds.GetValueOrDefault(tile), front: scenario.BuildingFronts?.GetValueOrDefault(tile) ?? 0)) yield return unit;
+                // Scenes drawn before the big plants had big plots may have room for a small one only.
+                if (Logistics != null && !placed.Value) foreach (int unit in Logistics.PlaceMillWork(tile, placed, scenario.IndustryKinds.GetValueOrDefault(tile), side: 2)) yield return unit;
                 if (!placed.Value) SceneProblems.Add($"{scenario.IndustryKinds.GetValueOrDefault(tile).Label()} #{tile}: {Logistics?.Status ?? "nincs logisztika."}");
             }
             foreach (int tile in scenario.Depots) {
                 var placed = new WorkResult<bool>();
-                if (Logistics != null) foreach (int unit in Logistics.PlaceDepotWork(tile, placed)) yield return unit;
+                if (Logistics != null) foreach (int unit in Logistics.PlaceDepotWork(tile, placed, front: scenario.BuildingFronts?.GetValueOrDefault(tile) ?? 0)) yield return unit;
                 if (!placed.Value) SceneProblems.Add($"Telephely #{tile}: {Logistics?.Status ?? "nincs logisztika."}");
+            }
+            foreach (int tile in scenario.Sidings ?? []) {
+                yield return 1;
+                if (Logistics?.FindSiding(tile) is not { } plan) { SceneProblems.Add($"Kitérős rakodó #{tile}: {NoSiding}"); continue; }
+                foreach (int unit in forest.ClearTerrainTilesWork([.. plan.Tiles, plan.Landing])) yield return unit;
+                foreach (int unit in Logistics.BuildSidingWork(tile, plan)) yield return unit;
             }
             foreach (var rail in scenario.Railways) {
                 var plan = new WorkResult<RailPlan>();
@@ -226,6 +235,13 @@ namespace ForesTycoon
             }
             foreach (var passing in scenario.PassingPlaces)
                 foreach (int unit in PassingPlaceWork(passing.From, passing.To, false, startingEstate: true)) yield return unit;
+            foreach (var (tile, fixture) in scenario.GameFixtures ?? new()) {
+                yield return 1;
+                if (Logistics == null) break;
+                if (map.IsNetworkTile(tile) || !map.CanCarrySkidTrail(tile)) { SceneProblems.Add($"{fixture.Kind.Label()} #{tile}: {Logistics.GameFixtureProblem(tile)}"); continue; }
+                foreach (int unit in forest.ClearTerrainTilesWork([tile])) yield return unit;
+                Logistics.PlaceGameFixture(tile, fixture);
+            }
             if (Logistics != null) Logistics.Status = status;
         }
 

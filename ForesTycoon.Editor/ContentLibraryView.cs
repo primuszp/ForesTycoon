@@ -17,7 +17,7 @@ internal sealed class ContentLibraryView(PresentationSession session, EditorPage
     private static readonly (string Key, string Name)[] Machines = { ("harvester", "Harveszter"), ("forwarder", "Forwarder") };
 
     private int group;
-    private string filter = "", selected, error;
+    private string filter = "", selected, error, clip;
     private string[] files;
     private AnimatedGlbModel model;
     private AnimatedGlbModel.Pose pose;
@@ -70,7 +70,7 @@ internal sealed class ContentLibraryView(PresentationSession session, EditorPage
 
     private void Clear()
     {
-        StopAudio(); renderer?.Dispose(); renderer = null; model = null; pose = null; selected = null; error = null;
+        StopAudio(); renderer?.Dispose(); renderer = null; model = null; pose = null; selected = null; error = null; clip = null;
         if (texture != 0) { PanelPicture.Delete(texture); texture = 0; }
     }
 
@@ -125,6 +125,7 @@ internal sealed class ContentLibraryView(PresentationSession session, EditorPage
     {
         try {
             renderer ??= new(model);
+            pose.Evaluate(clip, ImGui.GetTime());
             Vector3 size = high - low; float scale = 2 / Math.Max(size.Length, 1e-6f);
             Matrix4 camera = Matrix4.CreateTranslation(-(low + high) * .5f) * Matrix4.CreateScale(scale) * Matrix4.CreateRotationZ(yaw)
                 * Matrix4.CreateRotationX(pitch - MathF.PI / 2) * Matrix4.CreateOrthographic(2.1f * PreviewTarget.Width / PreviewTarget.Height / zoom, 2.1f / zoom, -10, 10);
@@ -150,6 +151,12 @@ internal sealed class ContentLibraryView(PresentationSession session, EditorPage
             EditorStyle.Fact("Animáció", model.Clips.Count == 0 ? "nincs" : string.Join(", ", model.Clips.Keys));
             ImGui.EndTable();
         }
+        ImGui.SetNextItemWidth(200);
+        if (model.Clips.Count > 0 && ImGui.BeginCombo("Lejátszás", clip ?? "áll")) {
+            if (ImGui.Selectable("áll", clip == null)) clip = null;
+            foreach (string name in model.Clips.Keys) if (ImGui.Selectable($"{name}  ({model.Clips[name].Duration:0.#} s)", name == clip)) clip = name;
+            ImGui.EndCombo();
+        }
         EditorStyle.Section("Szerep");
         MachineRoles();
         SceneRoles();
@@ -162,8 +169,8 @@ internal sealed class ContentLibraryView(PresentationSession session, EditorPage
         if (ImGui.BeginCombo("##library-role", "Válassz épületet vagy járművet")) {
             foreach (var (key, name) in SceneModels.Roles) {
                 string file = Path.GetFileName(selected);
-                if (key == SceneModels.TruckCab && file is not ("truck_001.glb" or "truck_002.glb" or "truck_003.glb" or "truck_004.glb")) continue;
-                if (key == SceneModels.TruckTrailer && file is not ("truck_trailer_001.glb" or "truck_trailer_004.glb")) continue;
+                if (key == SceneModels.TruckCab && file is not ("truck_001.glb" or "truck_002.glb" or "truck_003.glb" or "truck_004.glb" or "truck-tractor.glb")) continue;
+                if (key == SceneModels.TruckTrailer && file is not ("truck_trailer_001.glb" or "truck_trailer_004.glb" or "semi-log.glb")) continue;
                 if (ImGui.Selectable($"{name}  ({(bound.TryGetValue(key, out var now) ? Path.GetFileName(now.File) : "alap")})", now?.File == selected)) Bind(key, name, new() { File = selected });
             }
             ImGui.EndCombo();

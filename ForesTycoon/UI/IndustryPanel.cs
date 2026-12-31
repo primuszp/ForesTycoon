@@ -55,13 +55,13 @@ internal static class IndustryPanel
                 ? "A térképi forrásüzemből jön, ha út vezet onnan: beszerzési ára nincs, csak a fuvardíj."
                 : "Szerződéses közúti ellátás a telephelyről. A beszerzési árat és a fuvardíjat a szabályprojekt számolja.");
         }
-        if (mill.Kind == ForestIndustry.PaperMill || mill.Works != null) {
+        if (mill.Kind != ForestIndustry.EstateSawmill && !mill.Trades) {
             ImGui.TextUnformatted($"Átadott késztermék {stock.Shipped} · egyenleg {world.Balance:F1} eFt");
             PlainText.Wrapped($"Beszerzés {stock.Accounts.Purchases:F1} · kifizetett fuvardíj {stock.Accounts.Freight:F1} · értékesítés {stock.Accounts.Sales:F1} eFt");
             foreach (var (id, load) in inventory.Trucks) {
-                if (load.Freight is not { } order || order.Mill != mill.TileId) continue;
+                if (load.Freight is not { Leg: not FreightLeg.Leave } order || order.Mill != mill.TileId) continue;
                 string name = order.Cargo == IndustrySupply.Export ? product : CargoName(order.Cargo);
-                PlainText.Wrapped($"#{id} · {name} {load.Amount:F0} · {(load.Blocked ? "útra vár" : "úton")} · fuvardíj {order.Fee:F1} eFt" +
+                PlainText.Wrapped($"#{id} · {name} {(order.Units > 0 ? order.Units : load.Amount):F0} · {(load.Blocked ? "útra vár" : order.Leg == FreightLeg.Collect ? "érte megy" : load.State switch { VehicleTransportState.Loading => "rakodik", VehicleTransportState.Unloading => "lerakodik", _ => "úton" })} · fuvardíj {order.Fee:F1} eFt" +
                     (order.Cargo == IndustrySupply.Export ? $" · átvételkor {order.Sale:F1} eFt" : ""));
             }
         }

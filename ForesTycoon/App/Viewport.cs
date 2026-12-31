@@ -549,6 +549,9 @@ namespace ForesTycoon
             world.Graphics.WorkGrid = world.Tuning[Tune.ForestWorkReach] > 0 && !world.Graphics.InspectGrid;
             world.Graphics.BuildingPreview = tool;
             world.Graphics.BuildingFront = interaction.Front;
+            world.Graphics.PlantSide = interaction.Industry.PlotSide();
+            world.Graphics.GameFixture = interaction.GameFixture;
+            world.Graphics.SidingPreview = tool == TerrainEditTool.PlaceStack && interaction.LandingSiding;
         }
 
         private void ResetCamera()
@@ -811,7 +814,7 @@ namespace ForesTycoon
             bool terrainClick = e.Button == MouseButton.Left && sceneInput.Button == e.Button &&
                 !sceneInput.Captured && !UiCapturesPointer;
             if (terrainClick && world.HoveredTileId >= 0 && interaction.ActiveTool is TerrainEditTool.PlaceSawmill or TerrainEditTool.PlaceDepot or TerrainEditTool.PlaceParking
-                or TerrainEditTool.PlaceForestryOffice or TerrainEditTool.PlaceStack) placed = (world.HoveredTileId, PlacedCount());
+                or TerrainEditTool.PlaceForestryOffice or TerrainEditTool.PlaceStack or TerrainEditTool.PlaceGameFixture) placed = (world.HoveredTileId, PlacedCount());
             if (terrainClick && world.HoveredTileId >= 0 && interaction.IsRoadDragging && interaction.ActiveTool == TerrainEditTool.SkidTrail)
                 trailAsked = (world.HoveredTileId, world.SkidTrailCount);
             if (terrainClick && interaction.ActiveTool == TerrainEditTool.Inspect && (MousePosition - inspectDown).LengthSquared < 16) {

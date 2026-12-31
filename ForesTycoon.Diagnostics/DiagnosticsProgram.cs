@@ -28,6 +28,9 @@ namespace ForesTycoon
                 return;
             }
             if (args.Length > 0 && args[0] == "--editor") { Editor.EditorDiagnostics.Run(args[1..]); return; }
+            if (args.Length >= 3 && args[0] == "--vehicle-crowd-benchmark") { VehicleCrowdBenchmark.Run(args[1], args[2..]); return; }
+            if (args.Length == 3 && args[0] == "--models-in-play") { ModelsInPlayPreview.Run(args[1], args[2]); return; }
+            if (args.Length == 4 && args[0] == "--play-clips") { ModelClipPreview.Run(args[1], args[2], args[3]); return; }
             if (args.Length is 2 or 3 && args[0] == "--memory-performance-probe") { MemoryPerformanceProbe.Run(args[1], args.Length == 3 ? int.Parse(args[2]) : 40); return; }
             if (args.Length == 2 && args[0] == "--background-wait-stress") { BackgroundWaitStress.Run(int.Parse(args[1])); return; }
             if (args.Length == 3 && args[0] == "--stand-management-cycle") {

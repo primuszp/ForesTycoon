@@ -13,7 +13,9 @@ internal readonly record struct TimberLot(double Volume, double Value,
     /// <summary>Mean diameter of the trees the wood came from, metres; 0 when unknown.</summary>
     [System.Text.Json.Serialization.JsonIgnore] internal float MeanDiameter => Volume > .0001 && Girth > 0 ? (float)Math.Clamp(Girth / Volume, .05, 1.5) : 0;
     public static TimberLot operator +(TimberLot a, TimberLot b) => new(a.Volume + b.Volume, a.Value + b.Value, a.Girth + b.Girth);
-    public static TimberLot operator -(TimberLot a, TimberLot b) => new(a.Volume - b.Volume, a.Value - b.Value, a.Girth - b.Girth);
+    public static TimberLot operator -(TimberLot a, TimberLot b) => new(Less(a.Volume, b.Volume), Less(a.Value, b.Value), Less(a.Girth, b.Girth));
+    // Many small withdrawals leave a rounding crumb below nothing, and a save holding one would not load.
+    private static double Less(double a, double b) => a - b is var rest && rest < 0 && rest > -.0001 ? 0 : a - b;
     public static TimberLot operator *(TimberLot a, double f) => new(a.Volume * f, a.Value * f, a.Girth * f);
 }
 
@@ -25,8 +27,9 @@ internal readonly record struct TimberGrades(TimberLot Sawlog, TimberLot Pulp, T
     internal void Validate(double volume, double value)
     {
         foreach (var lot in new[] { Sawlog, Pulp, Fuel }) {
-            CheckpointGuard.NonNegative(lot.Volume, "timber assortment volume");
-            CheckpointGuard.NonNegative(lot.Value, "timber assortment value");
+            // Saves made before the crumbs were cleared may hold one.
+            CheckpointGuard.NonNegative(lot.Volume + .0001, "timber assortment volume");
+            CheckpointGuard.NonNegative(lot.Value + .0001, "timber assortment value");
             CheckpointGuard.Require(double.IsFinite(lot.Girth), "timber assortment diameter");
         }
         // Vehicle quantities are floats; assortments accumulate the same transfers in doubles.

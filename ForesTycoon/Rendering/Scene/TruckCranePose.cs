@@ -24,7 +24,14 @@ internal readonly record struct TruckCranePose
     private float Bay { get; init; }
     private float Centre { get; init; }
     private float Height { get; init; }
+    /// <summary>What the crane slews about: the turntable on the deck, or the loader standing beside the truck (its ground point).</summary>
+    internal Vector3 Post { get; private init; }
+    /// <summary>0 with the claws round the wood, 1 wide open.</summary>
+    internal float Opening { get; private init; }
     internal const float LoaderScale = 1.28f;
+    /// <summary>Where a loader keeps its closed grapple between two trucks, metres ahead of its column.</summary>
+    internal const float LoaderRest = 4;
+    private const float Reach = 16;
     private const float Scale = WorldScale.MetresToWorld;
 
     internal Vector3 Seat(int lift) => new(Centre + (lift < 2 ? -Bay : Bay),
@@ -74,7 +81,7 @@ internal readonly record struct TruckCranePose
         int lifts = tandem ? 4 : 2;
         float fill = Math.Clamp(load.Fill, 0, 1) * lifts;
         var home = deck.Seat(0) with { Y = 0, Z = 1.86f };
-        if (load.State is not (VehicleTransportState.Loading or VehicleTransportState.Unloading) || load.BatchFill <= 0)
+        if (load.State is not (VehicleTransportState.Loading or VehicleTransportState.Unloading) || load.BatchFill <= 0 || !load.Crane && !load.Loader)
             return deck with { Grip = Matrix4.CreateTranslation(home), Resting = (int)MathF.Ceiling(fill * count),
                 Visible = (int)MathF.Ceiling(fill * count) };
 
@@ -112,27 +119,39 @@ internal readonly record struct TruckCranePose
         // continuously, but its contact must not slide as the claws close.
         float before = (lift + (loading ? 0 : 1)) * load.BatchFill * load.Capacity / (last + 1);
         float volume = load.SiteVolume + load.Amount - before;
-        var pile = Landing(map, load, frame, height, volume, out float yaw);
-        deck = deck with { Apron = pile, Last = last, GripOffset = offset, GripWidth = gripWidth };
+        var pile = Landing(map, load, frame, height, volume, out float yaw, out var post);
+        if (load.Loader) home = post + new Vector3(LoaderRest, 0, 1.4f);
+        deck = deck with { Post = post, Apron = pile, Last = last, GripOffset = offset, GripWidth = gripWidth };
         var pose = deck.Transfer(lift, loading, phase, pile, yaw, home, load.Yard);
         int moving = held ? pieces : 0;
         return pose with { Resting = resting, Held = moving,
             Visible = load.Yard ? (int)MathF.Ceiling(total * count) : resting + moving };
     }
 
-    private static Vector3 Landing(TerrainMap map, TruckLoad load, Matrix4 frame, float height, float volume, out float yaw)
+    private static Vector3 Landing(TerrainMap map, TruckLoad load, Matrix4 frame, float height, float volume, out float yaw, out Vector3 post)
     {
         var inverse = frame.Inverted();
-        yaw = 0;
-        if (!map.TryGetTileCenter(load.Site, out var centre)) return new(0, 6, height - 1.6f);
-        var pile = load.Yard ? TimberFrames.Yard(map, centre) : TimberFrames.Stack(map, load.Site);
-        var p = Vector3.TransformPosition(pile.Row3.Xyz, inverse);
+        yaw = 0; post = default;
+        if (!map.TryGetPlotMiddle(load.Site, out var centre)) return new(0, 6, height - 1.6f);
+        var pile = load.Yard || load.Intake ? TimberFrames.Yard(map, centre) : TimberFrames.Stack(map, load.Site);
+        // The wood goes from the last bay; a crane that cannot reach that takes the nearest one.
+        int bays = load.Yard ? 1 : (Math.Clamp(ForwarderLoading.Count(volume), 1, load.Intake ? ForwarderLoading.YardLogs : 126) + 20) / 21;
+        Vector3 Bay(int bay) => Vector3.TransformPosition((ForwarderLoading.Slot(bay * 21, false, load.Intake) with { Y = load.Intake ? 0 : bay / 2 * ForwarderLoading.RowPitch, Z = 0 }) * Scale, pile * inverse);
+        var p = Bay(bays - 1);
+        for (int bay = 0; bay < bays - 1 && p.Xy.Length > Reach; bay++) if (Bay(bay).Xy.Length < p.Xy.Length) p = Bay(bay);
         // Mill tile centres can lie inside the building. Lower onto its roadside apron.
-        if (load.Yard || p.Xy.Length > 16) {
-            var side = new Vector3(0, p.Y < 0 ? -6 : 6, 0);
-            var ground = Vector3.TransformPosition(side, frame);
+        if (load.Yard || p.Xy.Length > Reach) {
+            float side = p.Y < 0 ? -1 : 1;
+            post = load.Loader ? Beside(new(0, side * 6.9f, 0)) : default;
+            return Ground(new(0, side * (load.Loader ? 4 : 6), 0)) + Vector3.UnitZ * height;
+        }
+        if (load.Loader) post = Beside(new(p.X / 2, p.Y / 2, 0));
+        Vector3 Beside(Vector3 at) => Ground(load.Pedestal is { } column ? Vector3.TransformPosition(new(column.X, column.Y, frame.Row3.Z), inverse) : at);
+        Vector3 Ground(Vector3 at)
+        {
+            var ground = Vector3.TransformPosition(at, frame);
             if (map.TryGetSurfaceZ(ground.X, ground.Y, out float z)) ground.Z = z;
-            return Vector3.TransformPosition(ground, inverse) + Vector3.UnitZ * height;
+            return Vector3.TransformPosition(ground, inverse);
         }
         var axis = Vector3.TransformVector(pile.Row0.Xyz, inverse);
         yaw = MathF.Atan2(axis.Y, axis.X);
@@ -155,11 +174,11 @@ internal readonly record struct TruckCranePose
         float pickYaw = loading ? yaw : 0, dropYaw = loading ? 0 : yaw;
         float Ease(float a, float b) => TimberHandlingPose.Ease((phase - a) / (b - a));
         float close = Ease(.24f, .32f) - Ease(.71f, .77f);
-        float jaw = .69f + (ForwarderLoading.ClosedJaw(GripWidth / LoaderScale) - .69f) * close;
+        float shut = ForwarderLoading.ClosedJaw(GripWidth / LoaderScale), jaw = .69f + (shut - .69f) * close;
         if (first) jaw *= Ease(0, .13f);
         if (final) jaw *= 1 - Ease(.87f, 1);
         // A single smooth empty return joins consecutive grabs. Stow only once at departure.
-        Vector3 Carry(float t) => Swing(Pick(lift), Drop(lift), t, .32f, .71f, out _);
+        Vector3 Carry(float t) => deck.Swing(Pick(lift), Drop(lift), t, .32f, .71f, out _);
         Vector3 at;
         float angle;
         if (phase < .24f) {
@@ -174,12 +193,14 @@ internal readonly record struct TruckCranePose
         }
         var sway = TimberSway.Turn(TimberSway.Lean(Carry, phase, .32f, 1.8f));
         at += (Vector3.UnitZ - sway.Row2.Xyz) * (TimberSway.Hanger * LoaderScale);
-        return this with { Grip = Matrix4.CreateRotationZ(angle) * sway * Matrix4.CreateTranslation(at), Jaw = jaw };
+        return this with { Grip = Matrix4.CreateRotationZ(angle) * sway * Matrix4.CreateTranslation(at), Jaw = jaw,
+            Opening = Math.Clamp((jaw - shut) / (.69f - shut), 0, 1) };
     }
 
     // Slew about the column, lifting clear of the stakes before crossing them.
-    private static Vector3 Swing(Vector3 a, Vector3 b, float phase, float start, float end, out float turn)
+    private Vector3 Swing(Vector3 a, Vector3 b, float phase, float start, float end, out float turn)
     {
+        a.Xy -= Post.Xy; b.Xy -= Post.Xy;
         float t = (phase - start) / (end - start);
         turn = TimberHandlingPose.Ease((t - .17f) / .66f);
         float high = Math.Max(3.35f, Math.Max(a.Z, b.Z) + .65f);
@@ -194,6 +215,6 @@ internal readonly record struct TruckCranePose
         float inward = TimberHandlingPose.Ease((t - .08f) / .65f);
         float outward = TimberHandlingPose.Ease((t - .27f) / .65f);
         float radius = near + (a.Xy.Length - near) * (1 - inward) + (b.Xy.Length - near) * outward;
-        return new(MathF.Cos(angle) * radius, MathF.Sin(angle) * radius, z);
+        return new(Post.X + MathF.Cos(angle) * radius, Post.Y + MathF.Sin(angle) * radius, z);
     }
 }

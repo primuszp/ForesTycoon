@@ -36,6 +36,20 @@ public class SkidTrailTests
     }
 
     [Fact]
+    public void DraggedStemsScourAFurrowThatIsSavedAndHealsWithTheRuts()
+    {
+        var map = Flat(); map.MarkSkidTrailPath(34, 82); map.SetSkidTrailState(50, .8f, 0);
+        map.DragOverSkidTrail(50, 0); Assert.Equal(0, map.GetSkidTrailDrag(50)); // empty
+        map.DragOverSkidTrail(50, .5f); float once = map.GetSkidTrailDrag(50); map.DragOverSkidTrail(50, 1);
+        Assert.True(once > 0 && map.GetSkidTrailDrag(50) > 2 * once);
+        map.DragOverSkidTrail(3, 1); Assert.False(map.IsSkidTrail(3));
+        var restored = Flat(); restored.Restore(JsonSerializer.Deserialize<TerrainCheckpoint>(JsonSerializer.Serialize(map.Capture()))!);
+        Assert.Equal(map.GetSkidTrailDrag(50), restored.GetSkidTrailDrag(50));
+        float deep = map.GetSkidTrailDrag(50); map.SetSkidTrailState(50, .4f, 1);
+        Assert.Equal(deep / 2, map.GetSkidTrailDrag(50), 5);
+    }
+
+    [Fact]
     public void TrailCommandRecordsReplay()
     {
         var record = new SkidTrailPathCommand(3, 9, true).ToRecord(5);

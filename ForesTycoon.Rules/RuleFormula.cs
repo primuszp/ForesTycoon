@@ -683,6 +683,15 @@ public sealed class WorldScenario
     public List<int> Sawmills { get; set; } = new();
     /// <summary>Depots by top-left tile; the first one receives the starting fleet (processor, forwarder, log truck).</summary>
     public List<int> Depots { get; set; } = new();
+    /// <summary>The side, 1 to 4, a plant or depot looks to, by its tile. One without an entry looks to its road.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public Dictionary<int, int> BuildingFronts { get; set; }
+    /// <summary>Roadside tiles where a landing with its own siding is built; the landing stands one tile behind.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public List<int> Sidings { get; set; }
+    /// <summary>High seats, feeders and salt licks by tile.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public Dictionary<int, GameFixtureSite> GameFixtures { get; set; }
     /// <summary>The scene's missions: goals the game checks against world values while it runs.</summary>
     public List<MissionGoal> Missions { get; set; } = new();
 
@@ -844,6 +853,12 @@ public sealed class WorldScenario
             throw new InvalidDataException("Érvénytelen részlet vagy kivételi erély a kezelési tervben.");
         if (IndustryKinds.Any(entry => !Sawmills.Contains(entry.Key) || !Enum.IsDefined(entry.Value)))
             throw new InvalidDataException("Ismeretlen üzem vagy érvénytelen üzemtípus a pályán.");
+        if (BuildingFronts?.Any(entry => !Sawmills.Contains(entry.Key) && !Depots.Contains(entry.Key) || entry.Value is < 1 or > 4) == true)
+            throw new InvalidDataException("Egy épület érvénytelen irányba néz a pályán.");
+        if (Sidings != null && (Sidings.Count > 64 || Sidings.Distinct().Count() != Sidings.Count || Sidings.Any(tile => (uint)tile >= Size * Size)))
+            throw new InvalidDataException("Érvénytelen kitérős rakodó. Legfeljebb 64 építhető.");
+        if (GameFixtures != null && (GameFixtures.Count > 256 || GameFixtures.Any(p => (uint)p.Key >= Size * Size || p.Value is not { Valid: true })))
+            throw new InvalidDataException("Érvénytelen magasles, etető vagy sózó a pályán. Legfeljebb 256 állítható fel.");
         if (Railways.Count > 32 || Railways.Any(r => r == null || r.From == r.To ||
             (uint)r.From >= Size * Size || (uint)r.To >= Size * Size) || Railways.Select(r => r.From).Distinct().Count() != Railways.Count)
             throw new InvalidDataException("Érvénytelen kisvasúti kapcsolat vagy ismételt rakodó. Legfeljebb 32 vonal építhető.");

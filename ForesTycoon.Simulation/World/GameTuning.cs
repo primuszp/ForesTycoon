@@ -322,7 +322,7 @@ namespace ForesTycoon
             new(Tune.SkidderCapacity, "machine.forwarder", "Vonszoló: egy vonszolt rakomány", "m³", ForestMachine.SkidderCapacity, 1, 60),
             new(Tune.SkidderHourCost, "economy.machineTime", "Vonszoló gépideje", "eFt/jármű-s", 0.1, 0, 5),
             new(Tune.SkidderPrice, "fleet.depot", "Vonszoló traktor ára", "eFt", 3000, 0, 10000000),
-            new(Tune.SkidderHandling, "machine.forwarder", "Vonszoló: a rakodás gyorsasága a forwarderéhez képest", "szorzó", 4d / 3, 0.2, 10),
+            new(Tune.SkidderHandling, "machine.forwarder", "Vonszoló: a rakodás gyorsasága a forwarderéhez képest", "szorzó", 1, 0.2, 10),
             new(Tune.DepotPrice, "fleet.depot", "További telephely építési ára", "eFt", 4000, 0, 10000000),
             new(Tune.ParkingPrice, "fleet.depot", "Parkoló építési ára", "eFt", 1500, 0, 10000000),
         };

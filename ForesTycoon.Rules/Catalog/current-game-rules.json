@@ -3897,21 +3897,21 @@
         },
         {
           "name": "Vonszol\u00F3: egy vonszolt rakom\u00E1ny",
-          "value": 2,
+          "value": 2.5,
           "unit": "m\u00B3",
           "key": "SkidderCapacity",
           "min": 1,
           "max": 60,
-          "default": 2
+          "default": 2.5
         },
         {
           "name": "Vonszol\u00F3: a rakod\u00E1s gyorsas\u00E1ga a forwarder\u00E9hez k\u00E9pest",
-          "value": 1.3333333333333333,
+          "value": 1,
           "unit": "szorz\u00F3",
           "key": "SkidderHandling",
           "min": 0.2,
           "max": 10,
-          "default": 1.3333333333333333
+          "default": 1
         }
       ],
       "x": 25,
@@ -4138,7 +4138,7 @@
       "id": "mill.place",
       "name": "F\u0171r\u00E9szmalom elhelyez\u00E9se",
       "module": "Faanyag \u00E9s logisztika",
-      "scope": "2\u00D72 cella",
+      "scope": "2\u00D72, 3\u00D73 vagy 4\u00D74 cella az \u00FCzem fajt\u00E1ja szerint",
       "schedule": "J\u00E1t\u00E9kosparancs",
       "execution": "EditableGraph",
       "description": "S\u00EDk, sz\u00E1raz, \u00FCres, erd\u0151 \u00E9s kitermel\u00E9s n\u00E9lk\u00FCli telek; \u00FAt \u00E9s erd\u0151 k\u00E9s\u0151bb nem \u00E9p\u00EDthet\u0151 a l\u00E1bnyom\u00E1ra. Jelenleg nincs malom\u00E9p\u00EDt\u00E9si k\u00F6lts\u00E9g.",
@@ -5011,7 +5011,7 @@
         },
         {
           "name": "Vonszol\u00F3 olcs\u00F3bb a forwardern\u00E9l eddig a t\u00E1vig",
-          "value": 3.7,
+          "value": 3.2,
           "unit": "csempe",
           "key": null,
           "min": 0,
@@ -5029,7 +5029,7 @@
         },
         {
           "name": "Vonszol\u00F3 k\u00F6zel\u00EDt\u00E9se 30 csemp\u00E9n",
-          "value": 21.4,
+          "value": 18.2,
           "unit": "eFt/m\u00B3",
           "key": null,
           "min": 0,

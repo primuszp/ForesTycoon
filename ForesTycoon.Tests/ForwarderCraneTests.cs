@@ -28,7 +28,7 @@ public class ForwarderCraneTests
     [InlineData(false, false)]
     public void OriginalGrappleReachesTheTimberThroughoutTheTrial(bool skidder, bool loading)
     {
-        var model = MachineModelFile.Load(skidder ? "skidder" : "forwarder", PresentationProfile.Default);
+        var model = MachineModelFile.Load(skidder ? "skidder" : "forwarder", MachineModelBindingTests.Tractor);
         if (model == null) return;
         var rig = new ForwarderCraneRig(model);
         var pose = model.CreatePose();
@@ -72,7 +72,7 @@ public class ForwarderCraneTests
     public void DistantTargetKeepsTheOriginalBoomRigidAndTheClawsAttached(string kind, string family)
     {
         var bindings = new PresentationBindings();
-        CheckArm(MachineModelFile.Load(kind, PresentationProfile.Default));
+        CheckArm(MachineModelFile.Load(kind, MachineModelBindingTests.Tractor));
         for (int i = 1; i <= 3; i++) {
             bindings.MachineModels[kind] = new() { File = $"Assets/Licensed/{family}_{i:000}.glb" };
             CheckArm(MachineModelFile.Load(kind, new PresentationProfile(bindings)));

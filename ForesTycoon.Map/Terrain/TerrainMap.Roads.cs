@@ -348,7 +348,7 @@ namespace ForesTycoon.Map
             foreach (RoadPlanStep step in RoadPlanSteps(a, b, bend))
             {
                 yield return 1;
-                if (roads.Remove(step.TileId, step.Edges))
+                if (!IsLaneTile(step.TileId) && roads.Remove(step.TileId, step.Edges))
                 {
                     yield return 1;
                     changed.Add(step.TileId);
@@ -367,7 +367,7 @@ namespace ForesTycoon.Map
             var changed = new List<int>();
             foreach (int id in ids) {
                 yield return 1;
-                if (!IsValidTileId(id) || !roads.Has(id) || !roads.Remove(id, roads.GetEdges(id))) continue;
+                if (!IsValidTileId(id) || IsLaneTile(id) || !roads.Has(id) || !roads.Remove(id, roads.GetEdges(id))) continue;
                 changed.Add(id);
                 ReleaseRoadSurface(tiles[id]);
                 InvalidateSurface();

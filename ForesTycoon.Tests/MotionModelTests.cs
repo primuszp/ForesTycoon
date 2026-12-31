@@ -25,7 +25,8 @@ public sealed class MotionModelTests
         var car = VehicleGeometryView.MotionModel(MotionTrial.Car, TrialMotion.Curve, profile);
         Assert.Contains("unavailable-car.glb", car);
         Assert.Contains("forester-car.glb", car);
-        Assert.Contains(Path.GetFileName(VehicleRenderer.ModelPath()), VehicleGeometryView.MotionModel(MotionTrial.Truck, TrialMotion.Curve, profile));
+        TruckParts.From(profile).Load(out string parts);
+        Assert.Contains(parts == "" ? Path.GetFileName(VehicleRenderer.ModelPath()) : parts, VehicleGeometryView.MotionModel(MotionTrial.Truck, TrialMotion.Curve, profile));
         Assert.Contains("fire-truck.glb", VehicleGeometryView.MotionModel(MotionTrial.FireEngine, TrialMotion.Curve, profile));
         for (int kind = MotionTrial.Truck; kind <= MotionTrial.Tipper; kind++)
             Assert.Contains(".glb", VehicleGeometryView.MotionModel(kind, TrialMotion.Curve, profile));
@@ -89,7 +90,7 @@ public sealed class MotionModelTests
     [Fact]
     public void TheDisplayedTruckSetsTheEnvelopeInTheTrialAndOnRewind()
     {
-        using var display = VehicleRenderer.LoadModel(VehicleRenderer.ModelPath());
+        using var display = VehicleRenderer.LoadModel(TruckParts.From(PresentationProfile.Default));
         using var rules = new MotionRules(RuleProject.CreateDefault());
         using var trial = new MotionTrial(MotionTrial.Truck, TrialMotion.Following, rules);
         Assert.Equal(display.Geometry, trial.Driver.BodyGeometry);

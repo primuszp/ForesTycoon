@@ -164,7 +164,7 @@ namespace ForesTycoon
             var logistics = world.Logistics;
             int hover = world.HoveredTileId;
             ImGui.BeginTooltip();
-            string who = sendTruck ? $"Rönkszállító #{sendVehicleId}" : $"{SendMachine?.Name ?? "Forwarder"} #{sendVehicleId}";
+            string who = sendTruck ? $"{logistics.Trucks.Find(t => t.Id == sendVehicleId)?.Name ?? "Rönkszállító"} #{sendVehicleId}" : $"{SendMachine?.Name ?? "Forwarder"} #{sendVehicleId}";
             string step = SendHint;
             PlainText.Colored(HudTheme.AmberAccent, $"{who} — {step}");
             if (hover >= 0)

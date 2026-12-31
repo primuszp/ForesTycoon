@@ -40,7 +40,7 @@ namespace ForesTycoon
                 if (!mesh.Ready || mesh.Version != version) {
                     // Traffic anywhere changes the wear version; only a visible change here is worth new geometry.
                     var look = new HashCode();
-                    foreach (int id in chunk.TileIds) if (map.IsSkidTrail(id)) look.Add((int)(map.GetSkidTrailWear(id) * 64));
+                    foreach (int id in chunk.TileIds) if (map.IsSkidTrail(id)) { look.Add((int)(map.GetSkidTrailWear(id) * 64)); look.Add((int)(map.GetSkidTrailDrag(id) * 64)); }
                     bool same = mesh.Ready && mesh.Version.Navigation == version.NavigationVersion && mesh.Look == look.ToHashCode();
                     mesh.Version = version; mesh.Look = look.ToHashCode();
                     if (!same) mesh.Tracks.SetData(DynamicPrimitiveBatch.BuildGeometry(PrimitiveTopology.Quads, () => {
@@ -103,6 +103,13 @@ namespace ForesTycoon
             float gauge = RutGaugeFraction(SkidTrailTrackWidthWorld, Math.Min(DistXY(W, S), DistXY(W, N)));
             bool route = !map.IsRoadTile(id);
             float worn = Math.Max(wearA, wearB);
+            // What the skidders drag scours a smooth furrow between the wheels, with the grooves of the single tails in it.
+            float dragged = map.GetSkidTrailDrag(route ? id : Beyond(id, a));
+            if (dragged > .01f) {
+                float bare = 255 * MathF.Sqrt(dragged);
+                foreach (float half in new[] { 1.1f, .6f }) Ribbon(0, 0, gauge * half, Color.FromArgb(146, 112, 74), _ => bare, false);
+                foreach (float tail in new[] { -.42f, .04f, .46f }) Ribbon(0, tail * gauge, .016f, Color.FromArgb(82, 60, 38), _ => bare * .8f, false);
+            }
             if (worn > .3f) Ribbon(0, 0, .3f, Color.FromArgb(116, 90, 58), wear => 120 * Math.Clamp((wear - .3f) / .6f, 0, 1), false);
             for (int track = 0; track < TrackWear.Length; track++) {
                 int k = track;
@@ -111,7 +118,7 @@ namespace ForesTycoon
                 foreach (float side in new[] { -gauge, gauge })
                     Ribbon(k, side, .034f, soil, wear => 215 * TrackStrength(k, wear), true);
             }
-            if (route && worn < .16f)
+            if (route && worn < .16f && dragged <= .01f)
                 for (int i = 0; i < 3; i++) Dash((i + .3f) / 3, (i + .7f) / 3, 220 * (1 - worn / .16f));
 
             Vector3 At(float t, int track, float across)

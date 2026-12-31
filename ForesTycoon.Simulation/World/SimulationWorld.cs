@@ -211,7 +211,7 @@ namespace ForesTycoon
             return behaviorPolicy.Gameplay.Evaluate("road.repairCost", RoadCosts.Build(surface, Tuning),
                 damage, Tuning[Tune.RoadRepairShare], (int)surface.Surface());
         }
-        public void QueuePlaceIndustry(int tile, ForestIndustry kind) => Enqueue(new PlaceSawmillCommand(tile, kind));
+        public void QueuePlaceIndustry(int tile, ForestIndustry kind, int front = 0) => Enqueue(new PlaceSawmillCommand(tile, kind, front));
         internal void QueueIndustrySupply(int tile, IndustrySupply cargo) => Enqueue(new SupplyIndustryCommand(tile, cargo));
         public void QueueTendPlantation(int from, int to) => Enqueue(new TendPlantationCommand(from, to));
         public void QueuePlaceSawmill(int tileId) => Enqueue(new PlaceSawmillCommand(tileId));
@@ -233,6 +233,23 @@ namespace ForesTycoon
             if (Logistics.StackAt(tile) is not { } stack || capacity < 0) return;
             if (capacity > 0 && capacity < stack.Volume) { Logistics.Status = "Előbb szállítsd el a kereten felüli készletet."; return; }
             stack.Capacity = capacity;
+        }
+        internal const string NoSiding = "Kitérőhöz az út mellett négy csempe hosszan, két csempe mélyen szabad, járható hely kell.";
+        public void QueueLandingSiding(int tile) => Enqueue(new BuildLandingSidingCommand(tile));
+        /// <summary>The price of a siding at a roadside tile, thousand forints; null where none fits.</summary>
+        internal double? SidingPrice(int tile) => Logistics.FindSiding(tile) is { } plan ? RoadNetworkPlan.StrokeCost(this, plan.Tiles.Length, plan.Paving) : null;
+        public void QueueGameFixture(int tile, ForesTycoon.Rules.GameFixture kind, int front) => Enqueue(new PlaceGameFixtureCommand(tile, kind, front));
+        internal void QueueLandingLoader(int tile) => Enqueue(new BuildLandingLoaderCommand(tile));
+        private void ExecuteLandingLoader(int tile)
+        {
+            if (Logistics.StackAt(tile) is not { Loader: false } stack) return;
+            double price = Logistics.LoaderPrice;
+            if (!Logistics.IsRoadLanding(tile)) { Logistics.Status = "Rakodógép út menti rakodóra építhető."; return; }
+            if (!CanAfford(price)) { Logistics.Status = Economy.NoFunds; return; }
+            stack.Loader = true;
+            Expenses += price;
+            Logistics.InvalidateOrderPreviews();
+            Logistics.Status = $"Rakodógép üzembe helyezve a #{stack.Id} rakodón · {price:N0} eFt. Daru nélküli szerelvény is rakodhat.";
         }
         internal void QueuePurchase(int depot, FleetVehicleType type) => Enqueue(new BuyFleetVehicleCommand(depot, type));
         internal void QueueFleetService(int id, bool truck) => Enqueue(new ScheduleFleetServiceCommand(id, truck));
@@ -277,7 +294,7 @@ namespace ForesTycoon
             Logistics.Status = $"#{id} megelőző szervize előjegyezve.";
         }
 
-        public void QueuePlantInvestment(int tile, ForestIndustry type) => Enqueue(new BuildIndustrialPlantCommand(tile, type));
+        public void QueuePlantInvestment(int tile, ForestIndustry type, int front = 0) => Enqueue(new BuildIndustrialPlantCommand(tile, type, front));
         internal void QueuePlantRenovation(int tile) => Enqueue(new RenovateIndustrialPlantCommand(tile));
         private void ExecutePlantRenovation(int tile)
         {
@@ -290,6 +307,13 @@ namespace ForesTycoon
         }
         public void QueuePlaceDepot(int tileId, int front = 0) => Enqueue(new PlaceDepotCommand(tileId, front));
         public void QueuePlaceParking(int tileId, int front = 0) => Enqueue(new PlaceParkingCommand(tileId, front));
+        /// <summary>The tile a plant put down at <paramref name="tile"/> takes, so that its receiving lane fits.</summary>
+        public int PlantSite(int tile, int side) => Logistics.PlantSite(tile, side);
+        /// <summary>The side a plant put down at a tile looks to with a receiving lane, 1 to 4; 0 where it gets none.</summary>
+        internal int PlantLane(int tile, int side, int front) =>
+            map.TryGetBuildingFootprint(PlantSite(tile, side), side, out var plot, out _) ? Logistics.FindLane(plot, front)?.Side + 1 ?? 0 : 0;
+        public int NextPlantFront(int tile, int side, int front) =>
+            map.TryGetBuildingFootprint(PlantSite(tile, side), side, out var plot, out _) ? Logistics.NextPlantFront(plot, front) : front;
         public int NextFront(int tile, int side, int front) => map.TryGetBuildingFootprint(tile, side, out var area, out _) ? map.NextFront(area, front) : front;
         /// <summary>The first hall is free and brings the starting fleet.</summary>
         internal double DepotPrice => Logistics.Depots.Count == 0 ? 0 : Tuning[Tune.DepotPrice];

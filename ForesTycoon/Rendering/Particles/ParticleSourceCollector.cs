@@ -5,7 +5,7 @@ using OpenTK.Mathematics;
 
 namespace ForesTycoon
 {
-    internal enum ParticleKind : byte { Flame, Smoke, Ember, Dust }
+    internal enum ParticleKind : byte { Flame, Smoke, Ember, Dust, Fume, Steam }
 
     /// <summary>One emitter: the GPU derives every particle of it from time and <see cref="Seed"/>, so it holds no state.</summary>
     [StructLayout(LayoutKind.Sequential)]

@@ -37,7 +37,7 @@ public static class MachineModels
 
     public static Dictionary<string, MachineModelBinding> Defaults() => new(StringComparer.Ordinal) {
         ["forwarder"] = new() { File = "Assets/Licensed/forwarder.glb" }, ["harvester"] = new() { File = "Assets/Licensed/harvester.glb" },
-        ["skidder"] = new() { File = "Assets/Licensed/skidder.glb" } };
+        ["skidder"] = new() { File = "Assets/Models/timberjack-winch.glb" } }; // drawn by OwnSkidder; a tractor with the forwarder's crane can be bound instead
 
     /// <summary>The bone index that plays each part of a machine, −1 where the model has none.</summary>
     public static int[] Pair(string machine, MachineModelBinding binding, IReadOnlyList<string> bones)

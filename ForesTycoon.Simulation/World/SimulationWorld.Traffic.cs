@@ -80,6 +80,8 @@ partial class SimulationWorld
             foreach (int unit in ruleEngine.ContinueWork(this)) yield return unit;
             double after = SurfaceCondition(passage.TileId);
             LastRuleSample = $"Áthaladás: {passage.Kind} #{passage.VehicleId}, csempe {passage.TileId}; állapot {before:F4} → {after:F4}.";
+            if (passage.Kind == TrafficVehicleKind.Forwarder && passage.Fill > 0 && Logistics.Machines.Exists(m => m.Id == passage.VehicleId && m.Skidder))
+                map.DragOverSkidTrail(passage.TileId, (float)passage.Fill);
             if (map.IsSkidTrail(passage.TileId)) TrailTraversed?.Invoke(passage.TileId, before, after);
             MaintainRoadAfterPassage(passage);
             trafficPassages.Dequeue(); activePassage = null;

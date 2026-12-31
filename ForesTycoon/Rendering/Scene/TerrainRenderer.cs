@@ -40,6 +40,7 @@ namespace ForesTycoon
         private readonly ForestryLogistics logistics;
         private readonly WorldContentRenderer content = new WorldContentRenderer();
         private readonly EstateYards yards = new();
+        private readonly GameFixtureRenderer gameFixtures = new();
         private readonly ForestMachineRenderer machines = new ForestMachineRenderer();
         internal int FishCount => content.FishCount;
         internal int WeatherParticleCount => precipitation.Metrics.Particles;
@@ -220,10 +221,12 @@ namespace ForesTycoon
                     terrain.DrawGroundDecor();
                     terrain.DrawTrees(forest, shadowContext, graphics);
                     yards.DrawProps();
+                    gameFixtures.Draw(terrain, logistics);
                     content.DrawMills(terrain, logistics, graphics, profile: activeFrame?.Profile ?? Presentation?.Invoke(), alpha: context.MotionInterpolationAlpha);
                     wildlife.Draw(terrain, forest, graphics, context);
                     VehicleRenderer.Draw(vehicles, terrain, context.MotionInterpolationAlpha, Presentation?.Invoke(), frame);
                     machines.Draw(terrain, logistics, graphics, context.MotionInterpolationAlpha, activeFrame?.Profile ?? Presentation?.Invoke(), frame, effects, context.SimulationTimeSeconds);
+                    Guests?.Invoke();
                 });
             }
             finally { RenderPipeline.PassProbe?.Invoke("shadow-map", false); }
@@ -236,6 +239,8 @@ namespace ForesTycoon
 
         /// <summary>Diagnostics: a fixed environmental weather sample (for example a blizzard) instead of the world's.</summary>
         internal EnvironmentSample? WeatherSampleOverride { get; set; }
+        /// <summary>Diagnostics: draws models that are not in play yet among the vehicles, for the shadow map too.</summary>
+        internal Action Guests { get; set; }
         /// <summary>Diagnostics: a uniform drought stress (0-1) on the ground; negative uses the environment.</summary>
         internal float DroughtOverride { get => surfaces?.DroughtOverride ?? -1; set { if (surfaces != null) surfaces.DroughtOverride = value; } }
 
@@ -278,7 +283,9 @@ namespace ForesTycoon
                 surfaces.Kind = SurfaceKind.Plain;
                 terrain.DrawForestryPreview();
                 terrain.DrawParcelGround();
-                content.DrawBuildingPreview(terrain, forest, logistics, graphics.BuildingPreview, graphics.BuildingFront);
+                content.DrawBuildingPreview(terrain, forest, logistics, graphics.BuildingPreview, graphics.BuildingFront, graphics.PlantSide);
+                if (graphics.SidingPreview) content.DrawSidingPreview(terrain, logistics);
+                if (graphics.BuildingPreview == TerrainEditTool.PlaceGameFixture) GameFixtureRenderer.DrawPreview(terrain, logistics, new(graphics.GameFixture, Math.Max(graphics.BuildingFront, 1)));
             }));
             pipeline.Add(RenderLayer.DecalEnd, "decal-state-end", _ => EndDecals());
             pipeline.Add(RenderLayer.Props, "ground-decor", _ => terrain.DrawGroundDecor());
@@ -288,13 +295,14 @@ namespace ForesTycoon
                 terrain.DrawTrees(forest, context, graphics, deferMaintenance: true);
                 timing?.MarkForest(false);
             });
-            pipeline.Add(RenderLayer.Buildings, "yard-props", _ => yards.DrawProps());
+            pipeline.Add(RenderLayer.Buildings, "yard-props", _ => { yards.DrawProps(); gameFixtures.Draw(terrain, logistics); });
             pipeline.Add(RenderLayer.Buildings, "buildings", context => content.DrawMills(terrain, logistics, graphics, context.AnimationSeconds, activeFrame?.Profile ?? Presentation?.Invoke(), context.MotionInterpolationAlpha));
             pipeline.Add(RenderLayer.Animals, "wildlife", context => wildlife.Draw(terrain, forest, graphics, context));
             pipeline.Add(RenderLayer.Vehicles, "vehicles", context =>
                 DrawSurface(SurfaceKind.Vehicle, () => VehicleRenderer.Draw(vehicles, terrain, context.MotionInterpolationAlpha, activeFrame?.Profile ?? Presentation?.Invoke(), activeFrame)));
             pipeline.Add(RenderLayer.Vehicles, "forest-machines", context =>
                 DrawSurface(SurfaceKind.Vehicle, () => machines.Draw(terrain, logistics, graphics, context.MotionInterpolationAlpha, activeFrame?.Profile ?? Presentation?.Invoke(), activeFrame, effects, context.SimulationTimeSeconds)));
+            pipeline.Add(RenderLayer.Vehicles, "guests", _ => { if (Guests != null) DrawSurface(SurfaceKind.Vehicle, Guests); });
             pipeline.Add(RenderLayer.Effects, "order-overlay", context =>
                 DrawSurface(SurfaceKind.Plain, () => terrain.DrawOrderOverlay(context.SimulationTimeSeconds)));
             pipeline.Add(RenderLayer.Effects, "world-effects", context =>
@@ -305,6 +313,7 @@ namespace ForesTycoon
                     if (particles == null) return;
                     var focus = new OpenTK.Mathematics.Vector3((float)(context.ViewMinX + context.ViewMaxX) / 2, (float)(context.ViewMinY + context.ViewMaxY) / 2, 0);
                     terrain.CollectDisturbanceParticles(Disasters, CalendarSpeed?.Invoke() ?? 1, focus, particleSources);
+                    particleSources.AddRange(content.Smoke);
                     var basis = FogParticleMotion.CameraBasis(context.CameraYaw, context.CameraTilt);
                     particles.Draw(particleSources, basis.Right, basis.Up, weather.Wind, (float)context.AnimationSeconds);
                 }));
@@ -344,7 +353,7 @@ namespace ForesTycoon
         public void Dispose()
         {
             if (disposed) return; VerifyAccess();
-            EndDecals(); content.Dispose(); yards.Dispose(); machines.Dispose(); wildlife?.Dispose(); forestWeather.Dispose(); particles?.Dispose(); clouds.Dispose(); precipitation.Dispose(); surfaces?.Dispose();
+            EndDecals(); content.Dispose(); yards.Dispose(); gameFixtures.Dispose(); machines.Dispose(); wildlife?.Dispose(); forestWeather.Dispose(); particles?.Dispose(); clouds.Dispose(); precipitation.Dispose(); surfaces?.Dispose();
             disposed = true;
         }
     }

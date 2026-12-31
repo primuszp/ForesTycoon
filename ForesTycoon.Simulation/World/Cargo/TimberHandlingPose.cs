@@ -116,7 +116,9 @@ internal readonly record struct TimberHandlingPose(Vector3 Contact, Vector3 Axis
         float jaw;
         Vector3 target = work.ProcessorDrop ? LowTransfer(bunk, ground, phase, StackIndex(work), work.Piece?.Diameter, out jaw) :
             ForwarderLoading.Target(unloading ? bunk : ground, unloading ? ground : bunk, phase, out jaw,
-                unloading ? deckUp : up, unloading ? up : deckUp, work.Skidder, work.Piece?.Diameter ?? .4f);
+                unloading ? deckUp : up, unloading ? up : deckUp, work.Skidder, work.Piece?.Diameter ?? .4f,
+                // From the second row of bays on, the stem comes over the full bays in front.
+                StackIndex(work) >= 42 ? ForwarderLoading.Slot(20, false).Z : 0);
         // A log has no preferred end. Turn through the smaller angle, while clear of the stakes.
         Vector3 deckAxis = deck.Row0.Xyz;
         Vector3 from = unloading ? deckAxis : pile.Row0.Xyz;

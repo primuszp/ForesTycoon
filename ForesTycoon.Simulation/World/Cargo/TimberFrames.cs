@@ -26,8 +26,29 @@ internal readonly record struct TimberFrames(Matrix4 Front, Matrix4 Trailer, Mat
         return Surface(map, at, heading, .8f);
     }
 
+    /// <summary>A plant's or office's own frame: its middle, with -Y towards its road.</summary>
+    internal static Matrix4 Site(TerrainMap map, Vector3 position) =>
+        Matrix4.CreateRotationZ(map.PlotAt(position.X, position.Y).Facing) * Matrix4.CreateTranslation(position);
+
     internal static Matrix4 Yard(TerrainMap map, Vector3 position) =>
-        Matrix4.CreateTranslation(position + new Vector3(0, -.78f * map.TileHeight, .03f));
+        Matrix4.CreateTranslation(0, (.22f - .5f * map.PlotAt(position.X, position.Y).Side) * map.TileHeight, .03f) * Site(map, position);
+
+    internal static int StandTile(TerrainMap map, Sawmill plant, bool goods = false) =>
+        plant.Lane[map.LaneStart(plant.Footprint, plant.Lane, plant.Front - 1) + plant.Kind.Stands()[goods ? ^1 : 0].Tile];
+
+    /// <summary>The timber or goods stand of a receiving lane, metres to the world: the middle of a standing lorry's bed, X the way it drives and the plant at -Y.</summary>
+    internal static Matrix4 Stand(TerrainMap map, Sawmill plant, bool goods = false)
+    {
+        int tile = StandTile(map, plant, goods);
+        var ahead = map.LaneHeading(tile);
+        map.TryGetTileCenter(tile, out var at);
+        var p = at.Xy + map.LaneShift(tile) - ahead * (3.8f * WorldScale.MetresToWorld);
+        return Matrix4.CreateScale(WorldScale.MetresToWorld) * Surface(map, p, ahead, 1);
+    }
+
+    /// <summary>Where the fixed unloading crane of a paper mill or power station stands, world units; the other plants have a machine that drives.</summary>
+    internal static Vector2? Pedestal(TerrainMap map, Sawmill plant) => plant.Lane != null && plant.TakesWood && plant.Kind is ForestIndustry.PaperMill or ForestIndustry.PowerPlant
+        ? Vector3.TransformPosition(new(1.5f, -6.6f, 0), Stand(map, plant)).Xy : null;
 
     internal static TimberFrames For(TerrainMap map, ForestMachine m, WorkAnimationSample work)
     {
@@ -127,6 +148,8 @@ internal readonly record struct TimberFrames(Matrix4 Front, Matrix4 Trailer, Mat
         }
         Span<int> next = stackalloc int[4];
         int count = map.GetTileNeighbours(tile, next);
+        // The pile of a landing with a siding lies along that, whatever trail comes in from behind.
+        for (int i = 1; i < count; i++) if (map.IsLaneTile(next[i])) (next[0], next[i]) = (next[i], next[0]);
         for (int i = 0; i < count; i++)
             if (map.IsNetworkTile(next[i]) && map.TryGetTileCenter(next[i], out Vector3 other))
             {

@@ -1,19 +1,18 @@
 {
-  "algorithmRevision": "",
-  "projectRevision": "9cb2abb7d131f5ace20a46933a154fececfbaf4321f237fc2756c630aac4cb19",
+  "projectRevision": "20290fcf90b519c27d9831203c3e2d48175bf24bac9928b564bca6c9a91292be",
   "schema": "forest-rule-world",
   "version": 1,
   "source": "Fut\u00F3 j\u00E1t\u00E9k",
-  "tick": 1864,
+  "tick": 5557,
   "seed": 42,
-  "publishedUtc": "2026-11-29T20:32:44.2654117Z",
+  "publishedUtc": "2026-12-28T23:12:56.0712207Z",
   "projectName": "T\u00F6lgyes-fuvar",
   "error": null,
   "objects": [
     {
       "kind": "processor",
       "id": 1,
-      "label": "processor #1 \u00B7 csempe 67"
+      "label": "processor #1 \u00B7 csempe 151"
     },
     {
       "kind": "forwarder",
@@ -187,6 +186,16 @@
     },
     {
       "kind": "forage",
+      "id": 35,
+      "label": "Legel\u0151 #35"
+    },
+    {
+      "kind": "forage",
+      "id": 36,
+      "label": "Legel\u0151 #36"
+    },
+    {
+      "kind": "forage",
       "id": 37,
       "label": "Legel\u0151 #37"
     },
@@ -229,6 +238,16 @@
       "kind": "forage",
       "id": 49,
       "label": "Legel\u0151 #49"
+    },
+    {
+      "kind": "forage",
+      "id": 51,
+      "label": "Legel\u0151 #51"
+    },
+    {
+      "kind": "forage",
+      "id": 52,
+      "label": "Legel\u0151 #52"
     },
     {
       "kind": "forage",
@@ -277,21 +296,6 @@
     },
     {
       "kind": "forage",
-      "id": 69,
-      "label": "Legel\u0151 #69"
-    },
-    {
-      "kind": "forage",
-      "id": 70,
-      "label": "Legel\u0151 #70"
-    },
-    {
-      "kind": "forage",
-      "id": 71,
-      "label": "Legel\u0151 #71"
-    },
-    {
-      "kind": "forage",
       "id": 72,
       "label": "Legel\u0151 #72"
     },
@@ -322,28 +326,8 @@
     },
     {
       "kind": "forage",
-      "id": 85,
-      "label": "Legel\u0151 #85"
-    },
-    {
-      "kind": "forage",
-      "id": 86,
-      "label": "Legel\u0151 #86"
-    },
-    {
-      "kind": "forage",
-      "id": 87,
-      "label": "Legel\u0151 #87"
-    },
-    {
-      "kind": "forage",
       "id": 88,
       "label": "Legel\u0151 #88"
-    },
-    {
-      "kind": "forage",
-      "id": 89,
-      "label": "Legel\u0151 #89"
     },
     {
       "kind": "forage",
@@ -364,26 +348,6 @@
       "kind": "forage",
       "id": 97,
       "label": "Legel\u0151 #97"
-    },
-    {
-      "kind": "forage",
-      "id": 99,
-      "label": "Legel\u0151 #99"
-    },
-    {
-      "kind": "forage",
-      "id": 100,
-      "label": "Legel\u0151 #100"
-    },
-    {
-      "kind": "forage",
-      "id": 101,
-      "label": "Legel\u0151 #101"
-    },
-    {
-      "kind": "forage",
-      "id": 102,
-      "label": "Legel\u0151 #102"
     },
     {
       "kind": "forage",
@@ -449,6 +413,11 @@
       "kind": "forage",
       "id": 120,
       "label": "Legel\u0151 #120"
+    },
+    {
+      "kind": "forage",
+      "id": 121,
+      "label": "Legel\u0151 #121"
     },
     {
       "kind": "forage",
@@ -527,18 +496,8 @@
     },
     {
       "kind": "forage",
-      "id": 148,
-      "label": "Legel\u0151 #148"
-    },
-    {
-      "kind": "forage",
       "id": 149,
       "label": "Legel\u0151 #149"
-    },
-    {
-      "kind": "forage",
-      "id": 150,
-      "label": "Legel\u0151 #150"
     },
     {
       "kind": "forage",
@@ -599,11 +558,6 @@
       "kind": "forage",
       "id": 168,
       "label": "Legel\u0151 #168"
-    },
-    {
-      "kind": "forage",
-      "id": 169,
-      "label": "Legel\u0151 #169"
     },
     {
       "kind": "forage",
@@ -2682,6 +2636,11 @@
     },
     {
       "kind": "tree",
+      "id": 388,
+      "label": "Fa #388 \u00B7 Birch \u00B7 csempe 45"
+    },
+    {
+      "kind": "tree",
       "id": 87,
       "label": "Fa #87 \u00B7 Birch \u00B7 csempe 58"
     },
@@ -3142,6 +3101,11 @@
     },
     {
       "kind": "tree",
+      "id": 392,
+      "label": "Fa #392 \u00B7 Oak \u00B7 csempe 109"
+    },
+    {
+      "kind": "tree",
       "id": 179,
       "label": "Fa #179 \u00B7 Oak \u00B7 csempe 120"
     },
@@ -3179,6 +3143,11 @@
       "kind": "tree",
       "id": 186,
       "label": "Fa #186 \u00B7 Oak \u00B7 csempe 121"
+    },
+    {
+      "kind": "tree",
+      "id": 389,
+      "label": "Fa #389 \u00B7 Oak \u00B7 csempe 121"
     },
     {
       "kind": "tree",
@@ -3242,6 +3211,11 @@
     },
     {
       "kind": "tree",
+      "id": 391,
+      "label": "Fa #391 \u00B7 Oak \u00B7 csempe 124"
+    },
+    {
+      "kind": "tree",
       "id": 199,
       "label": "Fa #199 \u00B7 Oak \u00B7 csempe 125"
     },
@@ -3282,8 +3256,18 @@
     },
     {
       "kind": "tree",
+      "id": 390,
+      "label": "Fa #390 \u00B7 Oak \u00B7 csempe 126"
+    },
+    {
+      "kind": "tree",
       "id": 207,
       "label": "Fa #207 \u00B7 Oak \u00B7 csempe 136"
+    },
+    {
+      "kind": "tree",
+      "id": 208,
+      "label": "Fa #208 \u00B7 Oak \u00B7 csempe 137"
     },
     {
       "kind": "tree",
@@ -3399,6 +3383,11 @@
       "kind": "tree",
       "id": 232,
       "label": "Fa #232 \u00B7 Oak \u00B7 csempe 153"
+    },
+    {
+      "kind": "tree",
+      "id": 233,
+      "label": "Fa #233 \u00B7 Oak \u00B7 csempe 153"
     },
     {
       "kind": "tree",
@@ -3629,6 +3618,11 @@
       "kind": "tree",
       "id": 279,
       "label": "Fa #279 \u00B7 Oak \u00B7 csempe 187"
+    },
+    {
+      "kind": "tree",
+      "id": 393,
+      "label": "Fa #393 \u00B7 Oak \u00B7 csempe 187"
     },
     {
       "kind": "tree",
@@ -4178,77 +4172,77 @@
     {
       "kind": "wildlife",
       "id": 2,
-      "label": "Vad #2 \u00B7 csempe 109"
+      "label": "Vad #2 \u00B7 csempe 188"
     },
     {
       "kind": "wildlife",
       "id": 3,
-      "label": "Vad #3 \u00B7 csempe 69"
+      "label": "Vad #3 \u00B7 csempe 165"
     },
     {
       "kind": "wildlife",
       "id": 4,
-      "label": "Vad #4 \u00B7 csempe 117"
+      "label": "Vad #4 \u00B7 csempe 121"
     },
     {
       "kind": "wildlife",
       "id": 5,
-      "label": "Vad #5 \u00B7 csempe 225"
+      "label": "Vad #5 \u00B7 csempe 202"
     },
     {
       "kind": "wildlife",
       "id": 6,
-      "label": "Vad #6 \u00B7 csempe 24"
+      "label": "Vad #6 \u00B7 csempe 229"
     },
     {
       "kind": "wildlife",
       "id": 7,
-      "label": "Vad #7 \u00B7 csempe 93"
+      "label": "Vad #7 \u00B7 csempe 204"
     },
     {
       "kind": "wildlife",
       "id": 8,
-      "label": "Vad #8 \u00B7 csempe 234"
+      "label": "Vad #8 \u00B7 csempe 51"
     },
     {
       "kind": "wildlife",
       "id": 9,
-      "label": "Vad #9 \u00B7 csempe 184"
+      "label": "Vad #9 \u00B7 csempe 122"
     },
     {
       "kind": "wildlife",
       "id": 10,
-      "label": "Vad #10 \u00B7 csempe 156"
+      "label": "Vad #10 \u00B7 csempe 93"
     },
     {
       "kind": "wildlife",
       "id": 11,
-      "label": "Vad #11 \u00B7 csempe 20"
+      "label": "Vad #11 \u00B7 csempe 97"
     },
     {
       "kind": "wildlife",
       "id": 12,
-      "label": "Vad #12 \u00B7 csempe 215"
+      "label": "Vad #12 \u00B7 csempe 228"
     },
     {
       "kind": "wildlife",
       "id": 13,
-      "label": "Vad #13 \u00B7 csempe 179"
+      "label": "Vad #13 \u00B7 csempe 40"
     },
     {
       "kind": "wildlife",
       "id": 14,
-      "label": "Vad #14 \u00B7 csempe 129"
+      "label": "Vad #14 \u00B7 csempe 145"
     },
     {
       "kind": "wildlife",
       "id": 15,
-      "label": "Vad #15 \u00B7 csempe 173"
+      "label": "Vad #15 \u00B7 csempe 205"
     },
     {
       "kind": "wildlife",
       "id": 16,
-      "label": "Vad #16 \u00B7 csempe 154"
+      "label": "Vad #16 \u00B7 csempe 197"
     },
     {
       "kind": "stack",
@@ -4262,7 +4256,7 @@
     }
   ],
   "objectModel": {
-    "revision": "660fb07f769accc4eee7ef10cd22a36462c4190e29bab403e271bc70f5f0c82a",
+    "revision": "7492824bf908acfbbbe61cbdc9597fb0a4613eca579dd9b0d504d3dbeae52adc",
     "types": [
       {
         "id": "animal",
@@ -4347,12 +4341,12 @@
             "options": [
               {
                 "name": "false",
-                "display": "No",
+                "display": "nem",
                 "value": 0
               },
               {
                 "name": "true",
-                "display": "Yes",
+                "display": "igen",
                 "value": 1
               }
             ]
@@ -4520,12 +4514,12 @@
             "options": [
               {
                 "name": "false",
-                "display": "No",
+                "display": "nem",
                 "value": 0
               },
               {
                 "name": "true",
-                "display": "Yes",
+                "display": "igen",
                 "value": 1
               }
             ]
@@ -4688,12 +4682,12 @@
             "options": [
               {
                 "name": "false",
-                "display": "No",
+                "display": "nem",
                 "value": 0
               },
               {
                 "name": "true",
-                "display": "Yes",
+                "display": "igen",
                 "value": 1
               }
             ]
@@ -6019,7 +6013,7 @@
         "id": "deadTree",
         "display": "Elhalt fa",
         "element": "elhalt fa",
-        "help": "A dead tree left in the world. Project rules decide when it disappears.",
+        "help": "A vil\u00E1gban \u00E1ll\u00F3 holtfa. A projekt szab\u00E1lyai d\u00F6ntik el, mikor t\u0171nik el.",
         "abstract": false,
         "parents": [
           "object"
@@ -6040,7 +6034,7 @@
           {
             "name": "deadYears",
             "display": "Elhal\u00E1s \u00F3ta eltelt id\u0151",
-            "help": "Forest years since death.",
+            "help": "Az elhal\u00E1s \u00F3ta eltelt erd\u0151\u00E9vek.",
             "unit": "erd\u0151\u00E9v",
             "kind": "Number",
             "min": 0,
@@ -6052,7 +6046,7 @@
           {
             "name": "treeId",
             "display": "Faazonos\u00EDt\u00F3",
-            "help": "Stable identity of the original tree.",
+            "help": "Az eredeti fa \u00E1lland\u00F3 azonos\u00EDt\u00F3ja.",
             "unit": "",
             "kind": "Number",
             "min": 0,
@@ -6064,7 +6058,7 @@
           {
             "name": "diameter",
             "display": "\u00C1tm\u00E9r\u0151",
-            "help": "Diameter of the dead stem.",
+            "help": "Az elhalt t\u00F6rzs \u00E1tm\u00E9r\u0151je.",
             "unit": "m",
             "kind": "Number",
             "min": 0,
@@ -6078,7 +6072,7 @@
           {
             "name": "tile",
             "display": "Csempe",
-            "help": "The tile on which the dead tree stands.",
+            "help": "A csempe, amelyen a holtfa \u00E1ll.",
             "target": "tile",
             "addressable": false
           }
@@ -6088,7 +6082,7 @@
           {
             "name": "remove",
             "display": "Elt\u0171n\u00E9s",
-            "help": "The dead tree disappears, without crediting timber.",
+            "help": "A holtfa elt\u0171nik, faanyagot nem ad.",
             "declaredBy": "deadTree"
           }
         ]
@@ -6176,12 +6170,12 @@
             "options": [
               {
                 "name": "false",
-                "display": "No",
+                "display": "nem",
                 "value": 0
               },
               {
                 "name": "true",
-                "display": "Yes",
+                "display": "igen",
                 "value": 1
               }
             ]
@@ -6349,12 +6343,12 @@
             "options": [
               {
                 "name": "false",
-                "display": "No",
+                "display": "nem",
                 "value": 0
               },
               {
                 "name": "true",
-                "display": "Yes",
+                "display": "igen",
                 "value": 1
               }
             ]
@@ -6775,11 +6769,11 @@
           {
             "name": "type",
             "display": "Id\u0151j\u00E1r\u00E1s t\u00EDpusa",
-            "help": "0 napos, 1 felh\u0151s, 2 es\u0151, 3 h\u00F3, 4 vihar",
+            "help": "0 napos, 1 felh\u0151s, 2 es\u0151, 3 h\u00F3, 4 vihar, 5 asz\u00E1ly",
             "unit": "",
             "kind": "Enum",
             "min": 0,
-            "max": 4,
+            "max": 5,
             "writable": false,
             "declaredBy": "environmentEvent",
             "options": [
@@ -6807,6 +6801,11 @@
                 "name": "storm",
                 "display": "Storm",
                 "value": 4
+              },
+              {
+                "name": "drought",
+                "display": "Drought",
+                "value": 5
               }
             ]
           },
@@ -7815,12 +7814,12 @@
             "options": [
               {
                 "name": "false",
-                "display": "No",
+                "display": "nem",
                 "value": 0
               },
               {
                 "name": "true",
-                "display": "Yes",
+                "display": "igen",
                 "value": 1
               }
             ]
@@ -7838,12 +7837,12 @@
             "options": [
               {
                 "name": "false",
-                "display": "No",
+                "display": "nem",
                 "value": 0
               },
               {
                 "name": "true",
-                "display": "Yes",
+                "display": "igen",
                 "value": 1
               }
             ]
@@ -7861,12 +7860,12 @@
             "options": [
               {
                 "name": "false",
-                "display": "No",
+                "display": "nem",
                 "value": 0
               },
               {
                 "name": "true",
-                "display": "Yes",
+                "display": "igen",
                 "value": 1
               }
             ]
@@ -7884,12 +7883,12 @@
             "options": [
               {
                 "name": "false",
-                "display": "No",
+                "display": "nem",
                 "value": 0
               },
               {
                 "name": "true",
-                "display": "Yes",
+                "display": "igen",
                 "value": 1
               }
             ]
@@ -8227,6 +8226,18 @@
         "abstract": true,
         "parents": [],
         "fields": [
+          {
+            "name": "travelTime",
+            "display": "Becs\u00FClt menetid\u0151",
+            "help": "A teherg\u00E9pkocsi becs\u00FClt menetideje a szomsz\u00E9dos csemp\u00E9ig.",
+            "unit": "s",
+            "kind": "Number",
+            "min": null,
+            "max": null,
+            "writable": false,
+            "declaredBy": "logisticsRouteInput",
+            "options": []
+          },
           {
             "name": "damage",
             "display": "C\u00E9lcsempe s\u00E9r\u00FClts\u00E9ge",
@@ -8739,12 +8750,12 @@
             "options": [
               {
                 "name": "false",
-                "display": "No",
+                "display": "nem",
                 "value": 0
               },
               {
                 "name": "true",
-                "display": "Yes",
+                "display": "igen",
                 "value": 1
               }
             ]
@@ -8762,12 +8773,12 @@
             "options": [
               {
                 "name": "false",
-                "display": "No",
+                "display": "nem",
                 "value": 0
               },
               {
                 "name": "true",
-                "display": "Yes",
+                "display": "igen",
                 "value": 1
               }
             ]
@@ -9020,12 +9031,12 @@
             "options": [
               {
                 "name": "false",
-                "display": "No",
+                "display": "nem",
                 "value": 0
               },
               {
                 "name": "true",
-                "display": "Yes",
+                "display": "igen",
                 "value": 1
               }
             ]
@@ -9043,12 +9054,12 @@
             "options": [
               {
                 "name": "false",
-                "display": "No",
+                "display": "nem",
                 "value": 0
               },
               {
                 "name": "true",
-                "display": "Yes",
+                "display": "igen",
                 "value": 1
               }
             ]
@@ -9065,21 +9076,21 @@
           {
             "name": "road",
             "display": "\u00DAt",
-            "help": "Road at the passage location; writes on non-roads do nothing.",
+            "help": "Az \u00E1thalad\u00E1s hely\u00E9n l\u00E9v\u0151 \u00FAt; ha ott nincs \u00FAt, az \u00EDr\u00E1s hat\u00E1stalan.",
             "target": "road",
             "addressable": false
           },
           {
             "name": "trail",
             "display": "Nyom",
-            "help": "Track at the passage location; writes on non-tracks do nothing.",
+            "help": "Az \u00E1thalad\u00E1s hely\u00E9n l\u00E9v\u0151 nyom; ha ott nincs nyom, az \u00EDr\u00E1s hat\u00E1stalan.",
             "target": "trail",
             "addressable": false
           },
           {
             "name": "tile",
             "display": "Csempe",
-            "help": "The entered tile.",
+            "help": "A csempe, amelyre a j\u00E1rm\u0171 bel\u00E9pett.",
             "target": "tile",
             "addressable": false
           }
@@ -10356,8 +10367,8 @@
           },
           {
             "name": "canopyWater",
-            "display": "Canopy water",
-            "help": "Rain caught on the crowns.",
+            "display": "Lombon t\u00E1rolt v\u00EDz",
+            "help": "A koron\u00E1kon fennakadt es\u0151.",
             "unit": "mm",
             "kind": "Number",
             "min": 0,
@@ -10368,8 +10379,8 @@
           },
           {
             "name": "snow",
-            "display": "Snow",
-            "help": "Water stored in the snowpack.",
+            "display": "H\u00F3",
+            "help": "A h\u00F3takar\u00F3ban t\u00E1rolt v\u00EDz.",
             "unit": "mm",
             "kind": "Number",
             "min": 0,
@@ -10380,8 +10391,8 @@
           },
           {
             "name": "rain",
-            "display": "Rain",
-            "help": "Rain falling on the tile now.",
+            "display": "Es\u0151",
+            "help": "A csemp\u00E9re most hull\u00F3 es\u0151.",
             "unit": "mm/\u00F3ra",
             "kind": "Number",
             "min": 0,
@@ -10392,8 +10403,8 @@
           },
           {
             "name": "snowfall",
-            "display": "Snowfall",
-            "help": "Snow falling on the tile now, as water.",
+            "display": "Havaz\u00E1s",
+            "help": "A csemp\u00E9re most hull\u00F3 h\u00F3 v\u00EDz\u00E9rt\u00E9ke.",
             "unit": "mm/\u00F3ra",
             "kind": "Number",
             "min": 0,
@@ -10404,8 +10415,8 @@
           },
           {
             "name": "potentialEvaporation",
-            "display": "Potential evaporation",
-            "help": "What the air could evaporate now from a wet surface.",
+            "display": "Lehets\u00E9ges p\u00E1rolg\u00E1s",
+            "help": "Ennyi vizet p\u00E1rologtathatna el most a leveg\u0151 egy nedves fel\u00FCletr\u0151l.",
             "unit": "mm/\u00F3ra",
             "kind": "Number",
             "min": 0,
@@ -10416,8 +10427,8 @@
           },
           {
             "name": "temperature",
-            "display": "Temperature",
-            "help": "Air temperature on the tile.",
+            "display": "H\u0151m\u00E9rs\u00E9klet",
+            "help": "A leveg\u0151 h\u0151m\u00E9rs\u00E9klete a csemp\u00E9n.",
             "unit": "\u00B0C",
             "kind": "Number",
             "min": null,
@@ -10428,8 +10439,8 @@
           },
           {
             "name": "leafAreaIndex",
-            "display": "Leaf area index",
-            "help": "Leaf area of the trees per ground area.",
+            "display": "Lev\u00E9lfel\u00FCleti index",
+            "help": "A f\u00E1k lev\u00E9lfel\u00FClete a talajfel\u00FClethez k\u00E9pest.",
             "unit": "",
             "kind": "Number",
             "min": 0,
@@ -10440,8 +10451,8 @@
           },
           {
             "name": "interceptionCapacity",
-            "display": "Interception capacity",
-            "help": "Rain the crowns can hold.",
+            "display": "Lomb v\u00EDztart\u00F3 k\u00E9pess\u00E9ge",
+            "help": "Ennyi es\u0151t tarthatnak meg a koron\u00E1k.",
             "unit": "mm",
             "kind": "Number",
             "min": 0,
@@ -10452,8 +10463,8 @@
           },
           {
             "name": "canopyFill",
-            "display": "Canopy fill",
-            "help": "How full the crowns are: crown water over what they can hold.",
+            "display": "Lomb v\u00EDztelts\u00E9ge",
+            "help": "A koron\u00E1kon l\u00E9v\u0151 v\u00EDz a megtarthat\u00F3 mennyis\u00E9ghez k\u00E9pest.",
             "unit": "0\u20131",
             "kind": "Number",
             "min": 0,
@@ -10464,8 +10475,8 @@
           },
           {
             "name": "drop",
-            "display": "Drop",
-            "help": "How far the water surface lies above the lower neighbours\u0027, summed: what drives runoff.",
+            "display": "V\u00EDzszintes\u00E9s",
+            "help": "Mennyivel van a v\u00EDzfelsz\u00EDn az alacsonyabb szomsz\u00E9dok\u00E9 f\u00F6l\u00F6tt, \u00F6sszes\u00EDtve; ez hajtja a lefoly\u00E1st.",
             "unit": "mm",
             "kind": "Number",
             "min": 0,
@@ -10476,8 +10487,8 @@
           },
           {
             "name": "sealed",
-            "display": "Sealed",
-            "help": "A sealed surface (road, building) lets little water in.",
+            "display": "V\u00EDzz\u00E1r\u00F3 fel\u00FClet",
+            "help": "\u00DAt vagy \u00E9p\u00FClet fedi, ez\u00E9rt kev\u00E9s v\u00EDz sziv\u00E1rog be.",
             "unit": "",
             "kind": "Bool",
             "min": 0,
@@ -10487,20 +10498,20 @@
             "options": [
               {
                 "name": "false",
-                "display": "No",
+                "display": "nem",
                 "value": 0
               },
               {
                 "name": "true",
-                "display": "Yes",
+                "display": "igen",
                 "value": 1
               }
             ]
           },
           {
             "name": "outlet",
-            "display": "Outlet",
-            "help": "Water leaves the map here (map edge, lake or river).",
+            "display": "Kifoly\u00E1s",
+            "help": "Itt a v\u00EDz elhagyja a t\u00E9rk\u00E9pet (a t\u00E9rk\u00E9p sz\u00E9le). A tavak megtartj\u00E1k az oda\u00E9r\u0151 vizet.",
             "unit": "",
             "kind": "Bool",
             "min": 0,
@@ -10510,20 +10521,20 @@
             "options": [
               {
                 "name": "false",
-                "display": "No",
+                "display": "nem",
                 "value": 0
               },
               {
                 "name": "true",
-                "display": "Yes",
+                "display": "igen",
                 "value": 1
               }
             ]
           },
           {
             "name": "springRate",
-            "display": "Spring rate",
-            "help": "Water a spring adds to the surface.",
+            "display": "Forr\u00E1shozam",
+            "help": "A forr\u00E1sb\u00F3l a felsz\u00EDnre jut\u00F3 v\u00EDz.",
             "unit": "mm/\u00F3ra",
             "kind": "Number",
             "min": 0,
@@ -10539,6 +10550,30 @@
             "unit": "m",
             "kind": "Number",
             "min": null,
+            "max": null,
+            "writable": false,
+            "declaredBy": "tile",
+            "options": []
+          },
+          {
+            "name": "bankDistance",
+            "display": "T\u00E1vols\u00E1g az \u00E1ll\u00F3v\u00EDzt\u0151l",
+            "help": "A legk\u00F6zelebbi t\u00F3, tavacska vagy csatorna t\u00E1vols\u00E1ga csemp\u00E9ben; 99, ha 3 csemp\u00E9n bel\u00FCl nincs.",
+            "unit": "tiles",
+            "kind": "Number",
+            "min": 0,
+            "max": null,
+            "writable": false,
+            "declaredBy": "tile",
+            "options": []
+          },
+          {
+            "name": "bankHeight",
+            "display": "Magass\u00E1g a v\u00EDz f\u00F6l\u00F6tt",
+            "help": "Mennyivel van a talaj a legk\u00F6zelebbi \u00E1ll\u00F3v\u00EDz szintje f\u00F6l\u00F6tt; min\u00E9l magasabb, ann\u00E1l kevesebb v\u00EDz sziv\u00E1rog be.",
+            "unit": "m",
+            "kind": "Number",
+            "min": 0,
             "max": null,
             "writable": false,
             "declaredBy": "tile",
@@ -12458,8 +12493,8 @@
           },
           {
             "name": "neighbours.avg.canopyWater",
-            "display": "Szomsz\u00E9d csemp\u00E9k: \u00E1tlagos canopy water",
-            "help": "Rain caught on the crowns. (\u00E1tlagos, szomsz\u00E9d csemp\u00E9k)",
+            "display": "Szomsz\u00E9d csemp\u00E9k: \u00E1tlagos lombon t\u00E1rolt v\u00EDz",
+            "help": "A koron\u00E1kon fennakadt es\u0151. (\u00E1tlagos, szomsz\u00E9d csemp\u00E9k)",
             "unit": "mm",
             "kind": "Number",
             "min": 0,
@@ -12470,8 +12505,8 @@
           },
           {
             "name": "neighbours.min.canopyWater",
-            "display": "Szomsz\u00E9d csemp\u00E9k: legkisebb canopy water",
-            "help": "Rain caught on the crowns. (legkisebb, szomsz\u00E9d csemp\u00E9k)",
+            "display": "Szomsz\u00E9d csemp\u00E9k: legkisebb lombon t\u00E1rolt v\u00EDz",
+            "help": "A koron\u00E1kon fennakadt es\u0151. (legkisebb, szomsz\u00E9d csemp\u00E9k)",
             "unit": "mm",
             "kind": "Number",
             "min": 0,
@@ -12482,8 +12517,8 @@
           },
           {
             "name": "neighbours.max.canopyWater",
-            "display": "Szomsz\u00E9d csemp\u00E9k: legnagyobb canopy water",
-            "help": "Rain caught on the crowns. (legnagyobb, szomsz\u00E9d csemp\u00E9k)",
+            "display": "Szomsz\u00E9d csemp\u00E9k: legnagyobb lombon t\u00E1rolt v\u00EDz",
+            "help": "A koron\u00E1kon fennakadt es\u0151. (legnagyobb, szomsz\u00E9d csemp\u00E9k)",
             "unit": "mm",
             "kind": "Number",
             "min": 0,
@@ -12494,8 +12529,8 @@
           },
           {
             "name": "neighbours.sum.canopyWater",
-            "display": "Szomsz\u00E9d csemp\u00E9k: \u00F6sszes canopy water",
-            "help": "Rain caught on the crowns. (\u00F6sszes, szomsz\u00E9d csemp\u00E9k)",
+            "display": "Szomsz\u00E9d csemp\u00E9k: \u00F6sszes lombon t\u00E1rolt v\u00EDz",
+            "help": "A koron\u00E1kon fennakadt es\u0151. (\u00F6sszes, szomsz\u00E9d csemp\u00E9k)",
             "unit": "mm",
             "kind": "Number",
             "min": 0,
@@ -12506,8 +12541,8 @@
           },
           {
             "name": "neighbours.avg.snow",
-            "display": "Szomsz\u00E9d csemp\u00E9k: \u00E1tlagos snow",
-            "help": "Water stored in the snowpack. (\u00E1tlagos, szomsz\u00E9d csemp\u00E9k)",
+            "display": "Szomsz\u00E9d csemp\u00E9k: \u00E1tlagos h\u00F3",
+            "help": "A h\u00F3takar\u00F3ban t\u00E1rolt v\u00EDz. (\u00E1tlagos, szomsz\u00E9d csemp\u00E9k)",
             "unit": "mm",
             "kind": "Number",
             "min": 0,
@@ -12518,8 +12553,8 @@
           },
           {
             "name": "neighbours.min.snow",
-            "display": "Szomsz\u00E9d csemp\u00E9k: legkisebb snow",
-            "help": "Water stored in the snowpack. (legkisebb, szomsz\u00E9d csemp\u00E9k)",
+            "display": "Szomsz\u00E9d csemp\u00E9k: legkisebb h\u00F3",
+            "help": "A h\u00F3takar\u00F3ban t\u00E1rolt v\u00EDz. (legkisebb, szomsz\u00E9d csemp\u00E9k)",
             "unit": "mm",
             "kind": "Number",
             "min": 0,
@@ -12530,8 +12565,8 @@
           },
           {
             "name": "neighbours.max.snow",
-            "display": "Szomsz\u00E9d csemp\u00E9k: legnagyobb snow",
-            "help": "Water stored in the snowpack. (legnagyobb, szomsz\u00E9d csemp\u00E9k)",
+            "display": "Szomsz\u00E9d csemp\u00E9k: legnagyobb h\u00F3",
+            "help": "A h\u00F3takar\u00F3ban t\u00E1rolt v\u00EDz. (legnagyobb, szomsz\u00E9d csemp\u00E9k)",
             "unit": "mm",
             "kind": "Number",
             "min": 0,
@@ -12542,8 +12577,8 @@
           },
           {
             "name": "neighbours.sum.snow",
-            "display": "Szomsz\u00E9d csemp\u00E9k: \u00F6sszes snow",
-            "help": "Water stored in the snowpack. (\u00F6sszes, szomsz\u00E9d csemp\u00E9k)",
+            "display": "Szomsz\u00E9d csemp\u00E9k: \u00F6sszes h\u00F3",
+            "help": "A h\u00F3takar\u00F3ban t\u00E1rolt v\u00EDz. (\u00F6sszes, szomsz\u00E9d csemp\u00E9k)",
             "unit": "mm",
             "kind": "Number",
             "min": 0,
@@ -12554,8 +12589,8 @@
           },
           {
             "name": "neighbours.avg.rain",
-            "display": "Szomsz\u00E9d csemp\u00E9k: \u00E1tlagos rain",
-            "help": "Rain falling on the tile now. (\u00E1tlagos, szomsz\u00E9d csemp\u00E9k)",
+            "display": "Szomsz\u00E9d csemp\u00E9k: \u00E1tlagos es\u0151",
+            "help": "A csemp\u00E9re most hull\u00F3 es\u0151. (\u00E1tlagos, szomsz\u00E9d csemp\u00E9k)",
             "unit": "mm/\u00F3ra",
             "kind": "Number",
             "min": 0,
@@ -12566,8 +12601,8 @@
           },
           {
             "name": "neighbours.min.rain",
-            "display": "Szomsz\u00E9d csemp\u00E9k: legkisebb rain",
-            "help": "Rain falling on the tile now. (legkisebb, szomsz\u00E9d csemp\u00E9k)",
+            "display": "Szomsz\u00E9d csemp\u00E9k: legkisebb es\u0151",
+            "help": "A csemp\u00E9re most hull\u00F3 es\u0151. (legkisebb, szomsz\u00E9d csemp\u00E9k)",
             "unit": "mm/\u00F3ra",
             "kind": "Number",
             "min": 0,
@@ -12578,8 +12613,8 @@
           },
           {
             "name": "neighbours.max.rain",
-            "display": "Szomsz\u00E9d csemp\u00E9k: legnagyobb rain",
-            "help": "Rain falling on the tile now. (legnagyobb, szomsz\u00E9d csemp\u00E9k)",
+            "display": "Szomsz\u00E9d csemp\u00E9k: legnagyobb es\u0151",
+            "help": "A csemp\u00E9re most hull\u00F3 es\u0151. (legnagyobb, szomsz\u00E9d csemp\u00E9k)",
             "unit": "mm/\u00F3ra",
             "kind": "Number",
             "min": 0,
@@ -12590,8 +12625,8 @@
           },
           {
             "name": "neighbours.sum.rain",
-            "display": "Szomsz\u00E9d csemp\u00E9k: \u00F6sszes rain",
-            "help": "Rain falling on the tile now. (\u00F6sszes, szomsz\u00E9d csemp\u00E9k)",
+            "display": "Szomsz\u00E9d csemp\u00E9k: \u00F6sszes es\u0151",
+            "help": "A csemp\u00E9re most hull\u00F3 es\u0151. (\u00F6sszes, szomsz\u00E9d csemp\u00E9k)",
             "unit": "mm/\u00F3ra",
             "kind": "Number",
             "min": 0,
@@ -12602,8 +12637,8 @@
           },
           {
             "name": "neighbours.avg.snowfall",
-            "display": "Szomsz\u00E9d csemp\u00E9k: \u00E1tlagos snowfall",
-            "help": "Snow falling on the tile now, as water. (\u00E1tlagos, szomsz\u00E9d csemp\u00E9k)",
+            "display": "Szomsz\u00E9d csemp\u00E9k: \u00E1tlagos havaz\u00E1s",
+            "help": "A csemp\u00E9re most hull\u00F3 h\u00F3 v\u00EDz\u00E9rt\u00E9ke. (\u00E1tlagos, szomsz\u00E9d csemp\u00E9k)",
             "unit": "mm/\u00F3ra",
             "kind": "Number",
             "min": 0,
@@ -12614,8 +12649,8 @@
           },
           {
             "name": "neighbours.min.snowfall",
-            "display": "Szomsz\u00E9d csemp\u00E9k: legkisebb snowfall",
-            "help": "Snow falling on the tile now, as water. (legkisebb, szomsz\u00E9d csemp\u00E9k)",
+            "display": "Szomsz\u00E9d csemp\u00E9k: legkisebb havaz\u00E1s",
+            "help": "A csemp\u00E9re most hull\u00F3 h\u00F3 v\u00EDz\u00E9rt\u00E9ke. (legkisebb, szomsz\u00E9d csemp\u00E9k)",
             "unit": "mm/\u00F3ra",
             "kind": "Number",
             "min": 0,
@@ -12626,8 +12661,8 @@
           },
           {
             "name": "neighbours.max.snowfall",
-            "display": "Szomsz\u00E9d csemp\u00E9k: legnagyobb snowfall",
-            "help": "Snow falling on the tile now, as water. (legnagyobb, szomsz\u00E9d csemp\u00E9k)",
+            "display": "Szomsz\u00E9d csemp\u00E9k: legnagyobb havaz\u00E1s",
+            "help": "A csemp\u00E9re most hull\u00F3 h\u00F3 v\u00EDz\u00E9rt\u00E9ke. (legnagyobb, szomsz\u00E9d csemp\u00E9k)",
             "unit": "mm/\u00F3ra",
             "kind": "Number",
             "min": 0,
@@ -12638,8 +12673,8 @@
           },
           {
             "name": "neighbours.sum.snowfall",
-            "display": "Szomsz\u00E9d csemp\u00E9k: \u00F6sszes snowfall",
-            "help": "Snow falling on the tile now, as water. (\u00F6sszes, szomsz\u00E9d csemp\u00E9k)",
+            "display": "Szomsz\u00E9d csemp\u00E9k: \u00F6sszes havaz\u00E1s",
+            "help": "A csemp\u00E9re most hull\u00F3 h\u00F3 v\u00EDz\u00E9rt\u00E9ke. (\u00F6sszes, szomsz\u00E9d csemp\u00E9k)",
             "unit": "mm/\u00F3ra",
             "kind": "Number",
             "min": 0,
@@ -12650,8 +12685,8 @@
           },
           {
             "name": "neighbours.avg.potentialEvaporation",
-            "display": "Szomsz\u00E9d csemp\u00E9k: \u00E1tlagos potential evaporation",
-            "help": "What the air could evaporate now from a wet surface. (\u00E1tlagos, szomsz\u00E9d csemp\u00E9k)",
+            "display": "Szomsz\u00E9d csemp\u00E9k: \u00E1tlagos lehets\u00E9ges p\u00E1rolg\u00E1s",
+            "help": "Ennyi vizet p\u00E1rologtathatna el most a leveg\u0151 egy nedves fel\u00FCletr\u0151l. (\u00E1tlagos, szomsz\u00E9d csemp\u00E9k)",
             "unit": "mm/\u00F3ra",
             "kind": "Number",
             "min": 0,
@@ -12662,8 +12697,8 @@
           },
           {
             "name": "neighbours.min.potentialEvaporation",
-            "display": "Szomsz\u00E9d csemp\u00E9k: legkisebb potential evaporation",
-            "help": "What the air could evaporate now from a wet surface. (legkisebb, szomsz\u00E9d csemp\u00E9k)",
+            "display": "Szomsz\u00E9d csemp\u00E9k: legkisebb lehets\u00E9ges p\u00E1rolg\u00E1s",
+            "help": "Ennyi vizet p\u00E1rologtathatna el most a leveg\u0151 egy nedves fel\u00FCletr\u0151l. (legkisebb, szomsz\u00E9d csemp\u00E9k)",
             "unit": "mm/\u00F3ra",
             "kind": "Number",
             "min": 0,
@@ -12674,8 +12709,8 @@
           },
           {
             "name": "neighbours.max.potentialEvaporation",
-            "display": "Szomsz\u00E9d csemp\u00E9k: legnagyobb potential evaporation",
-            "help": "What the air could evaporate now from a wet surface. (legnagyobb, szomsz\u00E9d csemp\u00E9k)",
+            "display": "Szomsz\u00E9d csemp\u00E9k: legnagyobb lehets\u00E9ges p\u00E1rolg\u00E1s",
+            "help": "Ennyi vizet p\u00E1rologtathatna el most a leveg\u0151 egy nedves fel\u00FCletr\u0151l. (legnagyobb, szomsz\u00E9d csemp\u00E9k)",
             "unit": "mm/\u00F3ra",
             "kind": "Number",
             "min": 0,
@@ -12686,8 +12721,8 @@
           },
           {
             "name": "neighbours.sum.potentialEvaporation",
-            "display": "Szomsz\u00E9d csemp\u00E9k: \u00F6sszes potential evaporation",
-            "help": "What the air could evaporate now from a wet surface. (\u00F6sszes, szomsz\u00E9d csemp\u00E9k)",
+            "display": "Szomsz\u00E9d csemp\u00E9k: \u00F6sszes lehets\u00E9ges p\u00E1rolg\u00E1s",
+            "help": "Ennyi vizet p\u00E1rologtathatna el most a leveg\u0151 egy nedves fel\u00FCletr\u0151l. (\u00F6sszes, szomsz\u00E9d csemp\u00E9k)",
             "unit": "mm/\u00F3ra",
             "kind": "Number",
             "min": 0,
@@ -12698,8 +12733,8 @@
           },
           {
             "name": "neighbours.avg.temperature",
-            "display": "Szomsz\u00E9d csemp\u00E9k: \u00E1tlagos temperature",
-            "help": "Air temperature on the tile. (\u00E1tlagos, szomsz\u00E9d csemp\u00E9k)",
+            "display": "Szomsz\u00E9d csemp\u00E9k: \u00E1tlagos h\u0151m\u00E9rs\u00E9klet",
+            "help": "A leveg\u0151 h\u0151m\u00E9rs\u00E9klete a csemp\u00E9n. (\u00E1tlagos, szomsz\u00E9d csemp\u00E9k)",
             "unit": "\u00B0C",
             "kind": "Number",
             "min": null,
@@ -12710,8 +12745,8 @@
           },
           {
             "name": "neighbours.min.temperature",
-            "display": "Szomsz\u00E9d csemp\u00E9k: legkisebb temperature",
-            "help": "Air temperature on the tile. (legkisebb, szomsz\u00E9d csemp\u00E9k)",
+            "display": "Szomsz\u00E9d csemp\u00E9k: legkisebb h\u0151m\u00E9rs\u00E9klet",
+            "help": "A leveg\u0151 h\u0151m\u00E9rs\u00E9klete a csemp\u00E9n. (legkisebb, szomsz\u00E9d csemp\u00E9k)",
             "unit": "\u00B0C",
             "kind": "Number",
             "min": null,
@@ -12722,8 +12757,8 @@
           },
           {
             "name": "neighbours.max.temperature",
-            "display": "Szomsz\u00E9d csemp\u00E9k: legnagyobb temperature",
-            "help": "Air temperature on the tile. (legnagyobb, szomsz\u00E9d csemp\u00E9k)",
+            "display": "Szomsz\u00E9d csemp\u00E9k: legnagyobb h\u0151m\u00E9rs\u00E9klet",
+            "help": "A leveg\u0151 h\u0151m\u00E9rs\u00E9klete a csemp\u00E9n. (legnagyobb, szomsz\u00E9d csemp\u00E9k)",
             "unit": "\u00B0C",
             "kind": "Number",
             "min": null,
@@ -12734,8 +12769,8 @@
           },
           {
             "name": "neighbours.sum.temperature",
-            "display": "Szomsz\u00E9d csemp\u00E9k: \u00F6sszes temperature",
-            "help": "Air temperature on the tile. (\u00F6sszes, szomsz\u00E9d csemp\u00E9k)",
+            "display": "Szomsz\u00E9d csemp\u00E9k: \u00F6sszes h\u0151m\u00E9rs\u00E9klet",
+            "help": "A leveg\u0151 h\u0151m\u00E9rs\u00E9klete a csemp\u00E9n. (\u00F6sszes, szomsz\u00E9d csemp\u00E9k)",
             "unit": "\u00B0C",
             "kind": "Number",
             "min": null,
@@ -12746,8 +12781,8 @@
           },
           {
             "name": "neighbours.avg.leafAreaIndex",
-            "display": "Szomsz\u00E9d csemp\u00E9k: \u00E1tlagos leaf area index",
-            "help": "Leaf area of the trees per ground area. (\u00E1tlagos, szomsz\u00E9d csemp\u00E9k)",
+            "display": "Szomsz\u00E9d csemp\u00E9k: \u00E1tlagos lev\u00E9lfel\u00FCleti index",
+            "help": "A f\u00E1k lev\u00E9lfel\u00FClete a talajfel\u00FClethez k\u00E9pest. (\u00E1tlagos, szomsz\u00E9d csemp\u00E9k)",
             "unit": "",
             "kind": "Number",
             "min": 0,
@@ -12758,8 +12793,8 @@
           },
           {
             "name": "neighbours.min.leafAreaIndex",
-            "display": "Szomsz\u00E9d csemp\u00E9k: legkisebb leaf area index",
-            "help": "Leaf area of the trees per ground area. (legkisebb, szomsz\u00E9d csemp\u00E9k)",
+            "display": "Szomsz\u00E9d csemp\u00E9k: legkisebb lev\u00E9lfel\u00FCleti index",
+            "help": "A f\u00E1k lev\u00E9lfel\u00FClete a talajfel\u00FClethez k\u00E9pest. (legkisebb, szomsz\u00E9d csemp\u00E9k)",
             "unit": "",
             "kind": "Number",
             "min": 0,
@@ -12770,8 +12805,8 @@
           },
           {
             "name": "neighbours.max.leafAreaIndex",
-            "display": "Szomsz\u00E9d csemp\u00E9k: legnagyobb leaf area index",
-            "help": "Leaf area of the trees per ground area. (legnagyobb, szomsz\u00E9d csemp\u00E9k)",
+            "display": "Szomsz\u00E9d csemp\u00E9k: legnagyobb lev\u00E9lfel\u00FCleti index",
+            "help": "A f\u00E1k lev\u00E9lfel\u00FClete a talajfel\u00FClethez k\u00E9pest. (legnagyobb, szomsz\u00E9d csemp\u00E9k)",
             "unit": "",
             "kind": "Number",
             "min": 0,
@@ -12782,8 +12817,8 @@
           },
           {
             "name": "neighbours.sum.leafAreaIndex",
-            "display": "Szomsz\u00E9d csemp\u00E9k: \u00F6sszes leaf area index",
-            "help": "Leaf area of the trees per ground area. (\u00F6sszes, szomsz\u00E9d csemp\u00E9k)",
+            "display": "Szomsz\u00E9d csemp\u00E9k: \u00F6sszes lev\u00E9lfel\u00FCleti index",
+            "help": "A f\u00E1k lev\u00E9lfel\u00FClete a talajfel\u00FClethez k\u00E9pest. (\u00F6sszes, szomsz\u00E9d csemp\u00E9k)",
             "unit": "",
             "kind": "Number",
             "min": 0,
@@ -12794,8 +12829,8 @@
           },
           {
             "name": "neighbours.avg.interceptionCapacity",
-            "display": "Szomsz\u00E9d csemp\u00E9k: \u00E1tlagos interception capacity",
-            "help": "Rain the crowns can hold. (\u00E1tlagos, szomsz\u00E9d csemp\u00E9k)",
+            "display": "Szomsz\u00E9d csemp\u00E9k: \u00E1tlagos lomb v\u00EDztart\u00F3 k\u00E9pess\u00E9ge",
+            "help": "Ennyi es\u0151t tarthatnak meg a koron\u00E1k. (\u00E1tlagos, szomsz\u00E9d csemp\u00E9k)",
             "unit": "mm",
             "kind": "Number",
             "min": 0,
@@ -12806,8 +12841,8 @@
           },
           {
             "name": "neighbours.min.interceptionCapacity",
-            "display": "Szomsz\u00E9d csemp\u00E9k: legkisebb interception capacity",
-            "help": "Rain the crowns can hold. (legkisebb, szomsz\u00E9d csemp\u00E9k)",
+            "display": "Szomsz\u00E9d csemp\u00E9k: legkisebb lomb v\u00EDztart\u00F3 k\u00E9pess\u00E9ge",
+            "help": "Ennyi es\u0151t tarthatnak meg a koron\u00E1k. (legkisebb, szomsz\u00E9d csemp\u00E9k)",
             "unit": "mm",
             "kind": "Number",
             "min": 0,
@@ -12818,8 +12853,8 @@
           },
           {
             "name": "neighbours.max.interceptionCapacity",
-            "display": "Szomsz\u00E9d csemp\u00E9k: legnagyobb interception capacity",
-            "help": "Rain the crowns can hold. (legnagyobb, szomsz\u00E9d csemp\u00E9k)",
+            "display": "Szomsz\u00E9d csemp\u00E9k: legnagyobb lomb v\u00EDztart\u00F3 k\u00E9pess\u00E9ge",
+            "help": "Ennyi es\u0151t tarthatnak meg a koron\u00E1k. (legnagyobb, szomsz\u00E9d csemp\u00E9k)",
             "unit": "mm",
             "kind": "Number",
             "min": 0,
@@ -12830,8 +12865,8 @@
           },
           {
             "name": "neighbours.sum.interceptionCapacity",
-            "display": "Szomsz\u00E9d csemp\u00E9k: \u00F6sszes interception capacity",
-            "help": "Rain the crowns can hold. (\u00F6sszes, szomsz\u00E9d csemp\u00E9k)",
+            "display": "Szomsz\u00E9d csemp\u00E9k: \u00F6sszes lomb v\u00EDztart\u00F3 k\u00E9pess\u00E9ge",
+            "help": "Ennyi es\u0151t tarthatnak meg a koron\u00E1k. (\u00F6sszes, szomsz\u00E9d csemp\u00E9k)",
             "unit": "mm",
             "kind": "Number",
             "min": 0,
@@ -12842,8 +12877,8 @@
           },
           {
             "name": "neighbours.avg.canopyFill",
-            "display": "Szomsz\u00E9d csemp\u00E9k: \u00E1tlagos canopy fill",
-            "help": "How full the crowns are: crown water over what they can hold. (\u00E1tlagos, szomsz\u00E9d csemp\u00E9k)",
+            "display": "Szomsz\u00E9d csemp\u00E9k: \u00E1tlagos lomb v\u00EDztelts\u00E9ge",
+            "help": "A koron\u00E1kon l\u00E9v\u0151 v\u00EDz a megtarthat\u00F3 mennyis\u00E9ghez k\u00E9pest. (\u00E1tlagos, szomsz\u00E9d csemp\u00E9k)",
             "unit": "0\u20131",
             "kind": "Number",
             "min": 0,
@@ -12854,8 +12889,8 @@
           },
           {
             "name": "neighbours.min.canopyFill",
-            "display": "Szomsz\u00E9d csemp\u00E9k: legkisebb canopy fill",
-            "help": "How full the crowns are: crown water over what they can hold. (legkisebb, szomsz\u00E9d csemp\u00E9k)",
+            "display": "Szomsz\u00E9d csemp\u00E9k: legkisebb lomb v\u00EDztelts\u00E9ge",
+            "help": "A koron\u00E1kon l\u00E9v\u0151 v\u00EDz a megtarthat\u00F3 mennyis\u00E9ghez k\u00E9pest. (legkisebb, szomsz\u00E9d csemp\u00E9k)",
             "unit": "0\u20131",
             "kind": "Number",
             "min": 0,
@@ -12866,8 +12901,8 @@
           },
           {
             "name": "neighbours.max.canopyFill",
-            "display": "Szomsz\u00E9d csemp\u00E9k: legnagyobb canopy fill",
-            "help": "How full the crowns are: crown water over what they can hold. (legnagyobb, szomsz\u00E9d csemp\u00E9k)",
+            "display": "Szomsz\u00E9d csemp\u00E9k: legnagyobb lomb v\u00EDztelts\u00E9ge",
+            "help": "A koron\u00E1kon l\u00E9v\u0151 v\u00EDz a megtarthat\u00F3 mennyis\u00E9ghez k\u00E9pest. (legnagyobb, szomsz\u00E9d csemp\u00E9k)",
             "unit": "0\u20131",
             "kind": "Number",
             "min": 0,
@@ -12878,8 +12913,8 @@
           },
           {
             "name": "neighbours.sum.canopyFill",
-            "display": "Szomsz\u00E9d csemp\u00E9k: \u00F6sszes canopy fill",
-            "help": "How full the crowns are: crown water over what they can hold. (\u00F6sszes, szomsz\u00E9d csemp\u00E9k)",
+            "display": "Szomsz\u00E9d csemp\u00E9k: \u00F6sszes lomb v\u00EDztelts\u00E9ge",
+            "help": "A koron\u00E1kon l\u00E9v\u0151 v\u00EDz a megtarthat\u00F3 mennyis\u00E9ghez k\u00E9pest. (\u00F6sszes, szomsz\u00E9d csemp\u00E9k)",
             "unit": "0\u20131",
             "kind": "Number",
             "min": 0,
@@ -12890,8 +12925,8 @@
           },
           {
             "name": "neighbours.avg.drop",
-            "display": "Szomsz\u00E9d csemp\u00E9k: \u00E1tlagos drop",
-            "help": "How far the water surface lies above the lower neighbours\u0027, summed: what drives runoff. (\u00E1tlagos, szomsz\u00E9d csemp\u00E9k)",
+            "display": "Szomsz\u00E9d csemp\u00E9k: \u00E1tlagos v\u00EDzszintes\u00E9s",
+            "help": "Mennyivel van a v\u00EDzfelsz\u00EDn az alacsonyabb szomsz\u00E9dok\u00E9 f\u00F6l\u00F6tt, \u00F6sszes\u00EDtve; ez hajtja a lefoly\u00E1st. (\u00E1tlagos, szomsz\u00E9d csemp\u00E9k)",
             "unit": "mm",
             "kind": "Number",
             "min": 0,
@@ -12902,8 +12937,8 @@
           },
           {
             "name": "neighbours.min.drop",
-            "display": "Szomsz\u00E9d csemp\u00E9k: legkisebb drop",
-            "help": "How far the water surface lies above the lower neighbours\u0027, summed: what drives runoff. (legkisebb, szomsz\u00E9d csemp\u00E9k)",
+            "display": "Szomsz\u00E9d csemp\u00E9k: legkisebb v\u00EDzszintes\u00E9s",
+            "help": "Mennyivel van a v\u00EDzfelsz\u00EDn az alacsonyabb szomsz\u00E9dok\u00E9 f\u00F6l\u00F6tt, \u00F6sszes\u00EDtve; ez hajtja a lefoly\u00E1st. (legkisebb, szomsz\u00E9d csemp\u00E9k)",
             "unit": "mm",
             "kind": "Number",
             "min": 0,
@@ -12914,8 +12949,8 @@
           },
           {
             "name": "neighbours.max.drop",
-            "display": "Szomsz\u00E9d csemp\u00E9k: legnagyobb drop",
-            "help": "How far the water surface lies above the lower neighbours\u0027, summed: what drives runoff. (legnagyobb, szomsz\u00E9d csemp\u00E9k)",
+            "display": "Szomsz\u00E9d csemp\u00E9k: legnagyobb v\u00EDzszintes\u00E9s",
+            "help": "Mennyivel van a v\u00EDzfelsz\u00EDn az alacsonyabb szomsz\u00E9dok\u00E9 f\u00F6l\u00F6tt, \u00F6sszes\u00EDtve; ez hajtja a lefoly\u00E1st. (legnagyobb, szomsz\u00E9d csemp\u00E9k)",
             "unit": "mm",
             "kind": "Number",
             "min": 0,
@@ -12926,8 +12961,8 @@
           },
           {
             "name": "neighbours.sum.drop",
-            "display": "Szomsz\u00E9d csemp\u00E9k: \u00F6sszes drop",
-            "help": "How far the water surface lies above the lower neighbours\u0027, summed: what drives runoff. (\u00F6sszes, szomsz\u00E9d csemp\u00E9k)",
+            "display": "Szomsz\u00E9d csemp\u00E9k: \u00F6sszes v\u00EDzszintes\u00E9s",
+            "help": "Mennyivel van a v\u00EDzfelsz\u00EDn az alacsonyabb szomsz\u00E9dok\u00E9 f\u00F6l\u00F6tt, \u00F6sszes\u00EDtve; ez hajtja a lefoly\u00E1st. (\u00F6sszes, szomsz\u00E9d csemp\u00E9k)",
             "unit": "mm",
             "kind": "Number",
             "min": 0,
@@ -12938,8 +12973,8 @@
           },
           {
             "name": "neighbours.avg.sealed",
-            "display": "Szomsz\u00E9d csemp\u00E9k: \u00E1tlagos sealed",
-            "help": "A sealed surface (road, building) lets little water in. (\u00E1tlagos, szomsz\u00E9d csemp\u00E9k)",
+            "display": "Szomsz\u00E9d csemp\u00E9k: \u00E1tlagos v\u00EDzz\u00E1r\u00F3 fel\u00FClet",
+            "help": "\u00DAt vagy \u00E9p\u00FClet fedi, ez\u00E9rt kev\u00E9s v\u00EDz sziv\u00E1rog be. (\u00E1tlagos, szomsz\u00E9d csemp\u00E9k)",
             "unit": "0\u20131",
             "kind": "Number",
             "min": 0,
@@ -12950,8 +12985,8 @@
           },
           {
             "name": "neighbours.min.sealed",
-            "display": "Szomsz\u00E9d csemp\u00E9k: legkisebb sealed",
-            "help": "A sealed surface (road, building) lets little water in. (legkisebb, szomsz\u00E9d csemp\u00E9k)",
+            "display": "Szomsz\u00E9d csemp\u00E9k: legkisebb v\u00EDzz\u00E1r\u00F3 fel\u00FClet",
+            "help": "\u00DAt vagy \u00E9p\u00FClet fedi, ez\u00E9rt kev\u00E9s v\u00EDz sziv\u00E1rog be. (legkisebb, szomsz\u00E9d csemp\u00E9k)",
             "unit": "0\u20131",
             "kind": "Number",
             "min": 0,
@@ -12962,8 +12997,8 @@
           },
           {
             "name": "neighbours.max.sealed",
-            "display": "Szomsz\u00E9d csemp\u00E9k: legnagyobb sealed",
-            "help": "A sealed surface (road, building) lets little water in. (legnagyobb, szomsz\u00E9d csemp\u00E9k)",
+            "display": "Szomsz\u00E9d csemp\u00E9k: legnagyobb v\u00EDzz\u00E1r\u00F3 fel\u00FClet",
+            "help": "\u00DAt vagy \u00E9p\u00FClet fedi, ez\u00E9rt kev\u00E9s v\u00EDz sziv\u00E1rog be. (legnagyobb, szomsz\u00E9d csemp\u00E9k)",
             "unit": "0\u20131",
             "kind": "Number",
             "min": 0,
@@ -12974,8 +13009,8 @@
           },
           {
             "name": "neighbours.sum.sealed",
-            "display": "Szomsz\u00E9d csemp\u00E9k: \u00F6sszes sealed",
-            "help": "A sealed surface (road, building) lets little water in. (\u00F6sszes, szomsz\u00E9d csemp\u00E9k)",
+            "display": "Szomsz\u00E9d csemp\u00E9k: \u00F6sszes v\u00EDzz\u00E1r\u00F3 fel\u00FClet",
+            "help": "\u00DAt vagy \u00E9p\u00FClet fedi, ez\u00E9rt kev\u00E9s v\u00EDz sziv\u00E1rog be. (\u00F6sszes, szomsz\u00E9d csemp\u00E9k)",
             "unit": "",
             "kind": "Number",
             "min": 0,
@@ -12986,8 +13021,8 @@
           },
           {
             "name": "neighbours.avg.outlet",
-            "display": "Szomsz\u00E9d csemp\u00E9k: \u00E1tlagos outlet",
-            "help": "Water leaves the map here (map edge, lake or river). (\u00E1tlagos, szomsz\u00E9d csemp\u00E9k)",
+            "display": "Szomsz\u00E9d csemp\u00E9k: \u00E1tlagos kifoly\u00E1s",
+            "help": "Itt a v\u00EDz elhagyja a t\u00E9rk\u00E9pet (a t\u00E9rk\u00E9p sz\u00E9le). A tavak megtartj\u00E1k az oda\u00E9r\u0151 vizet. (\u00E1tlagos, szomsz\u00E9d csemp\u00E9k)",
             "unit": "0\u20131",
             "kind": "Number",
             "min": 0,
@@ -12998,8 +13033,8 @@
           },
           {
             "name": "neighbours.min.outlet",
-            "display": "Szomsz\u00E9d csemp\u00E9k: legkisebb outlet",
-            "help": "Water leaves the map here (map edge, lake or river). (legkisebb, szomsz\u00E9d csemp\u00E9k)",
+            "display": "Szomsz\u00E9d csemp\u00E9k: legkisebb kifoly\u00E1s",
+            "help": "Itt a v\u00EDz elhagyja a t\u00E9rk\u00E9pet (a t\u00E9rk\u00E9p sz\u00E9le). A tavak megtartj\u00E1k az oda\u00E9r\u0151 vizet. (legkisebb, szomsz\u00E9d csemp\u00E9k)",
             "unit": "0\u20131",
             "kind": "Number",
             "min": 0,
@@ -13010,8 +13045,8 @@
           },
           {
             "name": "neighbours.max.outlet",
-            "display": "Szomsz\u00E9d csemp\u00E9k: legnagyobb outlet",
-            "help": "Water leaves the map here (map edge, lake or river). (legnagyobb, szomsz\u00E9d csemp\u00E9k)",
+            "display": "Szomsz\u00E9d csemp\u00E9k: legnagyobb kifoly\u00E1s",
+            "help": "Itt a v\u00EDz elhagyja a t\u00E9rk\u00E9pet (a t\u00E9rk\u00E9p sz\u00E9le). A tavak megtartj\u00E1k az oda\u00E9r\u0151 vizet. (legnagyobb, szomsz\u00E9d csemp\u00E9k)",
             "unit": "0\u20131",
             "kind": "Number",
             "min": 0,
@@ -13022,8 +13057,8 @@
           },
           {
             "name": "neighbours.sum.outlet",
-            "display": "Szomsz\u00E9d csemp\u00E9k: \u00F6sszes outlet",
-            "help": "Water leaves the map here (map edge, lake or river). (\u00F6sszes, szomsz\u00E9d csemp\u00E9k)",
+            "display": "Szomsz\u00E9d csemp\u00E9k: \u00F6sszes kifoly\u00E1s",
+            "help": "Itt a v\u00EDz elhagyja a t\u00E9rk\u00E9pet (a t\u00E9rk\u00E9p sz\u00E9le). A tavak megtartj\u00E1k az oda\u00E9r\u0151 vizet. (\u00F6sszes, szomsz\u00E9d csemp\u00E9k)",
             "unit": "",
             "kind": "Number",
             "min": 0,
@@ -13034,8 +13069,8 @@
           },
           {
             "name": "neighbours.avg.springRate",
-            "display": "Szomsz\u00E9d csemp\u00E9k: \u00E1tlagos spring rate",
-            "help": "Water a spring adds to the surface. (\u00E1tlagos, szomsz\u00E9d csemp\u00E9k)",
+            "display": "Szomsz\u00E9d csemp\u00E9k: \u00E1tlagos forr\u00E1shozam",
+            "help": "A forr\u00E1sb\u00F3l a felsz\u00EDnre jut\u00F3 v\u00EDz. (\u00E1tlagos, szomsz\u00E9d csemp\u00E9k)",
             "unit": "mm/\u00F3ra",
             "kind": "Number",
             "min": 0,
@@ -13046,8 +13081,8 @@
           },
           {
             "name": "neighbours.min.springRate",
-            "display": "Szomsz\u00E9d csemp\u00E9k: legkisebb spring rate",
-            "help": "Water a spring adds to the surface. (legkisebb, szomsz\u00E9d csemp\u00E9k)",
+            "display": "Szomsz\u00E9d csemp\u00E9k: legkisebb forr\u00E1shozam",
+            "help": "A forr\u00E1sb\u00F3l a felsz\u00EDnre jut\u00F3 v\u00EDz. (legkisebb, szomsz\u00E9d csemp\u00E9k)",
             "unit": "mm/\u00F3ra",
             "kind": "Number",
             "min": 0,
@@ -13058,8 +13093,8 @@
           },
           {
             "name": "neighbours.max.springRate",
-            "display": "Szomsz\u00E9d csemp\u00E9k: legnagyobb spring rate",
-            "help": "Water a spring adds to the surface. (legnagyobb, szomsz\u00E9d csemp\u00E9k)",
+            "display": "Szomsz\u00E9d csemp\u00E9k: legnagyobb forr\u00E1shozam",
+            "help": "A forr\u00E1sb\u00F3l a felsz\u00EDnre jut\u00F3 v\u00EDz. (legnagyobb, szomsz\u00E9d csemp\u00E9k)",
             "unit": "mm/\u00F3ra",
             "kind": "Number",
             "min": 0,
@@ -13070,8 +13105,8 @@
           },
           {
             "name": "neighbours.sum.springRate",
-            "display": "Szomsz\u00E9d csemp\u00E9k: \u00F6sszes spring rate",
-            "help": "Water a spring adds to the surface. (\u00F6sszes, szomsz\u00E9d csemp\u00E9k)",
+            "display": "Szomsz\u00E9d csemp\u00E9k: \u00F6sszes forr\u00E1shozam",
+            "help": "A forr\u00E1sb\u00F3l a felsz\u00EDnre jut\u00F3 v\u00EDz. (\u00F6sszes, szomsz\u00E9d csemp\u00E9k)",
             "unit": "mm/\u00F3ra",
             "kind": "Number",
             "min": 0,
@@ -13123,6 +13158,102 @@
             "unit": "m",
             "kind": "Number",
             "min": null,
+            "max": null,
+            "writable": false,
+            "declaredBy": "tile",
+            "options": []
+          },
+          {
+            "name": "neighbours.avg.bankDistance",
+            "display": "Szomsz\u00E9d csemp\u00E9k: \u00E1tlagos t\u00E1vols\u00E1g az \u00E1ll\u00F3v\u00EDzt\u0151l",
+            "help": "A legk\u00F6zelebbi t\u00F3, tavacska vagy csatorna t\u00E1vols\u00E1ga csemp\u00E9ben; 99, ha 3 csemp\u00E9n bel\u00FCl nincs. (\u00E1tlagos, szomsz\u00E9d csemp\u00E9k)",
+            "unit": "tiles",
+            "kind": "Number",
+            "min": 0,
+            "max": null,
+            "writable": false,
+            "declaredBy": "tile",
+            "options": []
+          },
+          {
+            "name": "neighbours.min.bankDistance",
+            "display": "Szomsz\u00E9d csemp\u00E9k: legkisebb t\u00E1vols\u00E1g az \u00E1ll\u00F3v\u00EDzt\u0151l",
+            "help": "A legk\u00F6zelebbi t\u00F3, tavacska vagy csatorna t\u00E1vols\u00E1ga csemp\u00E9ben; 99, ha 3 csemp\u00E9n bel\u00FCl nincs. (legkisebb, szomsz\u00E9d csemp\u00E9k)",
+            "unit": "tiles",
+            "kind": "Number",
+            "min": 0,
+            "max": null,
+            "writable": false,
+            "declaredBy": "tile",
+            "options": []
+          },
+          {
+            "name": "neighbours.max.bankDistance",
+            "display": "Szomsz\u00E9d csemp\u00E9k: legnagyobb t\u00E1vols\u00E1g az \u00E1ll\u00F3v\u00EDzt\u0151l",
+            "help": "A legk\u00F6zelebbi t\u00F3, tavacska vagy csatorna t\u00E1vols\u00E1ga csemp\u00E9ben; 99, ha 3 csemp\u00E9n bel\u00FCl nincs. (legnagyobb, szomsz\u00E9d csemp\u00E9k)",
+            "unit": "tiles",
+            "kind": "Number",
+            "min": 0,
+            "max": null,
+            "writable": false,
+            "declaredBy": "tile",
+            "options": []
+          },
+          {
+            "name": "neighbours.sum.bankDistance",
+            "display": "Szomsz\u00E9d csemp\u00E9k: \u00F6sszes t\u00E1vols\u00E1g az \u00E1ll\u00F3v\u00EDzt\u0151l",
+            "help": "A legk\u00F6zelebbi t\u00F3, tavacska vagy csatorna t\u00E1vols\u00E1ga csemp\u00E9ben; 99, ha 3 csemp\u00E9n bel\u00FCl nincs. (\u00F6sszes, szomsz\u00E9d csemp\u00E9k)",
+            "unit": "tiles",
+            "kind": "Number",
+            "min": 0,
+            "max": null,
+            "writable": false,
+            "declaredBy": "tile",
+            "options": []
+          },
+          {
+            "name": "neighbours.avg.bankHeight",
+            "display": "Szomsz\u00E9d csemp\u00E9k: \u00E1tlagos magass\u00E1g a v\u00EDz f\u00F6l\u00F6tt",
+            "help": "Mennyivel van a talaj a legk\u00F6zelebbi \u00E1ll\u00F3v\u00EDz szintje f\u00F6l\u00F6tt; min\u00E9l magasabb, ann\u00E1l kevesebb v\u00EDz sziv\u00E1rog be. (\u00E1tlagos, szomsz\u00E9d csemp\u00E9k)",
+            "unit": "m",
+            "kind": "Number",
+            "min": 0,
+            "max": null,
+            "writable": false,
+            "declaredBy": "tile",
+            "options": []
+          },
+          {
+            "name": "neighbours.min.bankHeight",
+            "display": "Szomsz\u00E9d csemp\u00E9k: legkisebb magass\u00E1g a v\u00EDz f\u00F6l\u00F6tt",
+            "help": "Mennyivel van a talaj a legk\u00F6zelebbi \u00E1ll\u00F3v\u00EDz szintje f\u00F6l\u00F6tt; min\u00E9l magasabb, ann\u00E1l kevesebb v\u00EDz sziv\u00E1rog be. (legkisebb, szomsz\u00E9d csemp\u00E9k)",
+            "unit": "m",
+            "kind": "Number",
+            "min": 0,
+            "max": null,
+            "writable": false,
+            "declaredBy": "tile",
+            "options": []
+          },
+          {
+            "name": "neighbours.max.bankHeight",
+            "display": "Szomsz\u00E9d csemp\u00E9k: legnagyobb magass\u00E1g a v\u00EDz f\u00F6l\u00F6tt",
+            "help": "Mennyivel van a talaj a legk\u00F6zelebbi \u00E1ll\u00F3v\u00EDz szintje f\u00F6l\u00F6tt; min\u00E9l magasabb, ann\u00E1l kevesebb v\u00EDz sziv\u00E1rog be. (legnagyobb, szomsz\u00E9d csemp\u00E9k)",
+            "unit": "m",
+            "kind": "Number",
+            "min": 0,
+            "max": null,
+            "writable": false,
+            "declaredBy": "tile",
+            "options": []
+          },
+          {
+            "name": "neighbours.sum.bankHeight",
+            "display": "Szomsz\u00E9d csemp\u00E9k: \u00F6sszes magass\u00E1g a v\u00EDz f\u00F6l\u00F6tt",
+            "help": "Mennyivel van a talaj a legk\u00F6zelebbi \u00E1ll\u00F3v\u00EDz szintje f\u00F6l\u00F6tt; min\u00E9l magasabb, ann\u00E1l kevesebb v\u00EDz sziv\u00E1rog be. (\u00F6sszes, szomsz\u00E9d csemp\u00E9k)",
+            "unit": "m",
+            "kind": "Number",
+            "min": 0,
             "max": null,
             "writable": false,
             "declaredBy": "tile",
@@ -13383,7 +13514,7 @@
           {
             "name": "trees.avg.treeId",
             "display": "F\u00E1k a csemp\u00E9n: \u00E1tlagos faazonos\u00EDt\u00F3",
-            "help": "Stable tree identity. (\u00E1tlagos, f\u00E1k a csemp\u00E9n)",
+            "help": "A fa \u00E1lland\u00F3 azonos\u00EDt\u00F3ja. (\u00E1tlagos, f\u00E1k a csemp\u00E9n)",
             "unit": "",
             "kind": "Number",
             "min": 0,
@@ -13395,7 +13526,7 @@
           {
             "name": "trees.min.treeId",
             "display": "F\u00E1k a csemp\u00E9n: legkisebb faazonos\u00EDt\u00F3",
-            "help": "Stable tree identity. (legkisebb, f\u00E1k a csemp\u00E9n)",
+            "help": "A fa \u00E1lland\u00F3 azonos\u00EDt\u00F3ja. (legkisebb, f\u00E1k a csemp\u00E9n)",
             "unit": "",
             "kind": "Number",
             "min": 0,
@@ -13407,7 +13538,7 @@
           {
             "name": "trees.max.treeId",
             "display": "F\u00E1k a csemp\u00E9n: legnagyobb faazonos\u00EDt\u00F3",
-            "help": "Stable tree identity. (legnagyobb, f\u00E1k a csemp\u00E9n)",
+            "help": "A fa \u00E1lland\u00F3 azonos\u00EDt\u00F3ja. (legnagyobb, f\u00E1k a csemp\u00E9n)",
             "unit": "",
             "kind": "Number",
             "min": 0,
@@ -13419,7 +13550,7 @@
           {
             "name": "trees.sum.treeId",
             "display": "F\u00E1k a csemp\u00E9n: \u00F6sszes faazonos\u00EDt\u00F3",
-            "help": "Stable tree identity. (\u00F6sszes, f\u00E1k a csemp\u00E9n)",
+            "help": "A fa \u00E1lland\u00F3 azonos\u00EDt\u00F3ja. (\u00F6sszes, f\u00E1k a csemp\u00E9n)",
             "unit": "",
             "kind": "Number",
             "min": 0,
@@ -13623,7 +13754,7 @@
           {
             "name": "trees.avg.stressYears",
             "display": "F\u00E1k a csemp\u00E9n: \u00E1tlagos stressz\u00E9vek",
-            "help": "Egym\u00E1st k\u00F6vet\u0151 hi\u00E1nyos \u00E9vek; 4 f\u00F6l\u00F6tt a gyenge fa elpusztul. (\u00E1tlagos, f\u00E1k a csemp\u00E9n)",
+            "help": "Felhalmozott terhel\u00E9s. A s\u00FAlyosabb hi\u00E1ny gyorsabban n\u00F6veli, kedvez\u0151 k\u00F6r\u00FClm\u00E9nyek k\u00F6z\u00F6tt cs\u00F6kken. N\u00E9gy stressz\u00E9vt\u0151l a gyenge fa elpusztulhat. (\u00E1tlagos, f\u00E1k a csemp\u00E9n)",
             "unit": "erd\u0151\u00E9v",
             "kind": "Number",
             "min": 0,
@@ -13635,7 +13766,7 @@
           {
             "name": "trees.min.stressYears",
             "display": "F\u00E1k a csemp\u00E9n: legkisebb stressz\u00E9vek",
-            "help": "Egym\u00E1st k\u00F6vet\u0151 hi\u00E1nyos \u00E9vek; 4 f\u00F6l\u00F6tt a gyenge fa elpusztul. (legkisebb, f\u00E1k a csemp\u00E9n)",
+            "help": "Felhalmozott terhel\u00E9s. A s\u00FAlyosabb hi\u00E1ny gyorsabban n\u00F6veli, kedvez\u0151 k\u00F6r\u00FClm\u00E9nyek k\u00F6z\u00F6tt cs\u00F6kken. N\u00E9gy stressz\u00E9vt\u0151l a gyenge fa elpusztulhat. (legkisebb, f\u00E1k a csemp\u00E9n)",
             "unit": "erd\u0151\u00E9v",
             "kind": "Number",
             "min": 0,
@@ -13647,7 +13778,7 @@
           {
             "name": "trees.max.stressYears",
             "display": "F\u00E1k a csemp\u00E9n: legnagyobb stressz\u00E9vek",
-            "help": "Egym\u00E1st k\u00F6vet\u0151 hi\u00E1nyos \u00E9vek; 4 f\u00F6l\u00F6tt a gyenge fa elpusztul. (legnagyobb, f\u00E1k a csemp\u00E9n)",
+            "help": "Felhalmozott terhel\u00E9s. A s\u00FAlyosabb hi\u00E1ny gyorsabban n\u00F6veli, kedvez\u0151 k\u00F6r\u00FClm\u00E9nyek k\u00F6z\u00F6tt cs\u00F6kken. N\u00E9gy stressz\u00E9vt\u0151l a gyenge fa elpusztulhat. (legnagyobb, f\u00E1k a csemp\u00E9n)",
             "unit": "erd\u0151\u00E9v",
             "kind": "Number",
             "min": 0,
@@ -13659,7 +13790,7 @@
           {
             "name": "trees.sum.stressYears",
             "display": "F\u00E1k a csemp\u00E9n: \u00F6sszes stressz\u00E9vek",
-            "help": "Egym\u00E1st k\u00F6vet\u0151 hi\u00E1nyos \u00E9vek; 4 f\u00F6l\u00F6tt a gyenge fa elpusztul. (\u00F6sszes, f\u00E1k a csemp\u00E9n)",
+            "help": "Felhalmozott terhel\u00E9s. A s\u00FAlyosabb hi\u00E1ny gyorsabban n\u00F6veli, kedvez\u0151 k\u00F6r\u00FClm\u00E9nyek k\u00F6z\u00F6tt cs\u00F6kken. N\u00E9gy stressz\u00E9vt\u0151l a gyenge fa elpusztulhat. (\u00F6sszes, f\u00E1k a csemp\u00E9n)",
             "unit": "erd\u0151\u00E9v",
             "kind": "Number",
             "min": 0,
@@ -13719,7 +13850,7 @@
           {
             "name": "trees.avg.space",
             "display": "F\u00E1k a csemp\u00E9n: \u00E1tlagos koronat\u00E9r",
-            "help": "Space remaining among neighbours. (\u00E1tlagos, f\u00E1k a csemp\u00E9n)",
+            "help": "A szomsz\u00E9dok k\u00F6z\u00F6tt megmaradt n\u00F6veked\u00E9si t\u00E9r. (\u00E1tlagos, f\u00E1k a csemp\u00E9n)",
             "unit": "",
             "kind": "Number",
             "min": 0,
@@ -13731,7 +13862,7 @@
           {
             "name": "trees.min.space",
             "display": "F\u00E1k a csemp\u00E9n: legkisebb koronat\u00E9r",
-            "help": "Space remaining among neighbours. (legkisebb, f\u00E1k a csemp\u00E9n)",
+            "help": "A szomsz\u00E9dok k\u00F6z\u00F6tt megmaradt n\u00F6veked\u00E9si t\u00E9r. (legkisebb, f\u00E1k a csemp\u00E9n)",
             "unit": "",
             "kind": "Number",
             "min": 0,
@@ -13743,7 +13874,7 @@
           {
             "name": "trees.max.space",
             "display": "F\u00E1k a csemp\u00E9n: legnagyobb koronat\u00E9r",
-            "help": "Space remaining among neighbours. (legnagyobb, f\u00E1k a csemp\u00E9n)",
+            "help": "A szomsz\u00E9dok k\u00F6z\u00F6tt megmaradt n\u00F6veked\u00E9si t\u00E9r. (legnagyobb, f\u00E1k a csemp\u00E9n)",
             "unit": "",
             "kind": "Number",
             "min": 0,
@@ -13755,7 +13886,7 @@
           {
             "name": "trees.sum.space",
             "display": "F\u00E1k a csemp\u00E9n: \u00F6sszes koronat\u00E9r",
-            "help": "Space remaining among neighbours. (\u00F6sszes, f\u00E1k a csemp\u00E9n)",
+            "help": "A szomsz\u00E9dok k\u00F6z\u00F6tt megmaradt n\u00F6veked\u00E9si t\u00E9r. (\u00F6sszes, f\u00E1k a csemp\u00E9n)",
             "unit": "",
             "kind": "Number",
             "min": 0,
@@ -13767,7 +13898,7 @@
           {
             "name": "trees.avg.lightResponse",
             "display": "F\u00E1k a csemp\u00E9n: \u00E1tlagos f\u00E9nyell\u00E1totts\u00E1g",
-            "help": "Light available relative to the species\u0027 light response. (\u00E1tlagos, f\u00E1k a csemp\u00E9n)",
+            "help": "Az el\u00E9rhet\u0151 f\u00E9ny a faj f\u00E9nyig\u00E9ny\u00E9hez k\u00E9pest. (\u00E1tlagos, f\u00E1k a csemp\u00E9n)",
             "unit": "",
             "kind": "Number",
             "min": 0,
@@ -13779,7 +13910,7 @@
           {
             "name": "trees.min.lightResponse",
             "display": "F\u00E1k a csemp\u00E9n: legkisebb f\u00E9nyell\u00E1totts\u00E1g",
-            "help": "Light available relative to the species\u0027 light response. (legkisebb, f\u00E1k a csemp\u00E9n)",
+            "help": "Az el\u00E9rhet\u0151 f\u00E9ny a faj f\u00E9nyig\u00E9ny\u00E9hez k\u00E9pest. (legkisebb, f\u00E1k a csemp\u00E9n)",
             "unit": "",
             "kind": "Number",
             "min": 0,
@@ -13791,7 +13922,7 @@
           {
             "name": "trees.max.lightResponse",
             "display": "F\u00E1k a csemp\u00E9n: legnagyobb f\u00E9nyell\u00E1totts\u00E1g",
-            "help": "Light available relative to the species\u0027 light response. (legnagyobb, f\u00E1k a csemp\u00E9n)",
+            "help": "Az el\u00E9rhet\u0151 f\u00E9ny a faj f\u00E9nyig\u00E9ny\u00E9hez k\u00E9pest. (legnagyobb, f\u00E1k a csemp\u00E9n)",
             "unit": "",
             "kind": "Number",
             "min": 0,
@@ -13803,7 +13934,7 @@
           {
             "name": "trees.sum.lightResponse",
             "display": "F\u00E1k a csemp\u00E9n: \u00F6sszes f\u00E9nyell\u00E1totts\u00E1g",
-            "help": "Light available relative to the species\u0027 light response. (\u00F6sszes, f\u00E1k a csemp\u00E9n)",
+            "help": "Az el\u00E9rhet\u0151 f\u00E9ny a faj f\u00E9nyig\u00E9ny\u00E9hez k\u00E9pest. (\u00F6sszes, f\u00E1k a csemp\u00E9n)",
             "unit": "",
             "kind": "Number",
             "min": 0,
@@ -13815,7 +13946,7 @@
           {
             "name": "trees.avg.resourceLimit",
             "display": "F\u00E1k a csemp\u00E9n: \u00E1tlagos legsz\u0171k\u00F6sebb er\u0151forr\u00E1s",
-            "help": "Smallest of water, space and light response. A resource query, not an imposed health change. (\u00E1tlagos, f\u00E1k a csemp\u00E9n)",
+            "help": "A v\u00EDz, a t\u00E9r \u00E9s a f\u00E9ny k\u00F6z\u00FCl a legsz\u0171k\u00F6sebb. Csak olvashat\u00F3 \u00E9rt\u00E9k, az eg\u00E9szs\u00E9get nem m\u00F3dos\u00EDtja. (\u00E1tlagos, f\u00E1k a csemp\u00E9n)",
             "unit": "",
             "kind": "Number",
             "min": 0,
@@ -13827,7 +13958,7 @@
           {
             "name": "trees.min.resourceLimit",
             "display": "F\u00E1k a csemp\u00E9n: legkisebb legsz\u0171k\u00F6sebb er\u0151forr\u00E1s",
-            "help": "Smallest of water, space and light response. A resource query, not an imposed health change. (legkisebb, f\u00E1k a csemp\u00E9n)",
+            "help": "A v\u00EDz, a t\u00E9r \u00E9s a f\u00E9ny k\u00F6z\u00FCl a legsz\u0171k\u00F6sebb. Csak olvashat\u00F3 \u00E9rt\u00E9k, az eg\u00E9szs\u00E9get nem m\u00F3dos\u00EDtja. (legkisebb, f\u00E1k a csemp\u00E9n)",
             "unit": "",
             "kind": "Number",
             "min": 0,
@@ -13839,7 +13970,7 @@
           {
             "name": "trees.max.resourceLimit",
             "display": "F\u00E1k a csemp\u00E9n: legnagyobb legsz\u0171k\u00F6sebb er\u0151forr\u00E1s",
-            "help": "Smallest of water, space and light response. A resource query, not an imposed health change. (legnagyobb, f\u00E1k a csemp\u00E9n)",
+            "help": "A v\u00EDz, a t\u00E9r \u00E9s a f\u00E9ny k\u00F6z\u00FCl a legsz\u0171k\u00F6sebb. Csak olvashat\u00F3 \u00E9rt\u00E9k, az eg\u00E9szs\u00E9get nem m\u00F3dos\u00EDtja. (legnagyobb, f\u00E1k a csemp\u00E9n)",
             "unit": "",
             "kind": "Number",
             "min": 0,
@@ -13851,7 +13982,7 @@
           {
             "name": "trees.sum.resourceLimit",
             "display": "F\u00E1k a csemp\u00E9n: \u00F6sszes legsz\u0171k\u00F6sebb er\u0151forr\u00E1s",
-            "help": "Smallest of water, space and light response. A resource query, not an imposed health change. (\u00F6sszes, f\u00E1k a csemp\u00E9n)",
+            "help": "A v\u00EDz, a t\u00E9r \u00E9s a f\u00E9ny k\u00F6z\u00FCl a legsz\u0171k\u00F6sebb. Csak olvashat\u00F3 \u00E9rt\u00E9k, az eg\u00E9szs\u00E9get nem m\u00F3dos\u00EDtja. (\u00F6sszes, f\u00E1k a csemp\u00E9n)",
             "unit": "",
             "kind": "Number",
             "min": 0,
@@ -13863,7 +13994,7 @@
           {
             "name": "trees.avg.fitness",
             "display": "F\u00E1k a csemp\u00E9n: \u00E1tlagos term\u0151helyi alkalmass\u00E1g",
-            "help": "Suitability of this tile for this species. (\u00E1tlagos, f\u00E1k a csemp\u00E9n)",
+            "help": "Mennyire felel meg a csempe a fafajnak. (\u00E1tlagos, f\u00E1k a csemp\u00E9n)",
             "unit": "",
             "kind": "Number",
             "min": 0,
@@ -13875,7 +14006,7 @@
           {
             "name": "trees.min.fitness",
             "display": "F\u00E1k a csemp\u00E9n: legkisebb term\u0151helyi alkalmass\u00E1g",
-            "help": "Suitability of this tile for this species. (legkisebb, f\u00E1k a csemp\u00E9n)",
+            "help": "Mennyire felel meg a csempe a fafajnak. (legkisebb, f\u00E1k a csemp\u00E9n)",
             "unit": "",
             "kind": "Number",
             "min": 0,
@@ -13887,7 +14018,7 @@
           {
             "name": "trees.max.fitness",
             "display": "F\u00E1k a csemp\u00E9n: legnagyobb term\u0151helyi alkalmass\u00E1g",
-            "help": "Suitability of this tile for this species. (legnagyobb, f\u00E1k a csemp\u00E9n)",
+            "help": "Mennyire felel meg a csempe a fafajnak. (legnagyobb, f\u00E1k a csemp\u00E9n)",
             "unit": "",
             "kind": "Number",
             "min": 0,
@@ -13899,7 +14030,7 @@
           {
             "name": "trees.sum.fitness",
             "display": "F\u00E1k a csemp\u00E9n: \u00F6sszes term\u0151helyi alkalmass\u00E1g",
-            "help": "Suitability of this tile for this species. (\u00F6sszes, f\u00E1k a csemp\u00E9n)",
+            "help": "Mennyire felel meg a csempe a fafajnak. (\u00F6sszes, f\u00E1k a csemp\u00E9n)",
             "unit": "",
             "kind": "Number",
             "min": 0,
@@ -13911,7 +14042,7 @@
           {
             "name": "trees.avg.maximumAge",
             "display": "F\u00E1k a csemp\u00E9n: \u00E1tlagos faj legnagyobb kora",
-            "help": "Maximum age from the species catalogue. (\u00E1tlagos, f\u00E1k a csemp\u00E9n)",
+            "help": "A fafaj legnagyobb kora a fajkatal\u00F3gus szerint. (\u00E1tlagos, f\u00E1k a csemp\u00E9n)",
             "unit": "erd\u0151\u00E9v",
             "kind": "Number",
             "min": 0,
@@ -13923,7 +14054,7 @@
           {
             "name": "trees.min.maximumAge",
             "display": "F\u00E1k a csemp\u00E9n: legkisebb faj legnagyobb kora",
-            "help": "Maximum age from the species catalogue. (legkisebb, f\u00E1k a csemp\u00E9n)",
+            "help": "A fafaj legnagyobb kora a fajkatal\u00F3gus szerint. (legkisebb, f\u00E1k a csemp\u00E9n)",
             "unit": "erd\u0151\u00E9v",
             "kind": "Number",
             "min": 0,
@@ -13935,7 +14066,7 @@
           {
             "name": "trees.max.maximumAge",
             "display": "F\u00E1k a csemp\u00E9n: legnagyobb faj legnagyobb kora",
-            "help": "Maximum age from the species catalogue. (legnagyobb, f\u00E1k a csemp\u00E9n)",
+            "help": "A fafaj legnagyobb kora a fajkatal\u00F3gus szerint. (legnagyobb, f\u00E1k a csemp\u00E9n)",
             "unit": "erd\u0151\u00E9v",
             "kind": "Number",
             "min": 0,
@@ -13947,7 +14078,7 @@
           {
             "name": "trees.sum.maximumAge",
             "display": "F\u00E1k a csemp\u00E9n: \u00F6sszes faj legnagyobb kora",
-            "help": "Maximum age from the species catalogue. (\u00F6sszes, f\u00E1k a csemp\u00E9n)",
+            "help": "A fafaj legnagyobb kora a fajkatal\u00F3gus szerint. (\u00F6sszes, f\u00E1k a csemp\u00E9n)",
             "unit": "erd\u0151\u00E9v",
             "kind": "Number",
             "min": 0,
@@ -13959,7 +14090,7 @@
           {
             "name": "trees.avg.relativeAge",
             "display": "F\u00E1k a csemp\u00E9n: \u00E1tlagos kor az \u00E9retts\u00E9gi korhoz viszony\u00EDtva",
-            "help": "Age relative to the species maturity age. (\u00E1tlagos, f\u00E1k a csemp\u00E9n)",
+            "help": "A fa kora osztva a faj \u00E9retts\u00E9gi kor\u00E1val. (\u00E1tlagos, f\u00E1k a csemp\u00E9n)",
             "unit": "",
             "kind": "Number",
             "min": 0,
@@ -13971,7 +14102,7 @@
           {
             "name": "trees.min.relativeAge",
             "display": "F\u00E1k a csemp\u00E9n: legkisebb kor az \u00E9retts\u00E9gi korhoz viszony\u00EDtva",
-            "help": "Age relative to the species maturity age. (legkisebb, f\u00E1k a csemp\u00E9n)",
+            "help": "A fa kora osztva a faj \u00E9retts\u00E9gi kor\u00E1val. (legkisebb, f\u00E1k a csemp\u00E9n)",
             "unit": "",
             "kind": "Number",
             "min": 0,
@@ -13983,7 +14114,7 @@
           {
             "name": "trees.max.relativeAge",
             "display": "F\u00E1k a csemp\u00E9n: legnagyobb kor az \u00E9retts\u00E9gi korhoz viszony\u00EDtva",
-            "help": "Age relative to the species maturity age. (legnagyobb, f\u00E1k a csemp\u00E9n)",
+            "help": "A fa kora osztva a faj \u00E9retts\u00E9gi kor\u00E1val. (legnagyobb, f\u00E1k a csemp\u00E9n)",
             "unit": "",
             "kind": "Number",
             "min": 0,
@@ -13995,7 +14126,7 @@
           {
             "name": "trees.sum.relativeAge",
             "display": "F\u00E1k a csemp\u00E9n: \u00F6sszes kor az \u00E9retts\u00E9gi korhoz viszony\u00EDtva",
-            "help": "Age relative to the species maturity age. (\u00F6sszes, f\u00E1k a csemp\u00E9n)",
+            "help": "A fa kora osztva a faj \u00E9retts\u00E9gi kor\u00E1val. (\u00F6sszes, f\u00E1k a csemp\u00E9n)",
             "unit": "",
             "kind": "Number",
             "min": 0,
@@ -14055,7 +14186,7 @@
           {
             "name": "trees.avg.diameterGrowth",
             "display": "F\u00E1k a csemp\u00E9n: \u00E1tlagos \u00E9ves \u00E1tm\u00E9r\u0151-n\u00F6veked\u00E9s",
-            "help": "Annual diameter growth. (\u00E1tlagos, f\u00E1k a csemp\u00E9n)",
+            "help": "Az \u00E1tm\u00E9r\u0151 egy \u00E9v alatti n\u00F6veked\u00E9se. (\u00E1tlagos, f\u00E1k a csemp\u00E9n)",
             "unit": "m/year",
             "kind": "Number",
             "min": 0,
@@ -14067,7 +14198,7 @@
           {
             "name": "trees.min.diameterGrowth",
             "display": "F\u00E1k a csemp\u00E9n: legkisebb \u00E9ves \u00E1tm\u00E9r\u0151-n\u00F6veked\u00E9s",
-            "help": "Annual diameter growth. (legkisebb, f\u00E1k a csemp\u00E9n)",
+            "help": "Az \u00E1tm\u00E9r\u0151 egy \u00E9v alatti n\u00F6veked\u00E9se. (legkisebb, f\u00E1k a csemp\u00E9n)",
             "unit": "m/year",
             "kind": "Number",
             "min": 0,
@@ -14079,7 +14210,7 @@
           {
             "name": "trees.max.diameterGrowth",
             "display": "F\u00E1k a csemp\u00E9n: legnagyobb \u00E9ves \u00E1tm\u00E9r\u0151-n\u00F6veked\u00E9s",
-            "help": "Annual diameter growth. (legnagyobb, f\u00E1k a csemp\u00E9n)",
+            "help": "Az \u00E1tm\u00E9r\u0151 egy \u00E9v alatti n\u00F6veked\u00E9se. (legnagyobb, f\u00E1k a csemp\u00E9n)",
             "unit": "m/year",
             "kind": "Number",
             "min": 0,
@@ -14091,7 +14222,7 @@
           {
             "name": "trees.sum.diameterGrowth",
             "display": "F\u00E1k a csemp\u00E9n: \u00F6sszes \u00E9ves \u00E1tm\u00E9r\u0151-n\u00F6veked\u00E9s",
-            "help": "Annual diameter growth. (\u00F6sszes, f\u00E1k a csemp\u00E9n)",
+            "help": "Az \u00E1tm\u00E9r\u0151 egy \u00E9v alatti n\u00F6veked\u00E9se. (\u00F6sszes, f\u00E1k a csemp\u00E9n)",
             "unit": "m/year",
             "kind": "Number",
             "min": 0,
@@ -14103,7 +14234,7 @@
           {
             "name": "trees.avg.heightGrowth",
             "display": "F\u00E1k a csemp\u00E9n: \u00E1tlagos \u00E9ves magass\u00E1gn\u00F6veked\u00E9s",
-            "help": "Annual height growth. (\u00E1tlagos, f\u00E1k a csemp\u00E9n)",
+            "help": "A magass\u00E1g egy \u00E9v alatti n\u00F6veked\u00E9se. (\u00E1tlagos, f\u00E1k a csemp\u00E9n)",
             "unit": "m/year",
             "kind": "Number",
             "min": 0,
@@ -14115,7 +14246,7 @@
           {
             "name": "trees.min.heightGrowth",
             "display": "F\u00E1k a csemp\u00E9n: legkisebb \u00E9ves magass\u00E1gn\u00F6veked\u00E9s",
-            "help": "Annual height growth. (legkisebb, f\u00E1k a csemp\u00E9n)",
+            "help": "A magass\u00E1g egy \u00E9v alatti n\u00F6veked\u00E9se. (legkisebb, f\u00E1k a csemp\u00E9n)",
             "unit": "m/year",
             "kind": "Number",
             "min": 0,
@@ -14127,7 +14258,7 @@
           {
             "name": "trees.max.heightGrowth",
             "display": "F\u00E1k a csemp\u00E9n: legnagyobb \u00E9ves magass\u00E1gn\u00F6veked\u00E9s",
-            "help": "Annual height growth. (legnagyobb, f\u00E1k a csemp\u00E9n)",
+            "help": "A magass\u00E1g egy \u00E9v alatti n\u00F6veked\u00E9se. (legnagyobb, f\u00E1k a csemp\u00E9n)",
             "unit": "m/year",
             "kind": "Number",
             "min": 0,
@@ -14139,7 +14270,7 @@
           {
             "name": "trees.sum.heightGrowth",
             "display": "F\u00E1k a csemp\u00E9n: \u00F6sszes \u00E9ves magass\u00E1gn\u00F6veked\u00E9s",
-            "help": "Annual height growth. (\u00F6sszes, f\u00E1k a csemp\u00E9n)",
+            "help": "A magass\u00E1g egy \u00E9v alatti n\u00F6veked\u00E9se. (\u00F6sszes, f\u00E1k a csemp\u00E9n)",
             "unit": "m/year",
             "kind": "Number",
             "min": 0,
@@ -14151,7 +14282,7 @@
           {
             "name": "trees.avg.crownGrowth",
             "display": "F\u00E1k a csemp\u00E9n: \u00E1tlagos \u00E9ves koronan\u00F6veked\u00E9s",
-            "help": "Annual crown radius growth. (\u00E1tlagos, f\u00E1k a csemp\u00E9n)",
+            "help": "A koronasug\u00E1r egy \u00E9v alatti n\u00F6veked\u00E9se. (\u00E1tlagos, f\u00E1k a csemp\u00E9n)",
             "unit": "m/year",
             "kind": "Number",
             "min": 0,
@@ -14163,7 +14294,7 @@
           {
             "name": "trees.min.crownGrowth",
             "display": "F\u00E1k a csemp\u00E9n: legkisebb \u00E9ves koronan\u00F6veked\u00E9s",
-            "help": "Annual crown radius growth. (legkisebb, f\u00E1k a csemp\u00E9n)",
+            "help": "A koronasug\u00E1r egy \u00E9v alatti n\u00F6veked\u00E9se. (legkisebb, f\u00E1k a csemp\u00E9n)",
             "unit": "m/year",
             "kind": "Number",
             "min": 0,
@@ -14175,7 +14306,7 @@
           {
             "name": "trees.max.crownGrowth",
             "display": "F\u00E1k a csemp\u00E9n: legnagyobb \u00E9ves koronan\u00F6veked\u00E9s",
-            "help": "Annual crown radius growth. (legnagyobb, f\u00E1k a csemp\u00E9n)",
+            "help": "A koronasug\u00E1r egy \u00E9v alatti n\u00F6veked\u00E9se. (legnagyobb, f\u00E1k a csemp\u00E9n)",
             "unit": "m/year",
             "kind": "Number",
             "min": 0,
@@ -14187,7 +14318,7 @@
           {
             "name": "trees.sum.crownGrowth",
             "display": "F\u00E1k a csemp\u00E9n: \u00F6sszes \u00E9ves koronan\u00F6veked\u00E9s",
-            "help": "Annual crown radius growth. (\u00F6sszes, f\u00E1k a csemp\u00E9n)",
+            "help": "A koronasug\u00E1r egy \u00E9v alatti n\u00F6veked\u00E9se. (\u00F6sszes, f\u00E1k a csemp\u00E9n)",
             "unit": "m/year",
             "kind": "Number",
             "min": 0,
@@ -14199,7 +14330,7 @@
           {
             "name": "trees.avg.crownRadius",
             "display": "F\u00E1k a csemp\u00E9n: \u00E1tlagos koronasug\u00E1r",
-            "help": "Crown radius. (\u00E1tlagos, f\u00E1k a csemp\u00E9n)",
+            "help": "A korona sugara. (\u00E1tlagos, f\u00E1k a csemp\u00E9n)",
             "unit": "m",
             "kind": "Number",
             "min": 0,
@@ -14211,7 +14342,7 @@
           {
             "name": "trees.min.crownRadius",
             "display": "F\u00E1k a csemp\u00E9n: legkisebb koronasug\u00E1r",
-            "help": "Crown radius. (legkisebb, f\u00E1k a csemp\u00E9n)",
+            "help": "A korona sugara. (legkisebb, f\u00E1k a csemp\u00E9n)",
             "unit": "m",
             "kind": "Number",
             "min": 0,
@@ -14223,7 +14354,7 @@
           {
             "name": "trees.max.crownRadius",
             "display": "F\u00E1k a csemp\u00E9n: legnagyobb koronasug\u00E1r",
-            "help": "Crown radius. (legnagyobb, f\u00E1k a csemp\u00E9n)",
+            "help": "A korona sugara. (legnagyobb, f\u00E1k a csemp\u00E9n)",
             "unit": "m",
             "kind": "Number",
             "min": 0,
@@ -14235,7 +14366,7 @@
           {
             "name": "trees.sum.crownRadius",
             "display": "F\u00E1k a csemp\u00E9n: \u00F6sszes koronasug\u00E1r",
-            "help": "Crown radius. (\u00F6sszes, f\u00E1k a csemp\u00E9n)",
+            "help": "A korona sugara. (\u00F6sszes, f\u00E1k a csemp\u00E9n)",
             "unit": "m",
             "kind": "Number",
             "min": 0,
@@ -14247,7 +14378,7 @@
           {
             "name": "trees.avg.relativeHeight",
             "display": "F\u00E1k a csemp\u00E9n: \u00E1tlagos magass\u00E1g a faj hat\u00E1r\u00E1hoz k\u00E9pest",
-            "help": "Height divided by the species height envelope. (\u00E1tlagos, f\u00E1k a csemp\u00E9n)",
+            "help": "A fa magass\u00E1ga osztva a faj magass\u00E1gi hat\u00E1r\u00E1val. (\u00E1tlagos, f\u00E1k a csemp\u00E9n)",
             "unit": "",
             "kind": "Number",
             "min": 0,
@@ -14259,7 +14390,7 @@
           {
             "name": "trees.min.relativeHeight",
             "display": "F\u00E1k a csemp\u00E9n: legkisebb magass\u00E1g a faj hat\u00E1r\u00E1hoz k\u00E9pest",
-            "help": "Height divided by the species height envelope. (legkisebb, f\u00E1k a csemp\u00E9n)",
+            "help": "A fa magass\u00E1ga osztva a faj magass\u00E1gi hat\u00E1r\u00E1val. (legkisebb, f\u00E1k a csemp\u00E9n)",
             "unit": "",
             "kind": "Number",
             "min": 0,
@@ -14271,7 +14402,7 @@
           {
             "name": "trees.max.relativeHeight",
             "display": "F\u00E1k a csemp\u00E9n: legnagyobb magass\u00E1g a faj hat\u00E1r\u00E1hoz k\u00E9pest",
-            "help": "Height divided by the species height envelope. (legnagyobb, f\u00E1k a csemp\u00E9n)",
+            "help": "A fa magass\u00E1ga osztva a faj magass\u00E1gi hat\u00E1r\u00E1val. (legnagyobb, f\u00E1k a csemp\u00E9n)",
             "unit": "",
             "kind": "Number",
             "min": 0,
@@ -14283,7 +14414,7 @@
           {
             "name": "trees.sum.relativeHeight",
             "display": "F\u00E1k a csemp\u00E9n: \u00F6sszes magass\u00E1g a faj hat\u00E1r\u00E1hoz k\u00E9pest",
-            "help": "Height divided by the species height envelope. (\u00F6sszes, f\u00E1k a csemp\u00E9n)",
+            "help": "A fa magass\u00E1ga osztva a faj magass\u00E1gi hat\u00E1r\u00E1val. (\u00F6sszes, f\u00E1k a csemp\u00E9n)",
             "unit": "",
             "kind": "Number",
             "min": 0,
@@ -14295,7 +14426,7 @@
           {
             "name": "trees.avg.radialRate",
             "display": "F\u00E1k a csemp\u00E9n: \u00E1tlagos faj sug\u00E1rn\u00F6veked\u00E9si alaptemp\u00F3ja",
-            "help": "Species radial growth potential. (\u00E1tlagos, f\u00E1k a csemp\u00E9n)",
+            "help": "Ennyit vastagodhat a faj egy \u00E9v alatt j\u00F3 k\u00F6r\u00FClm\u00E9nyek k\u00F6z\u00F6tt. (\u00E1tlagos, f\u00E1k a csemp\u00E9n)",
             "unit": "m/year",
             "kind": "Number",
             "min": 0,
@@ -14307,7 +14438,7 @@
           {
             "name": "trees.min.radialRate",
             "display": "F\u00E1k a csemp\u00E9n: legkisebb faj sug\u00E1rn\u00F6veked\u00E9si alaptemp\u00F3ja",
-            "help": "Species radial growth potential. (legkisebb, f\u00E1k a csemp\u00E9n)",
+            "help": "Ennyit vastagodhat a faj egy \u00E9v alatt j\u00F3 k\u00F6r\u00FClm\u00E9nyek k\u00F6z\u00F6tt. (legkisebb, f\u00E1k a csemp\u00E9n)",
             "unit": "m/year",
             "kind": "Number",
             "min": 0,
@@ -14319,7 +14450,7 @@
           {
             "name": "trees.max.radialRate",
             "display": "F\u00E1k a csemp\u00E9n: legnagyobb faj sug\u00E1rn\u00F6veked\u00E9si alaptemp\u00F3ja",
-            "help": "Species radial growth potential. (legnagyobb, f\u00E1k a csemp\u00E9n)",
+            "help": "Ennyit vastagodhat a faj egy \u00E9v alatt j\u00F3 k\u00F6r\u00FClm\u00E9nyek k\u00F6z\u00F6tt. (legnagyobb, f\u00E1k a csemp\u00E9n)",
             "unit": "m/year",
             "kind": "Number",
             "min": 0,
@@ -14331,7 +14462,7 @@
           {
             "name": "trees.sum.radialRate",
             "display": "F\u00E1k a csemp\u00E9n: \u00F6sszes faj sug\u00E1rn\u00F6veked\u00E9si alaptemp\u00F3ja",
-            "help": "Species radial growth potential. (\u00F6sszes, f\u00E1k a csemp\u00E9n)",
+            "help": "Ennyit vastagodhat a faj egy \u00E9v alatt j\u00F3 k\u00F6r\u00FClm\u00E9nyek k\u00F6z\u00F6tt. (\u00F6sszes, f\u00E1k a csemp\u00E9n)",
             "unit": "m/year",
             "kind": "Number",
             "min": 0,
@@ -14343,7 +14474,7 @@
           {
             "name": "trees.avg.heightRate",
             "display": "F\u00E1k a csemp\u00E9n: \u00E1tlagos faj magass\u00E1gi alaptemp\u00F3ja",
-            "help": "Species height growth potential. (\u00E1tlagos, f\u00E1k a csemp\u00E9n)",
+            "help": "Ennyit n\u0151het a faj egy \u00E9v alatt j\u00F3 k\u00F6r\u00FClm\u00E9nyek k\u00F6z\u00F6tt. (\u00E1tlagos, f\u00E1k a csemp\u00E9n)",
             "unit": "m/year",
             "kind": "Number",
             "min": 0,
@@ -14355,7 +14486,7 @@
           {
             "name": "trees.min.heightRate",
             "display": "F\u00E1k a csemp\u00E9n: legkisebb faj magass\u00E1gi alaptemp\u00F3ja",
-            "help": "Species height growth potential. (legkisebb, f\u00E1k a csemp\u00E9n)",
+            "help": "Ennyit n\u0151het a faj egy \u00E9v alatt j\u00F3 k\u00F6r\u00FClm\u00E9nyek k\u00F6z\u00F6tt. (legkisebb, f\u00E1k a csemp\u00E9n)",
             "unit": "m/year",
             "kind": "Number",
             "min": 0,
@@ -14367,7 +14498,7 @@
           {
             "name": "trees.max.heightRate",
             "display": "F\u00E1k a csemp\u00E9n: legnagyobb faj magass\u00E1gi alaptemp\u00F3ja",
-            "help": "Species height growth potential. (legnagyobb, f\u00E1k a csemp\u00E9n)",
+            "help": "Ennyit n\u0151het a faj egy \u00E9v alatt j\u00F3 k\u00F6r\u00FClm\u00E9nyek k\u00F6z\u00F6tt. (legnagyobb, f\u00E1k a csemp\u00E9n)",
             "unit": "m/year",
             "kind": "Number",
             "min": 0,
@@ -14379,7 +14510,7 @@
           {
             "name": "trees.sum.heightRate",
             "display": "F\u00E1k a csemp\u00E9n: \u00F6sszes faj magass\u00E1gi alaptemp\u00F3ja",
-            "help": "Species height growth potential. (\u00F6sszes, f\u00E1k a csemp\u00E9n)",
+            "help": "Ennyit n\u0151het a faj egy \u00E9v alatt j\u00F3 k\u00F6r\u00FClm\u00E9nyek k\u00F6z\u00F6tt. (\u00F6sszes, f\u00E1k a csemp\u00E9n)",
             "unit": "m/year",
             "kind": "Number",
             "min": 0,
@@ -14391,7 +14522,7 @@
           {
             "name": "trees.avg.crownRatio",
             "display": "F\u00E1k a csemp\u00E9n: \u00E1tlagos faj korona\u2013magass\u00E1g ar\u00E1nya",
-            "help": "Species crown-to-height ratio. (\u00E1tlagos, f\u00E1k a csemp\u00E9n)",
+            "help": "A faj koronam\u00E9rete a magass\u00E1g\u00E1hoz k\u00E9pest. (\u00E1tlagos, f\u00E1k a csemp\u00E9n)",
             "unit": "",
             "kind": "Number",
             "min": 0,
@@ -14403,7 +14534,7 @@
           {
             "name": "trees.min.crownRatio",
             "display": "F\u00E1k a csemp\u00E9n: legkisebb faj korona\u2013magass\u00E1g ar\u00E1nya",
-            "help": "Species crown-to-height ratio. (legkisebb, f\u00E1k a csemp\u00E9n)",
+            "help": "A faj koronam\u00E9rete a magass\u00E1g\u00E1hoz k\u00E9pest. (legkisebb, f\u00E1k a csemp\u00E9n)",
             "unit": "",
             "kind": "Number",
             "min": 0,
@@ -14415,7 +14546,7 @@
           {
             "name": "trees.max.crownRatio",
             "display": "F\u00E1k a csemp\u00E9n: legnagyobb faj korona\u2013magass\u00E1g ar\u00E1nya",
-            "help": "Species crown-to-height ratio. (legnagyobb, f\u00E1k a csemp\u00E9n)",
+            "help": "A faj koronam\u00E9rete a magass\u00E1g\u00E1hoz k\u00E9pest. (legnagyobb, f\u00E1k a csemp\u00E9n)",
             "unit": "",
             "kind": "Number",
             "min": 0,
@@ -14427,7 +14558,7 @@
           {
             "name": "trees.sum.crownRatio",
             "display": "F\u00E1k a csemp\u00E9n: \u00F6sszes faj korona\u2013magass\u00E1g ar\u00E1nya",
-            "help": "Species crown-to-height ratio. (\u00F6sszes, f\u00E1k a csemp\u00E9n)",
+            "help": "A faj koronam\u00E9rete a magass\u00E1g\u00E1hoz k\u00E9pest. (\u00F6sszes, f\u00E1k a csemp\u00E9n)",
             "unit": "",
             "kind": "Number",
             "min": 0,
@@ -14439,7 +14570,7 @@
           {
             "name": "trees.avg.crownSpread",
             "display": "F\u00E1k a csemp\u00E9n: \u00E1tlagos faj koronasz\u00E9lesed\u00E9se",
-            "help": "Species crown spread per diameter increment. (\u00E1tlagos, f\u00E1k a csemp\u00E9n)",
+            "help": "Ennyit sz\u00E9lesedik a korona az \u00E1tm\u00E9r\u0151 n\u00F6veked\u00E9s\u00E9hez k\u00E9pest. (\u00E1tlagos, f\u00E1k a csemp\u00E9n)",
             "unit": "",
             "kind": "Number",
             "min": 0,
@@ -14451,7 +14582,7 @@
           {
             "name": "trees.min.crownSpread",
             "display": "F\u00E1k a csemp\u00E9n: legkisebb faj koronasz\u00E9lesed\u00E9se",
-            "help": "Species crown spread per diameter increment. (legkisebb, f\u00E1k a csemp\u00E9n)",
+            "help": "Ennyit sz\u00E9lesedik a korona az \u00E1tm\u00E9r\u0151 n\u00F6veked\u00E9s\u00E9hez k\u00E9pest. (legkisebb, f\u00E1k a csemp\u00E9n)",
             "unit": "",
             "kind": "Number",
             "min": 0,
@@ -14463,7 +14594,7 @@
           {
             "name": "trees.max.crownSpread",
             "display": "F\u00E1k a csemp\u00E9n: legnagyobb faj koronasz\u00E9lesed\u00E9se",
-            "help": "Species crown spread per diameter increment. (legnagyobb, f\u00E1k a csemp\u00E9n)",
+            "help": "Ennyit sz\u00E9lesedik a korona az \u00E1tm\u00E9r\u0151 n\u00F6veked\u00E9s\u00E9hez k\u00E9pest. (legnagyobb, f\u00E1k a csemp\u00E9n)",
             "unit": "",
             "kind": "Number",
             "min": 0,
@@ -14475,7 +14606,7 @@
           {
             "name": "trees.sum.crownSpread",
             "display": "F\u00E1k a csemp\u00E9n: \u00F6sszes faj koronasz\u00E9lesed\u00E9se",
-            "help": "Species crown spread per diameter increment. (\u00F6sszes, f\u00E1k a csemp\u00E9n)",
+            "help": "Ennyit sz\u00E9lesedik a korona az \u00E1tm\u00E9r\u0151 n\u00F6veked\u00E9s\u00E9hez k\u00E9pest. (\u00F6sszes, f\u00E1k a csemp\u00E9n)",
             "unit": "",
             "kind": "Number",
             "min": 0,
@@ -14487,7 +14618,7 @@
           {
             "name": "trees.avg.yearFraction",
             "display": "F\u00E1k a csemp\u00E9n: \u00E1tlagos \u00E9vszak az erd\u0151\u00E9vben",
-            "help": "Position in the forest year, 0 at the start and 1 at the end. (\u00E1tlagos, f\u00E1k a csemp\u00E9n)",
+            "help": "Hol tart az erd\u0151\u00E9v: 0 az elej\u00E9n, 1 a v\u00E9g\u00E9n. (\u00E1tlagos, f\u00E1k a csemp\u00E9n)",
             "unit": "",
             "kind": "Number",
             "min": 0,
@@ -14499,7 +14630,7 @@
           {
             "name": "trees.min.yearFraction",
             "display": "F\u00E1k a csemp\u00E9n: legkisebb \u00E9vszak az erd\u0151\u00E9vben",
-            "help": "Position in the forest year, 0 at the start and 1 at the end. (legkisebb, f\u00E1k a csemp\u00E9n)",
+            "help": "Hol tart az erd\u0151\u00E9v: 0 az elej\u00E9n, 1 a v\u00E9g\u00E9n. (legkisebb, f\u00E1k a csemp\u00E9n)",
             "unit": "",
             "kind": "Number",
             "min": 0,
@@ -14511,7 +14642,7 @@
           {
             "name": "trees.max.yearFraction",
             "display": "F\u00E1k a csemp\u00E9n: legnagyobb \u00E9vszak az erd\u0151\u00E9vben",
-            "help": "Position in the forest year, 0 at the start and 1 at the end. (legnagyobb, f\u00E1k a csemp\u00E9n)",
+            "help": "Hol tart az erd\u0151\u00E9v: 0 az elej\u00E9n, 1 a v\u00E9g\u00E9n. (legnagyobb, f\u00E1k a csemp\u00E9n)",
             "unit": "",
             "kind": "Number",
             "min": 0,
@@ -14523,7 +14654,7 @@
           {
             "name": "trees.sum.yearFraction",
             "display": "F\u00E1k a csemp\u00E9n: \u00F6sszes \u00E9vszak az erd\u0151\u00E9vben",
-            "help": "Position in the forest year, 0 at the start and 1 at the end. (\u00F6sszes, f\u00E1k a csemp\u00E9n)",
+            "help": "Hol tart az erd\u0151\u00E9v: 0 az elej\u00E9n, 1 a v\u00E9g\u00E9n. (\u00F6sszes, f\u00E1k a csemp\u00E9n)",
             "unit": "",
             "kind": "Number",
             "min": 0,
@@ -14774,14 +14905,14 @@
         "id": "trafficVehicle",
         "display": "\u00C1thalad\u00F3 j\u00E1rm\u0171",
         "element": "vehicle",
-        "help": "The vehicle at the instant it entered the tile.",
+        "help": "A j\u00E1rm\u0171 a csemp\u00E9re l\u00E9p\u00E9s pillanat\u00E1ban.",
         "abstract": true,
         "parents": [],
         "fields": [
           {
             "name": "kind",
             "display": "J\u00E1rm\u0171fajta",
-            "help": "Vehicle category.",
+            "help": "A j\u00E1rm\u0171 fajt\u00E1ja.",
             "unit": "",
             "kind": "Enum",
             "min": 0,
@@ -14809,7 +14940,7 @@
           {
             "name": "vehicleId",
             "display": "J\u00E1rm\u0171azonos\u00EDt\u00F3",
-            "help": "Stable vehicle identifier.",
+            "help": "A j\u00E1rm\u0171 \u00E1lland\u00F3 azonos\u00EDt\u00F3ja.",
             "unit": "",
             "kind": "Number",
             "min": 0,
@@ -14821,7 +14952,7 @@
           {
             "name": "mass",
             "display": "\u00D6sszt\u00F6meg",
-            "help": "Total vehicle mass including cargo.",
+            "help": "A j\u00E1rm\u0171 t\u00F6mege a rakom\u00E1nnyal egy\u00FCtt.",
             "unit": "kg",
             "kind": "Number",
             "min": 0,
@@ -14833,7 +14964,7 @@
           {
             "name": "fill",
             "display": "Rakom\u00E1ny ar\u00E1nya",
-            "help": "Cargo as a share of capacity.",
+            "help": "A rakom\u00E1ny a kapacit\u00E1s ar\u00E1ny\u00E1ban.",
             "unit": "",
             "kind": "Number",
             "min": 0,
@@ -14962,7 +15093,7 @@
           {
             "name": "treeId",
             "display": "Faazonos\u00EDt\u00F3",
-            "help": "Stable tree identity.",
+            "help": "A fa \u00E1lland\u00F3 azonos\u00EDt\u00F3ja.",
             "unit": "",
             "kind": "Number",
             "min": 0,
@@ -15022,7 +15153,7 @@
           {
             "name": "stressYears",
             "display": "Stressz\u00E9vek",
-            "help": "Egym\u00E1st k\u00F6vet\u0151 hi\u00E1nyos \u00E9vek; 4 f\u00F6l\u00F6tt a gyenge fa elpusztul.",
+            "help": "Felhalmozott terhel\u00E9s. A s\u00FAlyosabb hi\u00E1ny gyorsabban n\u00F6veli, kedvez\u0151 k\u00F6r\u00FClm\u00E9nyek k\u00F6z\u00F6tt cs\u00F6kken. N\u00E9gy stressz\u00E9vt\u0151l a gyenge fa elpusztulhat.",
             "unit": "erd\u0151\u00E9v",
             "kind": "Number",
             "min": 0,
@@ -15046,7 +15177,7 @@
           {
             "name": "space",
             "display": "Koronat\u00E9r",
-            "help": "Space remaining among neighbours.",
+            "help": "A szomsz\u00E9dok k\u00F6z\u00F6tt megmaradt n\u00F6veked\u00E9si t\u00E9r.",
             "unit": "",
             "kind": "Number",
             "min": 0,
@@ -15058,7 +15189,7 @@
           {
             "name": "lightResponse",
             "display": "F\u00E9nyell\u00E1totts\u00E1g",
-            "help": "Light available relative to the species\u0027 light response.",
+            "help": "Az el\u00E9rhet\u0151 f\u00E9ny a faj f\u00E9nyig\u00E9ny\u00E9hez k\u00E9pest.",
             "unit": "",
             "kind": "Number",
             "min": 0,
@@ -15070,7 +15201,7 @@
           {
             "name": "resourceLimit",
             "display": "Legsz\u0171k\u00F6sebb er\u0151forr\u00E1s",
-            "help": "Smallest of water, space and light response. A resource query, not an imposed health change.",
+            "help": "A v\u00EDz, a t\u00E9r \u00E9s a f\u00E9ny k\u00F6z\u00FCl a legsz\u0171k\u00F6sebb. Csak olvashat\u00F3 \u00E9rt\u00E9k, az eg\u00E9szs\u00E9get nem m\u00F3dos\u00EDtja.",
             "unit": "",
             "kind": "Number",
             "min": 0,
@@ -15082,7 +15213,7 @@
           {
             "name": "fitness",
             "display": "Term\u0151helyi alkalmass\u00E1g",
-            "help": "Suitability of this tile for this species.",
+            "help": "Mennyire felel meg a csempe a fafajnak.",
             "unit": "",
             "kind": "Number",
             "min": 0,
@@ -15094,7 +15225,7 @@
           {
             "name": "maximumAge",
             "display": "Faj legnagyobb kora",
-            "help": "Maximum age from the species catalogue.",
+            "help": "A fafaj legnagyobb kora a fajkatal\u00F3gus szerint.",
             "unit": "erd\u0151\u00E9v",
             "kind": "Number",
             "min": 0,
@@ -15106,7 +15237,7 @@
           {
             "name": "relativeAge",
             "display": "Kor az \u00E9retts\u00E9gi korhoz viszony\u00EDtva",
-            "help": "Age relative to the species maturity age.",
+            "help": "A fa kora osztva a faj \u00E9retts\u00E9gi kor\u00E1val.",
             "unit": "",
             "kind": "Number",
             "min": 0,
@@ -15130,7 +15261,7 @@
           {
             "name": "diameterGrowth",
             "display": "\u00C9ves \u00E1tm\u00E9r\u0151-n\u00F6veked\u00E9s",
-            "help": "Annual diameter growth.",
+            "help": "Az \u00E1tm\u00E9r\u0151 egy \u00E9v alatti n\u00F6veked\u00E9se.",
             "unit": "m/year",
             "kind": "Number",
             "min": 0,
@@ -15142,7 +15273,7 @@
           {
             "name": "heightGrowth",
             "display": "\u00C9ves magass\u00E1gn\u00F6veked\u00E9s",
-            "help": "Annual height growth.",
+            "help": "A magass\u00E1g egy \u00E9v alatti n\u00F6veked\u00E9se.",
             "unit": "m/year",
             "kind": "Number",
             "min": 0,
@@ -15154,7 +15285,7 @@
           {
             "name": "crownGrowth",
             "display": "\u00C9ves koronan\u00F6veked\u00E9s",
-            "help": "Annual crown radius growth.",
+            "help": "A koronasug\u00E1r egy \u00E9v alatti n\u00F6veked\u00E9se.",
             "unit": "m/year",
             "kind": "Number",
             "min": 0,
@@ -15166,7 +15297,7 @@
           {
             "name": "crownRadius",
             "display": "Koronasug\u00E1r",
-            "help": "Crown radius.",
+            "help": "A korona sugara.",
             "unit": "m",
             "kind": "Number",
             "min": 0,
@@ -15178,7 +15309,7 @@
           {
             "name": "relativeHeight",
             "display": "Magass\u00E1g a faj hat\u00E1r\u00E1hoz k\u00E9pest",
-            "help": "Height divided by the species height envelope.",
+            "help": "A fa magass\u00E1ga osztva a faj magass\u00E1gi hat\u00E1r\u00E1val.",
             "unit": "",
             "kind": "Number",
             "min": 0,
@@ -15190,7 +15321,7 @@
           {
             "name": "radialRate",
             "display": "Faj sug\u00E1rn\u00F6veked\u00E9si alaptemp\u00F3ja",
-            "help": "Species radial growth potential.",
+            "help": "Ennyit vastagodhat a faj egy \u00E9v alatt j\u00F3 k\u00F6r\u00FClm\u00E9nyek k\u00F6z\u00F6tt.",
             "unit": "m/year",
             "kind": "Number",
             "min": 0,
@@ -15202,7 +15333,7 @@
           {
             "name": "heightRate",
             "display": "Faj magass\u00E1gi alaptemp\u00F3ja",
-            "help": "Species height growth potential.",
+            "help": "Ennyit n\u0151het a faj egy \u00E9v alatt j\u00F3 k\u00F6r\u00FClm\u00E9nyek k\u00F6z\u00F6tt.",
             "unit": "m/year",
             "kind": "Number",
             "min": 0,
@@ -15214,7 +15345,7 @@
           {
             "name": "crownRatio",
             "display": "Faj korona\u2013magass\u00E1g ar\u00E1nya",
-            "help": "Species crown-to-height ratio.",
+            "help": "A faj koronam\u00E9rete a magass\u00E1g\u00E1hoz k\u00E9pest.",
             "unit": "",
             "kind": "Number",
             "min": 0,
@@ -15226,7 +15357,7 @@
           {
             "name": "crownSpread",
             "display": "Faj koronasz\u00E9lesed\u00E9se",
-            "help": "Species crown spread per diameter increment.",
+            "help": "Ennyit sz\u00E9lesedik a korona az \u00E1tm\u00E9r\u0151 n\u00F6veked\u00E9s\u00E9hez k\u00E9pest.",
             "unit": "",
             "kind": "Number",
             "min": 0,
@@ -15238,7 +15369,7 @@
           {
             "name": "yearFraction",
             "display": "\u00C9vszak az erd\u0151\u00E9vben",
-            "help": "Position in the forest year, 0 at the start and 1 at the end.",
+            "help": "Hol tart az erd\u0151\u00E9v: 0 az elej\u00E9n, 1 a v\u00E9g\u00E9n.",
             "unit": "",
             "kind": "Number",
             "min": 0,
@@ -15283,7 +15414,7 @@
         "id": "truck",
         "display": "R\u00F6nksz\u00E1ll\u00EDt\u00F3",
         "element": "teheraut\u00F3",
-        "help": "R\u00F6nksz\u00E1ll\u00EDt\u00F3 teheraut\u00F3: mozg\u00E1sa, rakom\u00E1nya \u00E9s m\u0171szaki adatai (a T\u00EDpusok \u203A J\u00E1rm\u0171vek lapon hangolhat\u00F3k).",
+        "help": "R\u00F6nksz\u00E1ll\u00EDt\u00F3 teheraut\u00F3: mozg\u00E1sa, rakom\u00E1nya \u00E9s m\u0171szaki adatai (a J\u00E1rm\u0171vek lapon hangolhat\u00F3k).",
         "abstract": false,
         "parents": [
           "vehicle"
@@ -16349,6 +16480,54 @@
             "options": []
           },
           {
+            "name": "annualPlantedHectares",
+            "display": "\u00C9ves telep\u00EDt\u00E9s",
+            "help": "A sikeresen be\u00FCltetett ter\u00FClet m\u00E1rcius \u00F3ta.",
+            "unit": "ha",
+            "kind": "Number",
+            "min": 0,
+            "max": null,
+            "writable": false,
+            "declaredBy": "world",
+            "options": []
+          },
+          {
+            "name": "annualTendedHectares",
+            "display": "\u00C9ves \u00E1pol\u00E1s",
+            "help": "A sikeresen \u00E1polt telep\u00EDt\u00E9sek ter\u00FClete m\u00E1rcius \u00F3ta.",
+            "unit": "ha",
+            "kind": "Number",
+            "min": 0,
+            "max": null,
+            "writable": false,
+            "declaredBy": "world",
+            "options": []
+          },
+          {
+            "name": "annualDeliveredTimber",
+            "display": "\u00C9ves sz\u00E1ll\u00EDt\u00E1s",
+            "help": "Az \u00FCzemek \u00E1ltal m\u00E1rcius \u00F3ta \u00E1tvett fa minden sz\u00E1ll\u00EDt\u00F3t\u00F3l.",
+            "unit": "m\u00B3",
+            "kind": "Number",
+            "min": 0,
+            "max": null,
+            "writable": false,
+            "declaredBy": "world",
+            "options": []
+          },
+          {
+            "name": "connectedCompartments",
+            "display": "Bek\u00F6t\u00F6tt r\u00E9szletek",
+            "help": "A teljes ter\u00FClet\u00FCk\u00F6n el\u00E9rhet\u0151 erd\u0151r\u00E9szletek sz\u00E1ma a jelenlegi \u00FAth\u00E1l\u00F3zattal.",
+            "unit": "db",
+            "kind": "Number",
+            "min": 0,
+            "max": null,
+            "writable": false,
+            "declaredBy": "world",
+            "options": []
+          },
+          {
             "name": "wildlifeNeedsRefresh",
             "display": "\u00C1llat\u00E1llom\u00E1ny friss\u00EDt\u00E9se sz\u00FCks\u00E9ges",
             "help": "Megv\u00E1ltozott az \u00E9l\u0151hely vagy a projekt popul\u00E1ci\u00F3szab\u00E1lya.",
@@ -16361,12 +16540,12 @@
             "options": [
               {
                 "name": "false",
-                "display": "No",
+                "display": "nem",
                 "value": 0
               },
               {
                 "name": "true",
-                "display": "Yes",
+                "display": "igen",
                 "value": 1
               }
             ]
@@ -16505,8 +16684,8 @@
           },
           {
             "name": "hoursPerYear",
-            "display": "Hours per year",
-            "help": "Hours of the environment\u0027s clock in one forest year: hourly rates times this give yearly ones.",
+            "display": "\u00D3r\u00E1k egy erd\u0151\u00E9vben",
+            "help": "A k\u00F6rnyezet \u00F3r\u00E1ja szerinti \u00F3r\u00E1k sz\u00E1ma egy erd\u0151\u00E9vben; az \u00F3r\u00E1nk\u00E9nti \u00E9rt\u00E9ket ezzel szorozva \u00E9ves \u00E9rt\u00E9ket kapsz.",
             "unit": "h",
             "kind": "Number",
             "min": null,
@@ -18548,10 +18727,10 @@
       "kind": "environment",
       "unit": "",
       "min": 0,
-      "max": 4,
+      "max": 5,
       "state": "",
       "amount": "",
-      "schedule": "Id\u0151j\u00E1r\u00E1si esem\u00E9ny v\u00E9g\u00E9n; 0 napos, 1 felh\u0151s, 2 es\u0151, 3 h\u00F3, 4 vihar",
+      "schedule": "Id\u0151j\u00E1r\u00E1si esem\u00E9ny v\u00E9g\u00E9n; 0 napos, 1 felh\u0151s, 2 es\u0151, 3 h\u00F3, 4 vihar, 5 asz\u00E1ly",
       "supportsObjects": false,
       "inputs": [
         "calendar.season",
@@ -18568,7 +18747,7 @@
       "max": 3600,
       "state": "",
       "amount": "",
-      "schedule": "\u00DAj esem\u00E9ny kezdet\u00E9n; alaptemp\u00F3j\u00FA m\u00E1sodperc, \u00E9vszakhat\u00E1ron lez\u00E1rva",
+      "schedule": "\u00DAj esem\u00E9ny kezdet\u00E9n; alaptemp\u00F3j\u00FA m\u00E1sodperc, \u00E9vszakhat\u00E1ron lez\u00E1rva, az asz\u00E1ly \u00E1tny\u00FAlhat rajta",
       "supportsObjects": false,
       "inputs": [
         "calendar.season",
@@ -19018,10 +19197,10 @@
       "kind": "environment",
       "unit": "",
       "min": 0,
-      "max": 4,
+      "max": 5,
       "state": "",
       "amount": "",
-      "schedule": "\u00DAj vil\u00E1g l\u00E9trehoz\u00E1sakor; 0 napos, 1 felh\u0151s, 2 es\u0151, 3 h\u00F3, 4 vihar",
+      "schedule": "\u00DAj vil\u00E1g l\u00E9trehoz\u00E1sakor; 0 napos, 1 felh\u0151s, 2 es\u0151, 3 h\u00F3, 4 vihar, 5 asz\u00E1ly",
       "supportsObjects": false,
       "inputs": [],
       "formula": null
@@ -20556,7 +20735,8 @@
         "route.damage",
         "route.surface",
         "route.from",
-        "route.to"
+        "route.to",
+        "route.travelTime"
       ],
       "formula": null
     },
@@ -22085,7 +22265,24 @@
       "inputs": [
         "cargo.value",
         "market.factor",
-        "cargo.volume"
+        "cargo.volume",
+        "market.surplus"
+      ],
+      "formula": null
+    },
+    {
+      "id": "industry.demand",
+      "name": "\u00DCzem \u00E9ves faanyag-kereslete teljes \u00E1ron",
+      "kind": "gameplay",
+      "unit": "m\u00B3/\u00E9v",
+      "min": 0,
+      "max": 1000000000,
+      "state": "",
+      "amount": "",
+      "schedule": "A m\u0171velet v\u00E9grehajt\u00E1sakor, a m\u00E9rt bemenetekb\u0151l",
+      "supportsObjects": false,
+      "inputs": [
+        "industry.power"
       ],
       "formula": null
     },
@@ -22438,6 +22635,667 @@
         "forest.maturity",
         "noise.value",
         "direction.alignment"
+      ],
+      "formula": null
+    },
+    {
+      "id": "herb.patchDensity",
+      "name": "L\u00E1gysz\u00E1r\u00FAfoltok s\u0171r\u0171s\u00E9ge",
+      "kind": "gameplay",
+      "unit": "ar\u00E1ny",
+      "min": 0,
+      "max": 1,
+      "state": "",
+      "amount": "",
+      "schedule": "A napt\u00E1ri h\u00F3nap vagy a projektszab\u00E1ly v\u00E1ltoz\u00E1sakor",
+      "supportsObjects": false,
+      "inputs": [
+        "calendar.month"
+      ],
+      "formula": null
+    },
+    {
+      "id": "herb.timothy.density",
+      "name": "R\u00E9ti kom\u00F3csin \u2013 Folts\u0171r\u0171s\u00E9g",
+      "kind": "gameplay",
+      "unit": "ar\u00E1ny",
+      "min": 0,
+      "max": 1,
+      "state": "",
+      "amount": "",
+      "schedule": "A napt\u00E1ri h\u00F3nap vagy a projektszab\u00E1ly v\u00E1ltoz\u00E1sakor",
+      "supportsObjects": false,
+      "inputs": [
+        "calendar.month"
+      ],
+      "formula": null
+    },
+    {
+      "id": "herb.timothy.growth",
+      "name": "R\u00E9ti kom\u00F3csin \u2013 N\u00F6veked\u00E9s",
+      "kind": "gameplay",
+      "unit": "ar\u00E1ny",
+      "min": 0,
+      "max": 1,
+      "state": "",
+      "amount": "",
+      "schedule": "A napt\u00E1ri h\u00F3nap vagy a projektszab\u00E1ly v\u00E1ltoz\u00E1sakor",
+      "supportsObjects": false,
+      "inputs": [
+        "calendar.month"
+      ],
+      "formula": null
+    },
+    {
+      "id": "herb.timothy.spike",
+      "name": "R\u00E9ti kom\u00F3csin \u2013 Buga fejletts\u00E9ge",
+      "kind": "gameplay",
+      "unit": "ar\u00E1ny",
+      "min": 0,
+      "max": 1,
+      "state": "",
+      "amount": "",
+      "schedule": "A napt\u00E1ri h\u00F3nap vagy a projektszab\u00E1ly v\u00E1ltoz\u00E1sakor",
+      "supportsObjects": false,
+      "inputs": [
+        "calendar.month"
+      ],
+      "formula": null
+    },
+    {
+      "id": "shrub.hawthorn.density",
+      "name": "Egybib\u00E9s galagonya \u2013 Folts\u0171r\u0171s\u00E9g",
+      "kind": "gameplay",
+      "unit": "ar\u00E1ny",
+      "min": 0,
+      "max": 1,
+      "state": "",
+      "amount": "",
+      "schedule": "A napt\u00E1ri h\u00F3nap vagy a projektszab\u00E1ly v\u00E1ltoz\u00E1sakor",
+      "supportsObjects": false,
+      "inputs": [
+        "calendar.month"
+      ],
+      "formula": null
+    },
+    {
+      "id": "shrub.hawthorn.foliage",
+      "name": "Egybib\u00E9s galagonya \u2013 Lombosod\u00E1s",
+      "kind": "gameplay",
+      "unit": "ar\u00E1ny",
+      "min": 0,
+      "max": 1,
+      "state": "",
+      "amount": "",
+      "schedule": "A napt\u00E1ri h\u00F3nap vagy a projektszab\u00E1ly v\u00E1ltoz\u00E1sakor",
+      "supportsObjects": false,
+      "inputs": [
+        "calendar.month"
+      ],
+      "formula": null
+    },
+    {
+      "id": "shrub.hawthorn.bloom",
+      "name": "Egybib\u00E9s galagonya \u2013 Vir\u00E1gny\u00EDl\u00E1s",
+      "kind": "gameplay",
+      "unit": "ar\u00E1ny",
+      "min": 0,
+      "max": 1,
+      "state": "",
+      "amount": "",
+      "schedule": "A napt\u00E1ri h\u00F3nap vagy a projektszab\u00E1ly v\u00E1ltoz\u00E1sakor",
+      "supportsObjects": false,
+      "inputs": [
+        "calendar.month"
+      ],
+      "formula": null
+    },
+    {
+      "id": "shrub.hawthorn.fruit",
+      "name": "Egybib\u00E9s galagonya \u2013 Piros term\u00E9s",
+      "kind": "gameplay",
+      "unit": "ar\u00E1ny",
+      "min": 0,
+      "max": 1,
+      "state": "",
+      "amount": "",
+      "schedule": "A napt\u00E1ri h\u00F3nap vagy a projektszab\u00E1ly v\u00E1ltoz\u00E1sakor",
+      "supportsObjects": false,
+      "inputs": [
+        "calendar.month"
+      ],
+      "formula": null
+    },
+    {
+      "id": "herb.yarrow.growth",
+      "name": "K\u00F6z\u00F6ns\u00E9ges cickafark \u2013 N\u00F6veked\u00E9s",
+      "kind": "gameplay",
+      "unit": "ar\u00E1ny",
+      "min": 0,
+      "max": 1,
+      "state": "",
+      "amount": "",
+      "schedule": "A napt\u00E1ri h\u00F3nap vagy a projektszab\u00E1ly v\u00E1ltoz\u00E1sakor",
+      "supportsObjects": false,
+      "inputs": [
+        "calendar.month"
+      ],
+      "formula": null
+    },
+    {
+      "id": "herb.yarrow.bloom",
+      "name": "K\u00F6z\u00F6ns\u00E9ges cickafark \u2013 Vir\u00E1gny\u00EDl\u00E1s",
+      "kind": "gameplay",
+      "unit": "ar\u00E1ny",
+      "min": 0,
+      "max": 1,
+      "state": "",
+      "amount": "",
+      "schedule": "A napt\u00E1ri h\u00F3nap vagy a projektszab\u00E1ly v\u00E1ltoz\u00E1sakor",
+      "supportsObjects": false,
+      "inputs": [
+        "calendar.month"
+      ],
+      "formula": null
+    },
+    {
+      "id": "herb.yarrow.petals",
+      "name": "K\u00F6z\u00F6ns\u00E9ges cickafark \u2013 Sziromsz\u00E1m",
+      "kind": "gameplay",
+      "unit": "db",
+      "min": 3,
+      "max": 16,
+      "state": "",
+      "amount": "",
+      "schedule": "A napt\u00E1ri h\u00F3nap vagy a projektszab\u00E1ly v\u00E1ltoz\u00E1sakor",
+      "supportsObjects": false,
+      "inputs": [
+        "calendar.month"
+      ],
+      "formula": null
+    },
+    {
+      "id": "herb.daisy.growth",
+      "name": "R\u00E9ti margitvir\u00E1g \u2013 N\u00F6veked\u00E9s",
+      "kind": "gameplay",
+      "unit": "ar\u00E1ny",
+      "min": 0,
+      "max": 1,
+      "state": "",
+      "amount": "",
+      "schedule": "A napt\u00E1ri h\u00F3nap vagy a projektszab\u00E1ly v\u00E1ltoz\u00E1sakor",
+      "supportsObjects": false,
+      "inputs": [
+        "calendar.month"
+      ],
+      "formula": null
+    },
+    {
+      "id": "herb.daisy.bloom",
+      "name": "R\u00E9ti margitvir\u00E1g \u2013 Vir\u00E1gny\u00EDl\u00E1s",
+      "kind": "gameplay",
+      "unit": "ar\u00E1ny",
+      "min": 0,
+      "max": 1,
+      "state": "",
+      "amount": "",
+      "schedule": "A napt\u00E1ri h\u00F3nap vagy a projektszab\u00E1ly v\u00E1ltoz\u00E1sakor",
+      "supportsObjects": false,
+      "inputs": [
+        "calendar.month"
+      ],
+      "formula": null
+    },
+    {
+      "id": "herb.daisy.petals",
+      "name": "R\u00E9ti margitvir\u00E1g \u2013 Sziromsz\u00E1m",
+      "kind": "gameplay",
+      "unit": "db",
+      "min": 3,
+      "max": 16,
+      "state": "",
+      "amount": "",
+      "schedule": "A napt\u00E1ri h\u00F3nap vagy a projektszab\u00E1ly v\u00E1ltoz\u00E1sakor",
+      "supportsObjects": false,
+      "inputs": [
+        "calendar.month"
+      ],
+      "formula": null
+    },
+    {
+      "id": "herb.buttercup.growth",
+      "name": "R\u00E9ti bogl\u00E1rka \u2013 N\u00F6veked\u00E9s",
+      "kind": "gameplay",
+      "unit": "ar\u00E1ny",
+      "min": 0,
+      "max": 1,
+      "state": "",
+      "amount": "",
+      "schedule": "A napt\u00E1ri h\u00F3nap vagy a projektszab\u00E1ly v\u00E1ltoz\u00E1sakor",
+      "supportsObjects": false,
+      "inputs": [
+        "calendar.month"
+      ],
+      "formula": null
+    },
+    {
+      "id": "herb.buttercup.bloom",
+      "name": "R\u00E9ti bogl\u00E1rka \u2013 Vir\u00E1gny\u00EDl\u00E1s",
+      "kind": "gameplay",
+      "unit": "ar\u00E1ny",
+      "min": 0,
+      "max": 1,
+      "state": "",
+      "amount": "",
+      "schedule": "A napt\u00E1ri h\u00F3nap vagy a projektszab\u00E1ly v\u00E1ltoz\u00E1sakor",
+      "supportsObjects": false,
+      "inputs": [
+        "calendar.month"
+      ],
+      "formula": null
+    },
+    {
+      "id": "herb.buttercup.petals",
+      "name": "R\u00E9ti bogl\u00E1rka \u2013 Sziromsz\u00E1m",
+      "kind": "gameplay",
+      "unit": "db",
+      "min": 3,
+      "max": 16,
+      "state": "",
+      "amount": "",
+      "schedule": "A napt\u00E1ri h\u00F3nap vagy a projektszab\u00E1ly v\u00E1ltoz\u00E1sakor",
+      "supportsObjects": false,
+      "inputs": [
+        "calendar.month"
+      ],
+      "formula": null
+    },
+    {
+      "id": "herb.sweetViolet.growth",
+      "name": "Illatos ibolya \u2013 N\u00F6veked\u00E9s",
+      "kind": "gameplay",
+      "unit": "ar\u00E1ny",
+      "min": 0,
+      "max": 1,
+      "state": "",
+      "amount": "",
+      "schedule": "A napt\u00E1ri h\u00F3nap vagy a projektszab\u00E1ly v\u00E1ltoz\u00E1sakor",
+      "supportsObjects": false,
+      "inputs": [
+        "calendar.month"
+      ],
+      "formula": null
+    },
+    {
+      "id": "herb.sweetViolet.bloom",
+      "name": "Illatos ibolya \u2013 Vir\u00E1gny\u00EDl\u00E1s",
+      "kind": "gameplay",
+      "unit": "ar\u00E1ny",
+      "min": 0,
+      "max": 1,
+      "state": "",
+      "amount": "",
+      "schedule": "A napt\u00E1ri h\u00F3nap vagy a projektszab\u00E1ly v\u00E1ltoz\u00E1sakor",
+      "supportsObjects": false,
+      "inputs": [
+        "calendar.month"
+      ],
+      "formula": null
+    },
+    {
+      "id": "herb.sweetViolet.petals",
+      "name": "Illatos ibolya \u2013 Sziromsz\u00E1m",
+      "kind": "gameplay",
+      "unit": "db",
+      "min": 3,
+      "max": 16,
+      "state": "",
+      "amount": "",
+      "schedule": "A napt\u00E1ri h\u00F3nap vagy a projektszab\u00E1ly v\u00E1ltoz\u00E1sakor",
+      "supportsObjects": false,
+      "inputs": [
+        "calendar.month"
+      ],
+      "formula": null
+    },
+    {
+      "id": "herb.poppy.growth",
+      "name": "Pipacs \u2013 N\u00F6veked\u00E9s",
+      "kind": "gameplay",
+      "unit": "ar\u00E1ny",
+      "min": 0,
+      "max": 1,
+      "state": "",
+      "amount": "",
+      "schedule": "A napt\u00E1ri h\u00F3nap vagy a projektszab\u00E1ly v\u00E1ltoz\u00E1sakor",
+      "supportsObjects": false,
+      "inputs": [
+        "calendar.month"
+      ],
+      "formula": null
+    },
+    {
+      "id": "herb.poppy.bloom",
+      "name": "Pipacs \u2013 Vir\u00E1gny\u00EDl\u00E1s",
+      "kind": "gameplay",
+      "unit": "ar\u00E1ny",
+      "min": 0,
+      "max": 1,
+      "state": "",
+      "amount": "",
+      "schedule": "A napt\u00E1ri h\u00F3nap vagy a projektszab\u00E1ly v\u00E1ltoz\u00E1sakor",
+      "supportsObjects": false,
+      "inputs": [
+        "calendar.month"
+      ],
+      "formula": null
+    },
+    {
+      "id": "herb.poppy.petals",
+      "name": "Pipacs \u2013 Sziromsz\u00E1m",
+      "kind": "gameplay",
+      "unit": "db",
+      "min": 3,
+      "max": 16,
+      "state": "",
+      "amount": "",
+      "schedule": "A napt\u00E1ri h\u00F3nap vagy a projektszab\u00E1ly v\u00E1ltoz\u00E1sakor",
+      "supportsObjects": false,
+      "inputs": [
+        "calendar.month"
+      ],
+      "formula": null
+    },
+    {
+      "id": "herb.cowslip.growth",
+      "name": "Tavaszi kankalin \u2013 N\u00F6veked\u00E9s",
+      "kind": "gameplay",
+      "unit": "ar\u00E1ny",
+      "min": 0,
+      "max": 1,
+      "state": "",
+      "amount": "",
+      "schedule": "A napt\u00E1ri h\u00F3nap vagy a projektszab\u00E1ly v\u00E1ltoz\u00E1sakor",
+      "supportsObjects": false,
+      "inputs": [
+        "calendar.month"
+      ],
+      "formula": null
+    },
+    {
+      "id": "herb.cowslip.bloom",
+      "name": "Tavaszi kankalin \u2013 Vir\u00E1gny\u00EDl\u00E1s",
+      "kind": "gameplay",
+      "unit": "ar\u00E1ny",
+      "min": 0,
+      "max": 1,
+      "state": "",
+      "amount": "",
+      "schedule": "A napt\u00E1ri h\u00F3nap vagy a projektszab\u00E1ly v\u00E1ltoz\u00E1sakor",
+      "supportsObjects": false,
+      "inputs": [
+        "calendar.month"
+      ],
+      "formula": null
+    },
+    {
+      "id": "herb.cowslip.petals",
+      "name": "Tavaszi kankalin \u2013 Sziromsz\u00E1m",
+      "kind": "gameplay",
+      "unit": "db",
+      "min": 3,
+      "max": 16,
+      "state": "",
+      "amount": "",
+      "schedule": "A napt\u00E1ri h\u00F3nap vagy a projektszab\u00E1ly v\u00E1ltoz\u00E1sakor",
+      "supportsObjects": false,
+      "inputs": [
+        "calendar.month"
+      ],
+      "formula": null
+    },
+    {
+      "id": "herb.autumnCrocus.growth",
+      "name": "\u0150szi kikerics \u2013 N\u00F6veked\u00E9s",
+      "kind": "gameplay",
+      "unit": "ar\u00E1ny",
+      "min": 0,
+      "max": 1,
+      "state": "",
+      "amount": "",
+      "schedule": "A napt\u00E1ri h\u00F3nap vagy a projektszab\u00E1ly v\u00E1ltoz\u00E1sakor",
+      "supportsObjects": false,
+      "inputs": [
+        "calendar.month"
+      ],
+      "formula": null
+    },
+    {
+      "id": "herb.autumnCrocus.bloom",
+      "name": "\u0150szi kikerics \u2013 Vir\u00E1gny\u00EDl\u00E1s",
+      "kind": "gameplay",
+      "unit": "ar\u00E1ny",
+      "min": 0,
+      "max": 1,
+      "state": "",
+      "amount": "",
+      "schedule": "A napt\u00E1ri h\u00F3nap vagy a projektszab\u00E1ly v\u00E1ltoz\u00E1sakor",
+      "supportsObjects": false,
+      "inputs": [
+        "calendar.month"
+      ],
+      "formula": null
+    },
+    {
+      "id": "herb.autumnCrocus.petals",
+      "name": "\u0150szi kikerics \u2013 Sziromsz\u00E1m",
+      "kind": "gameplay",
+      "unit": "db",
+      "min": 3,
+      "max": 16,
+      "state": "",
+      "amount": "",
+      "schedule": "A napt\u00E1ri h\u00F3nap vagy a projektszab\u00E1ly v\u00E1ltoz\u00E1sakor",
+      "supportsObjects": false,
+      "inputs": [
+        "calendar.month"
+      ],
+      "formula": null
+    },
+    {
+      "id": "herb.aster.growth",
+      "name": "Csillag\u0151szir\u00F3zsa \u2013 N\u00F6veked\u00E9s",
+      "kind": "gameplay",
+      "unit": "ar\u00E1ny",
+      "min": 0,
+      "max": 1,
+      "state": "",
+      "amount": "",
+      "schedule": "A napt\u00E1ri h\u00F3nap vagy a projektszab\u00E1ly v\u00E1ltoz\u00E1sakor",
+      "supportsObjects": false,
+      "inputs": [
+        "calendar.month"
+      ],
+      "formula": null
+    },
+    {
+      "id": "herb.aster.bloom",
+      "name": "Csillag\u0151szir\u00F3zsa \u2013 Vir\u00E1gny\u00EDl\u00E1s",
+      "kind": "gameplay",
+      "unit": "ar\u00E1ny",
+      "min": 0,
+      "max": 1,
+      "state": "",
+      "amount": "",
+      "schedule": "A napt\u00E1ri h\u00F3nap vagy a projektszab\u00E1ly v\u00E1ltoz\u00E1sakor",
+      "supportsObjects": false,
+      "inputs": [
+        "calendar.month"
+      ],
+      "formula": null
+    },
+    {
+      "id": "herb.aster.petals",
+      "name": "Csillag\u0151szir\u00F3zsa \u2013 Sziromsz\u00E1m",
+      "kind": "gameplay",
+      "unit": "db",
+      "min": 3,
+      "max": 16,
+      "state": "",
+      "amount": "",
+      "schedule": "A napt\u00E1ri h\u00F3nap vagy a projektszab\u00E1ly v\u00E1ltoz\u00E1sakor",
+      "supportsObjects": false,
+      "inputs": [
+        "calendar.month"
+      ],
+      "formula": null
+    },
+    {
+      "id": "fire.fuelMoisture",
+      "name": "Holt avar nedvess\u00E9ge",
+      "kind": "gameplay",
+      "unit": "ar\u00E1ny",
+      "min": 0,
+      "max": 2,
+      "state": "",
+      "amount": "",
+      "schedule": "T\u0171z szimul\u00E1ci\u00F3s l\u00E9p\u00E9sekor, a m\u00E9rt bemenetekb\u0151l",
+      "supportsObjects": false,
+      "inputs": [
+        "air.humidity",
+        "soil.supply",
+        "weather.rain"
+      ],
+      "formula": null
+    },
+    {
+      "id": "fire.dryness",
+      "name": "\u00C9ghet\u0151s\u00E9g (sz\u00E1razs\u00E1g)",
+      "kind": "gameplay",
+      "unit": "0\u20131",
+      "min": 0,
+      "max": 1,
+      "state": "",
+      "amount": "",
+      "schedule": "T\u0171z szimul\u00E1ci\u00F3s l\u00E9p\u00E9sekor, a m\u00E9rt bemenetekb\u0151l",
+      "supportsObjects": false,
+      "inputs": [
+        "fuel.moisture",
+        "tune.extinctionMoisture"
+      ],
+      "formula": null
+    },
+    {
+      "id": "fire.ignition",
+      "name": "Gyullad\u00E1sok gyakoris\u00E1ga",
+      "kind": "gameplay",
+      "unit": "db/\u00E9v",
+      "min": 0,
+      "max": 1000,
+      "state": "",
+      "amount": "",
+      "schedule": "T\u0171z szimul\u00E1ci\u00F3s l\u00E9p\u00E9sekor, a m\u00E9rt bemenetekb\u0151l",
+      "supportsObjects": false,
+      "inputs": [
+        "forest.dryness",
+        "tune.ignitionPerYear"
+      ],
+      "formula": null
+    },
+    {
+      "id": "fire.intensityChange",
+      "name": "A t\u0171z intenzit\u00E1s\u00E1nak v\u00E1ltoz\u00E1sa",
+      "kind": "gameplay",
+      "unit": "1/\u00F3ra",
+      "min": -1000000,
+      "max": 1000000,
+      "state": "",
+      "amount": "",
+      "schedule": "T\u0171z szimul\u00E1ci\u00F3s l\u00E9p\u00E9sekor, a m\u00E9rt bemenetekb\u0151l",
+      "supportsObjects": false,
+      "inputs": [
+        "fire.intensity",
+        "fuel.dryness",
+        "weather.rain",
+        "truck.suppression",
+        "tune.growthPerHour",
+        "tune.rainQuench"
+      ],
+      "formula": null
+    },
+    {
+      "id": "fire.burnRate",
+      "name": "F\u0171t\u0151anyag el\u00E9g\u00E9se",
+      "kind": "gameplay",
+      "unit": "1/\u00F3ra",
+      "min": 0,
+      "max": 1000000,
+      "state": "",
+      "amount": "",
+      "schedule": "T\u0171z szimul\u00E1ci\u00F3s l\u00E9p\u00E9sekor, a m\u00E9rt bemenetekb\u0151l",
+      "supportsObjects": false,
+      "inputs": [
+        "fire.intensity",
+        "tune.burnHours"
+      ],
+      "formula": null
+    },
+    {
+      "id": "fire.extinguish",
+      "name": "Kialv\u00E1s: 0 \u00E9g, 1 kialszik, 2 le\u00E9g",
+      "kind": "gameplay",
+      "unit": "\u00E1llapot",
+      "min": 0,
+      "max": 2,
+      "state": "",
+      "amount": "",
+      "schedule": "T\u0171z szimul\u00E1ci\u00F3s l\u00E9p\u00E9sekor, a m\u00E9rt bemenetekb\u0151l",
+      "supportsObjects": false,
+      "inputs": [
+        "fire.intensity",
+        "fire.burned"
+      ],
+      "formula": null
+    },
+    {
+      "id": "fire.spreadRate",
+      "name": "\u00C1tterjed\u00E9s a szomsz\u00E9d csemp\u00E9re",
+      "kind": "gameplay",
+      "unit": "1/\u00F3ra",
+      "min": 0,
+      "max": 1000000,
+      "state": "",
+      "amount": "",
+      "schedule": "T\u0171z szimul\u00E1ci\u00F3s l\u00E9p\u00E9sekor, a m\u00E9rt bemenetekb\u0151l",
+      "supportsObjects": false,
+      "inputs": [
+        "fire.intensity",
+        "neighbour.dryness",
+        "wind.speed",
+        "wind.alignment",
+        "slope.tan",
+        "distance.metres",
+        "tune.spreadMetresPerMinute",
+        "tune.windCoefficient",
+        "tune.slopeCoefficient"
+      ],
+      "formula": null
+    },
+    {
+      "id": "fire.mortality",
+      "name": "Le\u00E9gett csemp\u00E9n a fa pusztul\u00E1s\u00E1nak es\u00E9lye",
+      "kind": "gameplay",
+      "unit": "0\u20131",
+      "min": 0,
+      "max": 1,
+      "state": "",
+      "amount": "",
+      "schedule": "T\u0171z szimul\u00E1ci\u00F3s l\u00E9p\u00E9sekor, a m\u00E9rt bemenetekb\u0151l",
+      "supportsObjects": false,
+      "inputs": [
+        "tree.species",
+        "tree.diameter",
+        "tune.mortality"
       ],
       "formula": null
     },
@@ -22966,6 +23824,76 @@
       "unit": "m/s\u00B2",
       "min": 0.3,
       "max": 10,
+      "state": "Nem haszn\u00E1lt",
+      "amount": "Nem haszn\u00E1lt",
+      "schedule": "Param\u00E9ter lek\u00E9rdez\u00E9se; j\u00E1rm\u0171specifik\u00E1ci\u00F3 a fix tick j\u00E1rm\u0171f\u00E1zis\u00E1nak elej\u00E9n",
+      "supportsObjects": false,
+      "inputs": null,
+      "formula": null
+    },
+    {
+      "id": "tuning.StandstillGap",
+      "name": "\u00C1ll\u00F3helyzeti r\u00E9s",
+      "kind": "world",
+      "unit": "m",
+      "min": 0.1,
+      "max": 15,
+      "state": "Nem haszn\u00E1lt",
+      "amount": "Nem haszn\u00E1lt",
+      "schedule": "Param\u00E9ter lek\u00E9rdez\u00E9se; j\u00E1rm\u0171specifik\u00E1ci\u00F3 a fix tick j\u00E1rm\u0171f\u00E1zis\u00E1nak elej\u00E9n",
+      "supportsObjects": false,
+      "inputs": null,
+      "formula": null
+    },
+    {
+      "id": "tuning.FollowingTime",
+      "name": "K\u00F6vet\u00E9si id\u0151",
+      "kind": "world",
+      "unit": "s",
+      "min": 0.1,
+      "max": 10,
+      "state": "Nem haszn\u00E1lt",
+      "amount": "Nem haszn\u00E1lt",
+      "schedule": "Param\u00E9ter lek\u00E9rdez\u00E9se; j\u00E1rm\u0171specifik\u00E1ci\u00F3 a fix tick j\u00E1rm\u0171f\u00E1zis\u00E1nak elej\u00E9n",
+      "supportsObjects": false,
+      "inputs": null,
+      "formula": null
+    },
+    {
+      "id": "tuning.FollowingAcceleration",
+      "name": "K\u00EDv\u00E1nt gyorsul\u00E1s k\u00F6vet\u00E9skor",
+      "kind": "world",
+      "unit": "m/s\u00B2",
+      "min": 0.05,
+      "max": 5,
+      "state": "Nem haszn\u00E1lt",
+      "amount": "Nem haszn\u00E1lt",
+      "schedule": "Param\u00E9ter lek\u00E9rdez\u00E9se; j\u00E1rm\u0171specifik\u00E1ci\u00F3 a fix tick j\u00E1rm\u0171f\u00E1zis\u00E1nak elej\u00E9n",
+      "supportsObjects": false,
+      "inputs": null,
+      "formula": null
+    },
+    {
+      "id": "tuning.ComfortableBraking",
+      "name": "K\u00E9nyelmes lassul\u00E1s",
+      "kind": "world",
+      "unit": "m/s\u00B2",
+      "min": 0.1,
+      "max": 10,
+      "state": "Nem haszn\u00E1lt",
+      "amount": "Nem haszn\u00E1lt",
+      "schedule": "Param\u00E9ter lek\u00E9rdez\u00E9se; j\u00E1rm\u0171specifik\u00E1ci\u00F3 a fix tick j\u00E1rm\u0171f\u00E1zis\u00E1nak elej\u00E9n",
+      "supportsObjects": false,
+      "inputs": null,
+      "formula": null
+    },
+    {
+      "id": "tuning.LateralAcceleration",
+      "name": "Megengedett oldalgyorsul\u00E1s",
+      "kind": "world",
+      "unit": "m/s\u00B2",
+      "min": 0.1,
+      "max": 6,
       "state": "Nem haszn\u00E1lt",
       "amount": "Nem haszn\u00E1lt",
       "schedule": "Param\u00E9ter lek\u00E9rdez\u00E9se; j\u00E1rm\u0171specifik\u00E1ci\u00F3 a fix tick j\u00E1rm\u0171f\u00E1zis\u00E1nak elej\u00E9n",
@@ -23926,6 +24854,34 @@
       "formula": null
     },
     {
+      "id": "tuning.ForestWorkReach",
+      "name": "Erd\u0151m\u0171vel\u00E9s hat\u00F3t\u00E1vols\u00E1ga a h\u00E1l\u00F3zatt\u00F3l (0 = szabad j\u00E1t\u00E9k)",
+      "kind": "world",
+      "unit": "csempe",
+      "min": 0,
+      "max": 12,
+      "state": "Nem haszn\u00E1lt",
+      "amount": "Nem haszn\u00E1lt",
+      "schedule": "Param\u00E9ter lek\u00E9rdez\u00E9se; j\u00E1rm\u0171specifik\u00E1ci\u00F3 a fix tick j\u00E1rm\u0171f\u00E1zis\u00E1nak elej\u00E9n",
+      "supportsObjects": false,
+      "inputs": null,
+      "formula": null
+    },
+    {
+      "id": "tuning.MinimumServiceCondition",
+      "name": "M\u0171vel\u00E9s \u00E9s t\u0171zolt\u00E1s minim\u00E1lis \u00FAt\u00E1llapota",
+      "kind": "world",
+      "unit": "ar\u00E1ny",
+      "min": 0,
+      "max": 1,
+      "state": "Nem haszn\u00E1lt",
+      "amount": "Nem haszn\u00E1lt",
+      "schedule": "Param\u00E9ter lek\u00E9rdez\u00E9se; j\u00E1rm\u0171specifik\u00E1ci\u00F3 a fix tick j\u00E1rm\u0171f\u00E1zis\u00E1nak elej\u00E9n",
+      "supportsObjects": false,
+      "inputs": null,
+      "formula": null
+    },
+    {
       "id": "tuning.PlantingCostPerHa",
       "name": "Telep\u00EDt\u00E9s munkad\u00EDjjal \u00E9s csemet\u00E9vel",
       "kind": "world",
@@ -23952,40 +24908,1010 @@
       "supportsObjects": false,
       "inputs": null,
       "formula": null
+    },
+    {
+      "id": "tuning.WindGustFactor",
+      "name": "Sz\u00E9ll\u00F6k\u00E9s-t\u00E9nyez\u0151 (l\u00F6k\u00E9s / \u00E1tlagsz\u00E9l)",
+      "kind": "world",
+      "unit": "\u00D7",
+      "min": 1,
+      "max": 3,
+      "state": "Nem haszn\u00E1lt",
+      "amount": "Nem haszn\u00E1lt",
+      "schedule": "Param\u00E9ter lek\u00E9rdez\u00E9se; j\u00E1rm\u0171specifik\u00E1ci\u00F3 a fix tick j\u00E1rm\u0171f\u00E1zis\u00E1nak elej\u00E9n",
+      "supportsObjects": false,
+      "inputs": null,
+      "formula": null
+    },
+    {
+      "id": "tuning.WindthrowCriticalGust",
+      "name": "Kritikus sz\u00E9ll\u00F6k\u00E9s H/D=80-as, k\u00F6zepes gy\u00F6kerez\u00E9s\u0171 f\u00E1ra",
+      "kind": "world",
+      "unit": "m/s",
+      "min": 5,
+      "max": 80,
+      "state": "Nem haszn\u00E1lt",
+      "amount": "Nem haszn\u00E1lt",
+      "schedule": "Param\u00E9ter lek\u00E9rdez\u00E9se; j\u00E1rm\u0171specifik\u00E1ci\u00F3 a fix tick j\u00E1rm\u0171f\u00E1zis\u00E1nak elej\u00E9n",
+      "supportsObjects": false,
+      "inputs": null,
+      "formula": null
+    },
+    {
+      "id": "tuning.WindthrowSpread",
+      "name": "A kid\u0151l\u00E9si g\u00F6rbe sz\u00F3r\u00E1sa",
+      "kind": "world",
+      "unit": "m/s",
+      "min": 0.5,
+      "max": 20,
+      "state": "Nem haszn\u00E1lt",
+      "amount": "Nem haszn\u00E1lt",
+      "schedule": "Param\u00E9ter lek\u00E9rdez\u00E9se; j\u00E1rm\u0171specifik\u00E1ci\u00F3 a fix tick j\u00E1rm\u0171f\u00E1zis\u00E1nak elej\u00E9n",
+      "supportsObjects": false,
+      "inputs": null,
+      "formula": null
+    },
+    {
+      "id": "tuning.WindthrowHazardPerHour",
+      "name": "Kid\u0151l\u00E9si haz\u00E1rd a kritikus sz\u00E9ln\u00E9l",
+      "kind": "world",
+      "unit": "1/\u00F3ra",
+      "min": 0,
+      "max": 10,
+      "state": "Nem haszn\u00E1lt",
+      "amount": "Nem haszn\u00E1lt",
+      "schedule": "Param\u00E9ter lek\u00E9rdez\u00E9se; j\u00E1rm\u0171specifik\u00E1ci\u00F3 a fix tick j\u00E1rm\u0171f\u00E1zis\u00E1nak elej\u00E9n",
+      "supportsObjects": false,
+      "inputs": null,
+      "formula": null
+    },
+    {
+      "id": "tuning.WindthrowWetSoilPenalty",
+      "name": "\u00C1zott talaj gyeng\u00EDti a lehorgonyz\u00E1st",
+      "kind": "world",
+      "unit": "ar\u00E1ny",
+      "min": 0,
+      "max": 0.9,
+      "state": "Nem haszn\u00E1lt",
+      "amount": "Nem haszn\u00E1lt",
+      "schedule": "Param\u00E9ter lek\u00E9rdez\u00E9se; j\u00E1rm\u0171specifik\u00E1ci\u00F3 a fix tick j\u00E1rm\u0171f\u00E1zis\u00E1nak elej\u00E9n",
+      "supportsObjects": false,
+      "inputs": null,
+      "formula": null
+    },
+    {
+      "id": "tuning.WindAnchorageSpruce",
+      "name": "Gy\u00F6k\u00E9rzet: lucfeny\u0151 (sek\u00E9ly)",
+      "kind": "world",
+      "unit": "\u00D7",
+      "min": 0.2,
+      "max": 2,
+      "state": "Nem haszn\u00E1lt",
+      "amount": "Nem haszn\u00E1lt",
+      "schedule": "Param\u00E9ter lek\u00E9rdez\u00E9se; j\u00E1rm\u0171specifik\u00E1ci\u00F3 a fix tick j\u00E1rm\u0171f\u00E1zis\u00E1nak elej\u00E9n",
+      "supportsObjects": false,
+      "inputs": null,
+      "formula": null
+    },
+    {
+      "id": "tuning.WindAnchoragePine",
+      "name": "Gy\u00F6k\u00E9rzet: feny\u0151k (kar\u00F3gy\u00F6k\u00E9r)",
+      "kind": "world",
+      "unit": "\u00D7",
+      "min": 0.2,
+      "max": 2,
+      "state": "Nem haszn\u00E1lt",
+      "amount": "Nem haszn\u00E1lt",
+      "schedule": "Param\u00E9ter lek\u00E9rdez\u00E9se; j\u00E1rm\u0171specifik\u00E1ci\u00F3 a fix tick j\u00E1rm\u0171f\u00E1zis\u00E1nak elej\u00E9n",
+      "supportsObjects": false,
+      "inputs": null,
+      "formula": null
+    },
+    {
+      "id": "tuning.WindAnchorageBroadleaf",
+      "name": "Gy\u00F6k\u00E9rzet: lomblevel\u0171ek",
+      "kind": "world",
+      "unit": "\u00D7",
+      "min": 0.2,
+      "max": 2,
+      "state": "Nem haszn\u00E1lt",
+      "amount": "Nem haszn\u00E1lt",
+      "schedule": "Param\u00E9ter lek\u00E9rdez\u00E9se; j\u00E1rm\u0171specifik\u00E1ci\u00F3 a fix tick j\u00E1rm\u0171f\u00E1zis\u00E1nak elej\u00E9n",
+      "supportsObjects": false,
+      "inputs": null,
+      "formula": null
+    },
+    {
+      "id": "tuning.FireIgnitionPerYear",
+      "name": "Gyullad\u00E1s \u00E9vente, teljesen sz\u00E1raz erd\u0151ben",
+      "kind": "world",
+      "unit": "db/\u00E9v",
+      "min": 0,
+      "max": 100,
+      "state": "Nem haszn\u00E1lt",
+      "amount": "Nem haszn\u00E1lt",
+      "schedule": "Param\u00E9ter lek\u00E9rdez\u00E9se; j\u00E1rm\u0171specifik\u00E1ci\u00F3 a fix tick j\u00E1rm\u0171f\u00E1zis\u00E1nak elej\u00E9n",
+      "supportsObjects": false,
+      "inputs": null,
+      "formula": null
+    },
+    {
+      "id": "tuning.FireSpreadMetresPerMinute",
+      "name": "Terjed\u00E9si sebess\u00E9g sz\u00E9lcsendben, s\u00EDk terepen",
+      "kind": "world",
+      "unit": "m/perc",
+      "min": 0,
+      "max": 200,
+      "state": "Nem haszn\u00E1lt",
+      "amount": "Nem haszn\u00E1lt",
+      "schedule": "Param\u00E9ter lek\u00E9rdez\u00E9se; j\u00E1rm\u0171specifik\u00E1ci\u00F3 a fix tick j\u00E1rm\u0171f\u00E1zis\u00E1nak elej\u00E9n",
+      "supportsObjects": false,
+      "inputs": null,
+      "formula": null
+    },
+    {
+      "id": "tuning.FireWindCoefficient",
+      "name": "Sz\u00E9lt\u00E9nyez\u0151 (exponenci\u00E1lis)",
+      "kind": "world",
+      "unit": "1/(m/s)",
+      "min": 0,
+      "max": 1,
+      "state": "Nem haszn\u00E1lt",
+      "amount": "Nem haszn\u00E1lt",
+      "schedule": "Param\u00E9ter lek\u00E9rdez\u00E9se; j\u00E1rm\u0171specifik\u00E1ci\u00F3 a fix tick j\u00E1rm\u0171f\u00E1zis\u00E1nak elej\u00E9n",
+      "supportsObjects": false,
+      "inputs": null,
+      "formula": null
+    },
+    {
+      "id": "tuning.FireSlopeCoefficient",
+      "name": "Lejt\u0151t\u00E9nyez\u0151 (tan\u00B2 szorz\u00F3ja)",
+      "kind": "world",
+      "unit": "\u00D7",
+      "min": 0,
+      "max": 50,
+      "state": "Nem haszn\u00E1lt",
+      "amount": "Nem haszn\u00E1lt",
+      "schedule": "Param\u00E9ter lek\u00E9rdez\u00E9se; j\u00E1rm\u0171specifik\u00E1ci\u00F3 a fix tick j\u00E1rm\u0171f\u00E1zis\u00E1nak elej\u00E9n",
+      "supportsObjects": false,
+      "inputs": null,
+      "formula": null
+    },
+    {
+      "id": "tuning.FireExtinctionMoisture",
+      "name": "Kiolt\u00E1si nedvess\u00E9g",
+      "kind": "world",
+      "unit": "ar\u00E1ny",
+      "min": 0.05,
+      "max": 1,
+      "state": "Nem haszn\u00E1lt",
+      "amount": "Nem haszn\u00E1lt",
+      "schedule": "Param\u00E9ter lek\u00E9rdez\u00E9se; j\u00E1rm\u0171specifik\u00E1ci\u00F3 a fix tick j\u00E1rm\u0171f\u00E1zis\u00E1nak elej\u00E9n",
+      "supportsObjects": false,
+      "inputs": null,
+      "formula": null
+    },
+    {
+      "id": "tuning.FireGrowthPerHour",
+      "name": "A t\u0171z feler\u0151s\u00F6d\u00E9se",
+      "kind": "world",
+      "unit": "1/\u00F3ra",
+      "min": 0,
+      "max": 20,
+      "state": "Nem haszn\u00E1lt",
+      "amount": "Nem haszn\u00E1lt",
+      "schedule": "Param\u00E9ter lek\u00E9rdez\u00E9se; j\u00E1rm\u0171specifik\u00E1ci\u00F3 a fix tick j\u00E1rm\u0171f\u00E1zis\u00E1nak elej\u00E9n",
+      "supportsObjects": false,
+      "inputs": null,
+      "formula": null
+    },
+    {
+      "id": "tuning.FireBurnHours",
+      "name": "Egy csempe le\u00E9g\u00E9se teljes intenzit\u00E1son",
+      "kind": "world",
+      "unit": "\u00F3ra",
+      "min": 0.1,
+      "max": 200,
+      "state": "Nem haszn\u00E1lt",
+      "amount": "Nem haszn\u00E1lt",
+      "schedule": "Param\u00E9ter lek\u00E9rdez\u00E9se; j\u00E1rm\u0171specifik\u00E1ci\u00F3 a fix tick j\u00E1rm\u0171f\u00E1zis\u00E1nak elej\u00E9n",
+      "supportsObjects": false,
+      "inputs": null,
+      "formula": null
+    },
+    {
+      "id": "tuning.FireRainQuench",
+      "name": "Az es\u0151 olt\u00F3hat\u00E1sa",
+      "kind": "world",
+      "unit": "1/mm",
+      "min": 0,
+      "max": 10,
+      "state": "Nem haszn\u00E1lt",
+      "amount": "Nem haszn\u00E1lt",
+      "schedule": "Param\u00E9ter lek\u00E9rdez\u00E9se; j\u00E1rm\u0171specifik\u00E1ci\u00F3 a fix tick j\u00E1rm\u0171f\u00E1zis\u00E1nak elej\u00E9n",
+      "supportsObjects": false,
+      "inputs": null,
+      "formula": null
+    },
+    {
+      "id": "tuning.FireMortality",
+      "name": "A le\u00E9gett csemp\u00E9n elpusztul\u00F3 f\u00E1k ar\u00E1nya",
+      "kind": "world",
+      "unit": "ar\u00E1ny",
+      "min": 0,
+      "max": 1,
+      "state": "Nem haszn\u00E1lt",
+      "amount": "Nem haszn\u00E1lt",
+      "schedule": "Param\u00E9ter lek\u00E9rdez\u00E9se; j\u00E1rm\u0171specifik\u00E1ci\u00F3 a fix tick j\u00E1rm\u0171f\u00E1zis\u00E1nak elej\u00E9n",
+      "supportsObjects": false,
+      "inputs": null,
+      "formula": null
+    },
+    {
+      "id": "tuning.ScorchFadeYears",
+      "name": "Az \u00E9gett talaj begy\u00F3gyul\u00E1sa",
+      "kind": "world",
+      "unit": "\u00E9v",
+      "min": 0.1,
+      "max": 50,
+      "state": "Nem haszn\u00E1lt",
+      "amount": "Nem haszn\u00E1lt",
+      "schedule": "Param\u00E9ter lek\u00E9rdez\u00E9se; j\u00E1rm\u0171specifik\u00E1ci\u00F3 a fix tick j\u00E1rm\u0171f\u00E1zis\u00E1nak elej\u00E9n",
+      "supportsObjects": false,
+      "inputs": null,
+      "formula": null
+    },
+    {
+      "id": "tuning.FireTruckPrice",
+      "name": "T\u0171zolt\u00F3aut\u00F3 \u00E1ra",
+      "kind": "world",
+      "unit": "eFt",
+      "min": 0,
+      "max": 10000000,
+      "state": "Nem haszn\u00E1lt",
+      "amount": "Nem haszn\u00E1lt",
+      "schedule": "Param\u00E9ter lek\u00E9rdez\u00E9se; j\u00E1rm\u0171specifik\u00E1ci\u00F3 a fix tick j\u00E1rm\u0171f\u00E1zis\u00E1nak elej\u00E9n",
+      "supportsObjects": false,
+      "inputs": null,
+      "formula": null
+    },
+    {
+      "id": "tuning.FireTruckSpeed",
+      "name": "Halad\u00E1si sebess\u00E9g",
+      "kind": "world",
+      "unit": "csempe/j\u00E1rm\u0171-s",
+      "min": 0.05,
+      "max": 10,
+      "state": "Nem haszn\u00E1lt",
+      "amount": "Nem haszn\u00E1lt",
+      "schedule": "Param\u00E9ter lek\u00E9rdez\u00E9se; j\u00E1rm\u0171specifik\u00E1ci\u00F3 a fix tick j\u00E1rm\u0171f\u00E1zis\u00E1nak elej\u00E9n",
+      "supportsObjects": false,
+      "inputs": null,
+      "formula": null
+    },
+    {
+      "id": "tuning.FireTruckWater",
+      "name": "V\u00EDztart\u00E1ly",
+      "kind": "world",
+      "unit": "m\u00B3",
+      "min": 0.5,
+      "max": 100,
+      "state": "Nem haszn\u00E1lt",
+      "amount": "Nem haszn\u00E1lt",
+      "schedule": "Param\u00E9ter lek\u00E9rdez\u00E9se; j\u00E1rm\u0171specifik\u00E1ci\u00F3 a fix tick j\u00E1rm\u0171f\u00E1zis\u00E1nak elej\u00E9n",
+      "supportsObjects": false,
+      "inputs": null,
+      "formula": null
+    },
+    {
+      "id": "tuning.FireTruckSuppression",
+      "name": "Olt\u00E1si teljes\u00EDtm\u00E9ny",
+      "kind": "world",
+      "unit": "intenzit\u00E1s/\u00F3ra",
+      "min": 0,
+      "max": 100,
+      "state": "Nem haszn\u00E1lt",
+      "amount": "Nem haszn\u00E1lt",
+      "schedule": "Param\u00E9ter lek\u00E9rdez\u00E9se; j\u00E1rm\u0171specifik\u00E1ci\u00F3 a fix tick j\u00E1rm\u0171f\u00E1zis\u00E1nak elej\u00E9n",
+      "supportsObjects": false,
+      "inputs": null,
+      "formula": null
+    },
+    {
+      "id": "tuning.FireTruckWaterPerHour",
+      "name": "V\u00EDzfelhaszn\u00E1l\u00E1s olt\u00E1s k\u00F6zben",
+      "kind": "world",
+      "unit": "m\u00B3/\u00F3ra",
+      "min": 0.1,
+      "max": 100,
+      "state": "Nem haszn\u00E1lt",
+      "amount": "Nem haszn\u00E1lt",
+      "schedule": "Param\u00E9ter lek\u00E9rdez\u00E9se; j\u00E1rm\u0171specifik\u00E1ci\u00F3 a fix tick j\u00E1rm\u0171f\u00E1zis\u00E1nak elej\u00E9n",
+      "supportsObjects": false,
+      "inputs": null,
+      "formula": null
+    },
+    {
+      "id": "tuning.FireTruckReach",
+      "name": "Sug\u00E1r hat\u00F3t\u00E1vja",
+      "kind": "world",
+      "unit": "csempe",
+      "min": 0,
+      "max": 10,
+      "state": "Nem haszn\u00E1lt",
+      "amount": "Nem haszn\u00E1lt",
+      "schedule": "Param\u00E9ter lek\u00E9rdez\u00E9se; j\u00E1rm\u0171specifik\u00E1ci\u00F3 a fix tick j\u00E1rm\u0171f\u00E1zis\u00E1nak elej\u00E9n",
+      "supportsObjects": false,
+      "inputs": null,
+      "formula": null
+    },
+    {
+      "id": "tuning.MothGrowthRate",
+      "name": "Gyapjaslepke szaporod\u00E1si r\u00E1ta (r)",
+      "kind": "world",
+      "unit": "1/\u00E9v",
+      "min": 0,
+      "max": 10,
+      "state": "Nem haszn\u00E1lt",
+      "amount": "Nem haszn\u00E1lt",
+      "schedule": "Param\u00E9ter lek\u00E9rdez\u00E9se; j\u00E1rm\u0171specifik\u00E1ci\u00F3 a fix tick j\u00E1rm\u0171f\u00E1zis\u00E1nak elej\u00E9n",
+      "supportsObjects": false,
+      "inputs": null,
+      "formula": null
+    },
+    {
+      "id": "tuning.MothEnemyResponse",
+      "name": "Term\u00E9szetes ellens\u00E9gek v\u00E1lasza (c)",
+      "kind": "world",
+      "unit": "\u00D7",
+      "min": 0,
+      "max": 50,
+      "state": "Nem haszn\u00E1lt",
+      "amount": "Nem haszn\u00E1lt",
+      "schedule": "Param\u00E9ter lek\u00E9rdez\u00E9se; j\u00E1rm\u0171specifik\u00E1ci\u00F3 a fix tick j\u00E1rm\u0171f\u00E1zis\u00E1nak elej\u00E9n",
+      "supportsObjects": false,
+      "inputs": null,
+      "formula": null
+    },
+    {
+      "id": "tuning.MothEnemyPersistence",
+      "name": "Ellens\u00E9gek megmarad\u00E1sa \u00E9vr\u0151l \u00E9vre (s)",
+      "kind": "world",
+      "unit": "ar\u00E1ny",
+      "min": 0,
+      "max": 0.99,
+      "state": "Nem haszn\u00E1lt",
+      "amount": "Nem haszn\u00E1lt",
+      "schedule": "Param\u00E9ter lek\u00E9rdez\u00E9se; j\u00E1rm\u0171specifik\u00E1ci\u00F3 a fix tick j\u00E1rm\u0171f\u00E1zis\u00E1nak elej\u00E9n",
+      "supportsObjects": false,
+      "inputs": null,
+      "formula": null
+    },
+    {
+      "id": "tuning.MothDispersal",
+      "name": "Sz\u00E9tterjed\u00E9s a szomsz\u00E9d csemp\u00E9kre",
+      "kind": "world",
+      "unit": "ar\u00E1ny",
+      "min": 0,
+      "max": 0.5,
+      "state": "Nem haszn\u00E1lt",
+      "amount": "Nem haszn\u00E1lt",
+      "schedule": "Param\u00E9ter lek\u00E9rdez\u00E9se; j\u00E1rm\u0171specifik\u00E1ci\u00F3 a fix tick j\u00E1rm\u0171f\u00E1zis\u00E1nak elej\u00E9n",
+      "supportsObjects": false,
+      "inputs": null,
+      "formula": null
+    },
+    {
+      "id": "tuning.MothWeatherVariance",
+      "name": "\u00C9vj\u00E1rathat\u00E1s sz\u00F3r\u00E1sa",
+      "kind": "world",
+      "unit": "log",
+      "min": 0,
+      "max": 3,
+      "state": "Nem haszn\u00E1lt",
+      "amount": "Nem haszn\u00E1lt",
+      "schedule": "Param\u00E9ter lek\u00E9rdez\u00E9se; j\u00E1rm\u0171specifik\u00E1ci\u00F3 a fix tick j\u00E1rm\u0171f\u00E1zis\u00E1nak elej\u00E9n",
+      "supportsObjects": false,
+      "inputs": null,
+      "formula": null
+    },
+    {
+      "id": "tuning.DefoliationThreshold",
+      "name": "Tarr\u00E1g\u00E1s s\u0171r\u0171s\u00E9ge",
+      "kind": "world",
+      "unit": "relat\u00EDv",
+      "min": 0.01,
+      "max": 10,
+      "state": "Nem haszn\u00E1lt",
+      "amount": "Nem haszn\u00E1lt",
+      "schedule": "Param\u00E9ter lek\u00E9rdez\u00E9se; j\u00E1rm\u0171specifik\u00E1ci\u00F3 a fix tick j\u00E1rm\u0171f\u00E1zis\u00E1nak elej\u00E9n",
+      "supportsObjects": false,
+      "inputs": null,
+      "formula": null
+    },
+    {
+      "id": "tuning.DefoliationHealthLoss",
+      "name": "Eg\u00E9szs\u00E9gveszt\u00E9s teljes tarr\u00E1g\u00E1sn\u00E1l",
+      "kind": "world",
+      "unit": "ar\u00E1ny",
+      "min": 0,
+      "max": 1,
+      "state": "Nem haszn\u00E1lt",
+      "amount": "Nem haszn\u00E1lt",
+      "schedule": "Param\u00E9ter lek\u00E9rdez\u00E9se; j\u00E1rm\u0171specifik\u00E1ci\u00F3 a fix tick j\u00E1rm\u0171f\u00E1zis\u00E1nak elej\u00E9n",
+      "supportsObjects": false,
+      "inputs": null,
+      "formula": null
+    },
+    {
+      "id": "tuning.DefoliationStress",
+      "name": "Stressz\u00E9v teljes tarr\u00E1g\u00E1sn\u00E1l",
+      "kind": "world",
+      "unit": "\u00E9v",
+      "min": 0,
+      "max": 10,
+      "state": "Nem haszn\u00E1lt",
+      "amount": "Nem haszn\u00E1lt",
+      "schedule": "Param\u00E9ter lek\u00E9rdez\u00E9se; j\u00E1rm\u0171specifik\u00E1ci\u00F3 a fix tick j\u00E1rm\u0171f\u00E1zis\u00E1nak elej\u00E9n",
+      "supportsObjects": false,
+      "inputs": null,
+      "formula": null
+    },
+    {
+      "id": "tuning.BeetleGrowthRate",
+      "name": "Bet\u0171z\u0151sz\u00FA szaporod\u00E1si r\u00E1ta",
+      "kind": "world",
+      "unit": "1/\u00E9v",
+      "min": 0,
+      "max": 10,
+      "state": "Nem haszn\u00E1lt",
+      "amount": "Nem haszn\u00E1lt",
+      "schedule": "Param\u00E9ter lek\u00E9rdez\u00E9se; j\u00E1rm\u0171specifik\u00E1ci\u00F3 a fix tick j\u00E1rm\u0171f\u00E1zis\u00E1nak elej\u00E9n",
+      "supportsObjects": false,
+      "inputs": null,
+      "formula": null
+    },
+    {
+      "id": "tuning.BeetleEnemyResponse",
+      "name": "Bet\u0171z\u0151sz\u00FA: ellens\u00E9gek v\u00E1lasza",
+      "kind": "world",
+      "unit": "\u00D7",
+      "min": 0,
+      "max": 50,
+      "state": "Nem haszn\u00E1lt",
+      "amount": "Nem haszn\u00E1lt",
+      "schedule": "Param\u00E9ter lek\u00E9rdez\u00E9se; j\u00E1rm\u0171specifik\u00E1ci\u00F3 a fix tick j\u00E1rm\u0171f\u00E1zis\u00E1nak elej\u00E9n",
+      "supportsObjects": false,
+      "inputs": null,
+      "formula": null
+    },
+    {
+      "id": "tuning.BeetleBreedingBoost",
+      "name": "Sz\u00E9ld\u00F6nt\u00F6tt lucfa szapor\u00EDt\u00F3anyag-hat\u00E1sa",
+      "kind": "world",
+      "unit": "1/\u00E9v",
+      "min": 0,
+      "max": 20,
+      "state": "Nem haszn\u00E1lt",
+      "amount": "Nem haszn\u00E1lt",
+      "schedule": "Param\u00E9ter lek\u00E9rdez\u00E9se; j\u00E1rm\u0171specifik\u00E1ci\u00F3 a fix tick j\u00E1rm\u0171f\u00E1zis\u00E1nak elej\u00E9n",
+      "supportsObjects": false,
+      "inputs": null,
+      "formula": null
+    },
+    {
+      "id": "tuning.BeetleKillRate",
+      "name": "Bet\u0171z\u0151sz\u00FA: elpusztult lucok ar\u00E1nya tet\u0151z\u00E9skor",
+      "kind": "world",
+      "unit": "ar\u00E1ny",
+      "min": 0,
+      "max": 1,
+      "state": "Nem haszn\u00E1lt",
+      "amount": "Nem haszn\u00E1lt",
+      "schedule": "Param\u00E9ter lek\u00E9rdez\u00E9se; j\u00E1rm\u0171specifik\u00E1ci\u00F3 a fix tick j\u00E1rm\u0171f\u00E1zis\u00E1nak elej\u00E9n",
+      "supportsObjects": false,
+      "inputs": null,
+      "formula": null
+    },
+    {
+      "id": "tuning.SnowbreakCriticalLoad",
+      "name": "Kritikus h\u00F3teher H/D=80-as feny\u0151koron\u00E1n",
+      "kind": "world",
+      "unit": "kg/m\u00B2",
+      "min": 5,
+      "max": 200,
+      "state": "Nem haszn\u00E1lt",
+      "amount": "Nem haszn\u00E1lt",
+      "schedule": "Param\u00E9ter lek\u00E9rdez\u00E9se; j\u00E1rm\u0171specifik\u00E1ci\u00F3 a fix tick j\u00E1rm\u0171f\u00E1zis\u00E1nak elej\u00E9n",
+      "supportsObjects": false,
+      "inputs": null,
+      "formula": null
+    },
+    {
+      "id": "tuning.SnowbreakSpread",
+      "name": "A h\u00F3t\u00F6r\u00E9si g\u00F6rbe sz\u00F3r\u00E1sa",
+      "kind": "world",
+      "unit": "kg/m\u00B2",
+      "min": 1,
+      "max": 50,
+      "state": "Nem haszn\u00E1lt",
+      "amount": "Nem haszn\u00E1lt",
+      "schedule": "Param\u00E9ter lek\u00E9rdez\u00E9se; j\u00E1rm\u0171specifik\u00E1ci\u00F3 a fix tick j\u00E1rm\u0171f\u00E1zis\u00E1nak elej\u00E9n",
+      "supportsObjects": false,
+      "inputs": null,
+      "formula": null
+    },
+    {
+      "id": "tuning.SnowbreakHazardPerHour",
+      "name": "H\u00F3t\u00F6r\u00E9si haz\u00E1rd a kritikus tehern\u00E9l",
+      "kind": "world",
+      "unit": "1/\u00F3ra",
+      "min": 0,
+      "max": 10,
+      "state": "Nem haszn\u00E1lt",
+      "amount": "Nem haszn\u00E1lt",
+      "schedule": "Param\u00E9ter lek\u00E9rdez\u00E9se; j\u00E1rm\u0171specifik\u00E1ci\u00F3 a fix tick j\u00E1rm\u0171f\u00E1zis\u00E1nak elej\u00E9n",
+      "supportsObjects": false,
+      "inputs": null,
+      "formula": null
+    },
+    {
+      "id": "tuning.SnowbreakTestLoad",
+      "name": "Teszt-h\u00F3teher (teszt-gomb)",
+      "kind": "world",
+      "unit": "kg/m\u00B2",
+      "min": 0,
+      "max": 300,
+      "state": "Nem haszn\u00E1lt",
+      "amount": "Nem haszn\u00E1lt",
+      "schedule": "Param\u00E9ter lek\u00E9rdez\u00E9se; j\u00E1rm\u0171specifik\u00E1ci\u00F3 a fix tick j\u00E1rm\u0171f\u00E1zis\u00E1nak elej\u00E9n",
+      "supportsObjects": false,
+      "inputs": null,
+      "formula": null
+    },
+    {
+      "id": "tuning.ForestryOfficeRequired",
+      "name": "Erd\u00E9szeti munka csak erd\u00E9sz kisz\u00E1ll\u00E1s\u00E1val",
+      "kind": "world",
+      "unit": "0/1",
+      "min": 0,
+      "max": 1,
+      "state": "Nem haszn\u00E1lt",
+      "amount": "Nem haszn\u00E1lt",
+      "schedule": "Param\u00E9ter lek\u00E9rdez\u00E9se; j\u00E1rm\u0171specifik\u00E1ci\u00F3 a fix tick j\u00E1rm\u0171f\u00E1zis\u00E1nak elej\u00E9n",
+      "supportsObjects": false,
+      "inputs": null,
+      "formula": null
+    },
+    {
+      "id": "tuning.ForestryOfficePrice",
+      "name": "Erd\u00E9szet \u00E9p\u00EDt\u00E9si \u00E1ra",
+      "kind": "world",
+      "unit": "eFt",
+      "min": 0,
+      "max": 10000000,
+      "state": "Nem haszn\u00E1lt",
+      "amount": "Nem haszn\u00E1lt",
+      "schedule": "Param\u00E9ter lek\u00E9rdez\u00E9se; j\u00E1rm\u0171specifik\u00E1ci\u00F3 a fix tick j\u00E1rm\u0171f\u00E1zis\u00E1nak elej\u00E9n",
+      "supportsObjects": false,
+      "inputs": null,
+      "formula": null
+    },
+    {
+      "id": "tuning.ForestryOfficeForesters",
+      "name": "Kezd\u0151 erd\u00E9szl\u00E9tsz\u00E1m",
+      "kind": "world",
+      "unit": "f\u0151",
+      "min": 0,
+      "max": 10,
+      "state": "Nem haszn\u00E1lt",
+      "amount": "Nem haszn\u00E1lt",
+      "schedule": "Param\u00E9ter lek\u00E9rdez\u00E9se; j\u00E1rm\u0171specifik\u00E1ci\u00F3 a fix tick j\u00E1rm\u0171f\u00E1zis\u00E1nak elej\u00E9n",
+      "supportsObjects": false,
+      "inputs": null,
+      "formula": null
+    },
+    {
+      "id": "tuning.ForestryOfficeMaxForesters",
+      "name": "Legnagyobb erd\u00E9szl\u00E9tsz\u00E1m",
+      "kind": "world",
+      "unit": "f\u0151",
+      "min": 1,
+      "max": 20,
+      "state": "Nem haszn\u00E1lt",
+      "amount": "Nem haszn\u00E1lt",
+      "schedule": "Param\u00E9ter lek\u00E9rdez\u00E9se; j\u00E1rm\u0171specifik\u00E1ci\u00F3 a fix tick j\u00E1rm\u0171f\u00E1zis\u00E1nak elej\u00E9n",
+      "supportsObjects": false,
+      "inputs": null,
+      "formula": null
+    },
+    {
+      "id": "tuning.ForesterHirePrice",
+      "name": "Erd\u00E9sz felv\u00E9tele terepj\u00E1r\u00F3val",
+      "kind": "world",
+      "unit": "eFt",
+      "min": 0,
+      "max": 10000000,
+      "state": "Nem haszn\u00E1lt",
+      "amount": "Nem haszn\u00E1lt",
+      "schedule": "Param\u00E9ter lek\u00E9rdez\u00E9se; j\u00E1rm\u0171specifik\u00E1ci\u00F3 a fix tick j\u00E1rm\u0171f\u00E1zis\u00E1nak elej\u00E9n",
+      "supportsObjects": false,
+      "inputs": null,
+      "formula": null
+    },
+    {
+      "id": "tuning.ForesterWagePerHour",
+      "name": "Erd\u00E9sz b\u00E9re",
+      "kind": "world",
+      "unit": "eFt/j\u00E1rm\u0171-\u00F3ra",
+      "min": 0,
+      "max": 100000,
+      "state": "Nem haszn\u00E1lt",
+      "amount": "Nem haszn\u00E1lt",
+      "schedule": "Param\u00E9ter lek\u00E9rdez\u00E9se; j\u00E1rm\u0171specifik\u00E1ci\u00F3 a fix tick j\u00E1rm\u0171f\u00E1zis\u00E1nak elej\u00E9n",
+      "supportsObjects": false,
+      "inputs": null,
+      "formula": null
+    },
+    {
+      "id": "tuning.ForesterReachTiles",
+      "name": "Erd\u00E9szet hat\u00F3t\u00E1vja az \u00FAth\u00E1l\u00F3zaton",
+      "kind": "world",
+      "unit": "csempe",
+      "min": 1,
+      "max": 1000,
+      "state": "Nem haszn\u00E1lt",
+      "amount": "Nem haszn\u00E1lt",
+      "schedule": "Param\u00E9ter lek\u00E9rdez\u00E9se; j\u00E1rm\u0171specifik\u00E1ci\u00F3 a fix tick j\u00E1rm\u0171f\u00E1zis\u00E1nak elej\u00E9n",
+      "supportsObjects": false,
+      "inputs": null,
+      "formula": null
+    },
+    {
+      "id": "tuning.ForesterSpeed",
+      "name": "Terepj\u00E1r\u00F3 halad\u00E1si sebess\u00E9ge",
+      "kind": "world",
+      "unit": "csempe/j\u00E1rm\u0171-s",
+      "min": 0.05,
+      "max": 10,
+      "state": "Nem haszn\u00E1lt",
+      "amount": "Nem haszn\u00E1lt",
+      "schedule": "Param\u00E9ter lek\u00E9rdez\u00E9se; j\u00E1rm\u0171specifik\u00E1ci\u00F3 a fix tick j\u00E1rm\u0171f\u00E1zis\u00E1nak elej\u00E9n",
+      "supportsObjects": false,
+      "inputs": null,
+      "formula": null
+    },
+    {
+      "id": "tuning.ForesterWorkSeconds",
+      "name": "Erd\u00E9szi munka a helysz\u00EDnen",
+      "kind": "world",
+      "unit": "j\u00E1rm\u0171-s",
+      "min": 0,
+      "max": 36000,
+      "state": "Nem haszn\u00E1lt",
+      "amount": "Nem haszn\u00E1lt",
+      "schedule": "Param\u00E9ter lek\u00E9rdez\u00E9se; j\u00E1rm\u0171specifik\u00E1ci\u00F3 a fix tick j\u00E1rm\u0171f\u00E1zis\u00E1nak elej\u00E9n",
+      "supportsObjects": false,
+      "inputs": null,
+      "formula": null
+    },
+    {
+      "id": "tuning.BulldozeCostPerTile",
+      "name": "Buld\u00F3zer bont\u00E1s",
+      "kind": "world",
+      "unit": "eFt/csempe",
+      "min": 0,
+      "max": 100000,
+      "state": "Nem haszn\u00E1lt",
+      "amount": "Nem haszn\u00E1lt",
+      "schedule": "Param\u00E9ter lek\u00E9rdez\u00E9se; j\u00E1rm\u0171specifik\u00E1ci\u00F3 a fix tick j\u00E1rm\u0171f\u00E1zis\u00E1nak elej\u00E9n",
+      "supportsObjects": false,
+      "inputs": null,
+      "formula": null
+    },
+    {
+      "id": "tuning.RailFoundationCost",
+      "name": "Vas\u00FAti alapoz\u00E1s (t\u00F6lt\u00E9s)",
+      "kind": "world",
+      "unit": "eFt/csempe",
+      "min": 0,
+      "max": 100000,
+      "state": "Nem haszn\u00E1lt",
+      "amount": "Nem haszn\u00E1lt",
+      "schedule": "Param\u00E9ter lek\u00E9rdez\u00E9se; j\u00E1rm\u0171specifik\u00E1ci\u00F3 a fix tick j\u00E1rm\u0171f\u00E1zis\u00E1nak elej\u00E9n",
+      "supportsObjects": false,
+      "inputs": null,
+      "formula": null
+    },
+    {
+      "id": "tuning.RailSwitchCost",
+      "name": "Vas\u00FAti v\u00E1lt\u00F3",
+      "kind": "world",
+      "unit": "eFt/db",
+      "min": 0,
+      "max": 100000,
+      "state": "Nem haszn\u00E1lt",
+      "amount": "Nem haszn\u00E1lt",
+      "schedule": "Param\u00E9ter lek\u00E9rdez\u00E9se; j\u00E1rm\u0171specifik\u00E1ci\u00F3 a fix tick j\u00E1rm\u0171f\u00E1zis\u00E1nak elej\u00E9n",
+      "supportsObjects": false,
+      "inputs": null,
+      "formula": null
+    },
+    {
+      "id": "tuning.LandingBufferMetres",
+      "name": "Rakod\u00F3 pufferz\u00F3n\u00E1ja",
+      "kind": "world",
+      "unit": "m",
+      "min": 0,
+      "max": 500,
+      "state": "Nem haszn\u00E1lt",
+      "amount": "Nem haszn\u00E1lt",
+      "schedule": "Param\u00E9ter lek\u00E9rdez\u00E9se; j\u00E1rm\u0171specifik\u00E1ci\u00F3 a fix tick j\u00E1rm\u0171f\u00E1zis\u00E1nak elej\u00E9n",
+      "supportsObjects": false,
+      "inputs": null,
+      "formula": null
+    },
+    {
+      "id": "tuning.OverlandCost",
+      "name": "Terepi mozg\u00E1s lassul\u00E1sa a pufferz\u00F3n\u00E1ban",
+      "kind": "world",
+      "unit": "\u00D7",
+      "min": 1,
+      "max": 20,
+      "state": "Nem haszn\u00E1lt",
+      "amount": "Nem haszn\u00E1lt",
+      "schedule": "Param\u00E9ter lek\u00E9rdez\u00E9se; j\u00E1rm\u0171specifik\u00E1ci\u00F3 a fix tick j\u00E1rm\u0171f\u00E1zis\u00E1nak elej\u00E9n",
+      "supportsObjects": false,
+      "inputs": null,
+      "formula": null
+    },
+    {
+      "id": "tuning.ProcessorCutTime",
+      "name": "Megfog\u00E1s \u00E9s v\u00E1g\u00E1s ideje",
+      "kind": "world",
+      "unit": "j\u00E1rm\u0171-s",
+      "min": 0.5,
+      "max": 20,
+      "state": "Nem haszn\u00E1lt",
+      "amount": "Nem haszn\u00E1lt",
+      "schedule": "Param\u00E9ter lek\u00E9rdez\u00E9se; j\u00E1rm\u0171specifik\u00E1ci\u00F3 a fix tick j\u00E1rm\u0171f\u00E1zis\u00E1nak elej\u00E9n",
+      "supportsObjects": false,
+      "inputs": null,
+      "formula": null
+    },
+    {
+      "id": "tuning.TrainLoadedSpeed",
+      "name": "Rakott sebess\u00E9g",
+      "kind": "world",
+      "unit": "csempe/j\u00E1rm\u0171-s",
+      "min": 0.05,
+      "max": 5,
+      "state": "Nem haszn\u00E1lt",
+      "amount": "Nem haszn\u00E1lt",
+      "schedule": "Param\u00E9ter lek\u00E9rdez\u00E9se; j\u00E1rm\u0171specifik\u00E1ci\u00F3 a fix tick j\u00E1rm\u0171f\u00E1zis\u00E1nak elej\u00E9n",
+      "supportsObjects": false,
+      "inputs": null,
+      "formula": null
+    },
+    {
+      "id": "tuning.TrainEmptySpeed",
+      "name": "\u00DCres sebess\u00E9g",
+      "kind": "world",
+      "unit": "csempe/j\u00E1rm\u0171-s",
+      "min": 0.05,
+      "max": 5,
+      "state": "Nem haszn\u00E1lt",
+      "amount": "Nem haszn\u00E1lt",
+      "schedule": "Param\u00E9ter lek\u00E9rdez\u00E9se; j\u00E1rm\u0171specifik\u00E1ci\u00F3 a fix tick j\u00E1rm\u0171f\u00E1zis\u00E1nak elej\u00E9n",
+      "supportsObjects": false,
+      "inputs": null,
+      "formula": null
+    },
+    {
+      "id": "tuning.TrainCapacity",
+      "name": "Teherb\u00EDr\u00E1s",
+      "kind": "world",
+      "unit": "m\u00B3",
+      "min": 4,
+      "max": 200,
+      "state": "Nem haszn\u00E1lt",
+      "amount": "Nem haszn\u00E1lt",
+      "schedule": "Param\u00E9ter lek\u00E9rdez\u00E9se; j\u00E1rm\u0171specifik\u00E1ci\u00F3 a fix tick j\u00E1rm\u0171f\u00E1zis\u00E1nak elej\u00E9n",
+      "supportsObjects": false,
+      "inputs": null,
+      "formula": null
+    },
+    {
+      "id": "tuning.TrainAcceleration",
+      "name": "Gyorsul\u00E1s \u00FCresen",
+      "kind": "world",
+      "unit": "csempe/j\u00E1rm\u0171-s\u00B2",
+      "min": 0.01,
+      "max": 5,
+      "state": "Nem haszn\u00E1lt",
+      "amount": "Nem haszn\u00E1lt",
+      "schedule": "Param\u00E9ter lek\u00E9rdez\u00E9se; j\u00E1rm\u0171specifik\u00E1ci\u00F3 a fix tick j\u00E1rm\u0171f\u00E1zis\u00E1nak elej\u00E9n",
+      "supportsObjects": false,
+      "inputs": null,
+      "formula": null
+    },
+    {
+      "id": "tuning.TrainBraking",
+      "name": "Lassul\u00E1s \u00FCresen",
+      "kind": "world",
+      "unit": "csempe/j\u00E1rm\u0171-s\u00B2",
+      "min": 0.01,
+      "max": 5,
+      "state": "Nem haszn\u00E1lt",
+      "amount": "Nem haszn\u00E1lt",
+      "schedule": "Param\u00E9ter lek\u00E9rdez\u00E9se; j\u00E1rm\u0171specifik\u00E1ci\u00F3 a fix tick j\u00E1rm\u0171f\u00E1zis\u00E1nak elej\u00E9n",
+      "supportsObjects": false,
+      "inputs": null,
+      "formula": null
+    },
+    {
+      "id": "tuning.ProcessorHourCost",
+      "name": "Processzor g\u00E9pideje",
+      "kind": "world",
+      "unit": "eFt/j\u00E1rm\u0171-s",
+      "min": 0,
+      "max": 5,
+      "state": "Nem haszn\u00E1lt",
+      "amount": "Nem haszn\u00E1lt",
+      "schedule": "Param\u00E9ter lek\u00E9rdez\u00E9se; j\u00E1rm\u0171specifik\u00E1ci\u00F3 a fix tick j\u00E1rm\u0171f\u00E1zis\u00E1nak elej\u00E9n",
+      "supportsObjects": false,
+      "inputs": null,
+      "formula": null
+    },
+    {
+      "id": "tuning.ForwarderHourCost",
+      "name": "Forwarder g\u00E9pideje",
+      "kind": "world",
+      "unit": "eFt/j\u00E1rm\u0171-s",
+      "min": 0,
+      "max": 5,
+      "state": "Nem haszn\u00E1lt",
+      "amount": "Nem haszn\u00E1lt",
+      "schedule": "Param\u00E9ter lek\u00E9rdez\u00E9se; j\u00E1rm\u0171specifik\u00E1ci\u00F3 a fix tick j\u00E1rm\u0171f\u00E1zis\u00E1nak elej\u00E9n",
+      "supportsObjects": false,
+      "inputs": null,
+      "formula": null
+    },
+    {
+      "id": "tuning.TruckHourCost",
+      "name": "Teheraut\u00F3 g\u00E9pideje",
+      "kind": "world",
+      "unit": "eFt/j\u00E1rm\u0171-s",
+      "min": 0,
+      "max": 5,
+      "state": "Nem haszn\u00E1lt",
+      "amount": "Nem haszn\u00E1lt",
+      "schedule": "Param\u00E9ter lek\u00E9rdez\u00E9se; j\u00E1rm\u0171specifik\u00E1ci\u00F3 a fix tick j\u00E1rm\u0171f\u00E1zis\u00E1nak elej\u00E9n",
+      "supportsObjects": false,
+      "inputs": null,
+      "formula": null
+    },
+    {
+      "id": "tuning.SkidderCapacity",
+      "name": "Vonszol\u00F3: egy vonszolt rakom\u00E1ny",
+      "kind": "world",
+      "unit": "m\u00B3",
+      "min": 1,
+      "max": 60,
+      "state": "Nem haszn\u00E1lt",
+      "amount": "Nem haszn\u00E1lt",
+      "schedule": "Param\u00E9ter lek\u00E9rdez\u00E9se; j\u00E1rm\u0171specifik\u00E1ci\u00F3 a fix tick j\u00E1rm\u0171f\u00E1zis\u00E1nak elej\u00E9n",
+      "supportsObjects": false,
+      "inputs": null,
+      "formula": null
+    },
+    {
+      "id": "tuning.SkidderHourCost",
+      "name": "Vonszol\u00F3 g\u00E9pideje",
+      "kind": "world",
+      "unit": "eFt/j\u00E1rm\u0171-s",
+      "min": 0,
+      "max": 5,
+      "state": "Nem haszn\u00E1lt",
+      "amount": "Nem haszn\u00E1lt",
+      "schedule": "Param\u00E9ter lek\u00E9rdez\u00E9se; j\u00E1rm\u0171specifik\u00E1ci\u00F3 a fix tick j\u00E1rm\u0171f\u00E1zis\u00E1nak elej\u00E9n",
+      "supportsObjects": false,
+      "inputs": null,
+      "formula": null
+    },
+    {
+      "id": "tuning.SkidderPrice",
+      "name": "Vonszol\u00F3 traktor \u00E1ra",
+      "kind": "world",
+      "unit": "eFt",
+      "min": 0,
+      "max": 10000000,
+      "state": "Nem haszn\u00E1lt",
+      "amount": "Nem haszn\u00E1lt",
+      "schedule": "Param\u00E9ter lek\u00E9rdez\u00E9se; j\u00E1rm\u0171specifik\u00E1ci\u00F3 a fix tick j\u00E1rm\u0171f\u00E1zis\u00E1nak elej\u00E9n",
+      "supportsObjects": false,
+      "inputs": null,
+      "formula": null
+    },
+    {
+      "id": "tuning.SkidderHandling",
+      "name": "Vonszol\u00F3: a rakod\u00E1s gyorsas\u00E1ga a forwarder\u00E9hez k\u00E9pest",
+      "kind": "world",
+      "unit": "szorz\u00F3",
+      "min": 0.2,
+      "max": 10,
+      "state": "Nem haszn\u00E1lt",
+      "amount": "Nem haszn\u00E1lt",
+      "schedule": "Param\u00E9ter lek\u00E9rdez\u00E9se; j\u00E1rm\u0171specifik\u00E1ci\u00F3 a fix tick j\u00E1rm\u0171f\u00E1zis\u00E1nak elej\u00E9n",
+      "supportsObjects": false,
+      "inputs": null,
+      "formula": null
+    },
+    {
+      "id": "tuning.DepotPrice",
+      "name": "Tov\u00E1bbi telephely \u00E9p\u00EDt\u00E9si \u00E1ra",
+      "kind": "world",
+      "unit": "eFt",
+      "min": 0,
+      "max": 10000000,
+      "state": "Nem haszn\u00E1lt",
+      "amount": "Nem haszn\u00E1lt",
+      "schedule": "Param\u00E9ter lek\u00E9rdez\u00E9se; j\u00E1rm\u0171specifik\u00E1ci\u00F3 a fix tick j\u00E1rm\u0171f\u00E1zis\u00E1nak elej\u00E9n",
+      "supportsObjects": false,
+      "inputs": null,
+      "formula": null
+    },
+    {
+      "id": "tuning.ParkingPrice",
+      "name": "Parkol\u00F3 \u00E9p\u00EDt\u00E9si \u00E1ra",
+      "kind": "world",
+      "unit": "eFt",
+      "min": 0,
+      "max": 10000000,
+      "state": "Nem haszn\u00E1lt",
+      "amount": "Nem haszn\u00E1lt",
+      "schedule": "Param\u00E9ter lek\u00E9rdez\u00E9se; j\u00E1rm\u0171specifik\u00E1ci\u00F3 a fix tick j\u00E1rm\u0171f\u00E1zis\u00E1nak elej\u00E9n",
+      "supportsObjects": false,
+      "inputs": null,
+      "formula": null
     }
   ],
   "fields": {
-    "world.deliveredTimber": 1.9591331481933594,
+    "world.deliveredTimber": 3.6995155811309814,
+    "world.annualPlantedHectares": 0,
+    "world.annualTendedHectares": 0,
+    "world.annualDeliveredTimber": 3.6995155811309814,
+    "world.connectedCompartments": 1,
     "world.wildlifeNeedsRefresh": 0,
-    "world.time": 0.06888888888888889,
-    "world.treeCount": 384,
+    "world.time": 0.5,
+    "world.treeCount": 392,
     "world.roadCount": 12,
     "world.rain": 0,
-    "world.temperature": 4.82052701502198,
+    "world.temperature": 20.606601717798213,
     "world.snow": 0,
-    "world.water": 16565.991402700718,
-    "world.income": 107.7523258951182,
+    "world.water": 21012.900175357634,
+    "world.income": 813.8939630240214,
     "world.expenses": 0,
-    "world.runningCosts": 85.09206922270168,
-    "world.balance": 22.660256672416523,
+    "world.runningCosts": 132.6252229216516,
+    "world.balance": 681.2687401023699,
     "world.hoursPerYear": 20,
     "world.animals.count": 16,
     "world.animals.avg.id": 8.5,
     "world.animals.min.id": 1,
     "world.animals.max.id": 16,
     "world.animals.sum.id": 136,
-    "world.animals.avg.age": 248.39999999999608,
-    "world.animals.min.age": 248.39999999999614,
-    "world.animals.max.age": 248.39999999999614,
-    "world.animals.sum.age": 3974.3999999999373,
-    "world.animals.avg.hunger": 0.9999124966561794,
+    "world.animals.avg.age": 740.7999999999682,
+    "world.animals.min.age": 740.7999999999682,
+    "world.animals.max.age": 740.7999999999682,
+    "world.animals.sum.age": 11852.799999999492,
+    "world.animals.avg.hunger": 0.9998249933123589,
     "world.animals.min.hunger": 0.9985999464988708,
     "world.animals.max.hunger": 1,
-    "world.animals.sum.hunger": 15.99859994649887,
-    "world.animals.avg.wanderNeed": 0.0001301282027270645,
+    "world.animals.sum.hunger": 15.997199892997742,
+    "world.animals.avg.wanderNeed": 0.00043564100633375347,
     "world.animals.min.wanderNeed": 0,
-    "world.animals.max.wanderNeed": 0.002082051243633032,
-    "world.animals.sum.wanderNeed": 0.002082051243633032,
+    "world.animals.max.wanderNeed": 0.0034851280506700277,
+    "world.animals.sum.wanderNeed": 0.0069702561013400555,
     "world.animals.avg.initialized": 1,
     "world.animals.min.initialized": 1,
     "world.animals.max.initialized": 1,
@@ -23994,10 +25920,10 @@
     "world.animals.min.seedFraction": 0.010065654763051149,
     "world.animals.max.seedFraction": 0.8271018498703381,
     "world.animals.sum.seedFraction": 6.88891660044385,
-    "world.animals.avg.heading": 4.4776688460988225,
-    "world.animals.min.heading": -4.712393283843994,
-    "world.animals.max.heading": 12.566373825073242,
-    "world.animals.sum.heading": 71.64270153758116,
+    "world.animals.avg.heading": 0.530466136826405,
+    "world.animals.min.heading": -9.424248695373535,
+    "world.animals.max.heading": 15.707966804504395,
+    "world.animals.sum.heading": 8.48745818922248,
     "world.animals.avg.noiseTimeScale": 0.07000000000000003,
     "world.animals.min.noiseTimeScale": 0.07,
     "world.animals.max.noiseTimeScale": 0.07,
@@ -24010,14 +25936,14 @@
     "world.animals.min.rainScale": 25,
     "world.animals.max.rainScale": 25,
     "world.animals.sum.rainScale": 400,
-    "world.animals.avg.movementSpeed": 0.807692289352417,
-    "world.animals.min.movementSpeed": 0.807692289352417,
-    "world.animals.max.movementSpeed": 0.807692289352417,
-    "world.animals.sum.movementSpeed": 12.923076629638672,
-    "world.animals.avg.turnRadius": 1.7230769395828247,
-    "world.animals.min.turnRadius": 1.7230769395828247,
-    "world.animals.max.turnRadius": 1.7230769395828247,
-    "world.animals.sum.turnRadius": 27.569231033325195,
+    "world.animals.avg.movementSpeed": 0.3692307770252228,
+    "world.animals.min.movementSpeed": 0.3692307770252228,
+    "world.animals.max.movementSpeed": 0.3692307770252228,
+    "world.animals.sum.movementSpeed": 5.9076924324035645,
+    "world.animals.avg.turnRadius": 0.7876923680305481,
+    "world.animals.min.turnRadius": 0.7876923680305481,
+    "world.animals.max.turnRadius": 0.7876923680305481,
+    "world.animals.sum.turnRadius": 12.60307788848877,
     "world.animals.avg.arrivalRadius": 0.800000011920929,
     "world.animals.min.arrivalRadius": 0.800000011920929,
     "world.animals.max.arrivalRadius": 0.800000011920929,
@@ -24030,26 +25956,26 @@
     "world.animals.min.blockedTurnSpeed": 0.30000001192092896,
     "world.animals.max.blockedTurnSpeed": 0.30000001192092896,
     "world.animals.sum.blockedTurnSpeed": 4.800000190734863,
-    "world.animals.avg.distanceMoved": 0.10769230127334595,
-    "world.animals.min.distanceMoved": 0.10769230127334595,
-    "world.animals.max.distanceMoved": 0.10769230127334595,
-    "world.animals.sum.distanceMoved": 1.7230768203735352,
-    "world.animals.avg.arrived": 0,
+    "world.animals.avg.distanceMoved": 0.04923076927661896,
+    "world.animals.min.distanceMoved": 0.04923076927661896,
+    "world.animals.max.distanceMoved": 0.04923076927661896,
+    "world.animals.sum.distanceMoved": 0.7876923084259033,
+    "world.animals.avg.arrived": 0.0625,
     "world.animals.min.arrived": 0,
-    "world.animals.max.arrived": 0,
-    "world.animals.sum.arrived": 0,
-    "world.animals.avg.bodyWalkingSpeed": 0.807692289352417,
-    "world.animals.min.bodyWalkingSpeed": 0.807692289352417,
-    "world.animals.max.bodyWalkingSpeed": 0.807692289352417,
-    "world.animals.sum.bodyWalkingSpeed": 12.923076629638672,
-    "world.animals.avg.bodyTurningRadius": 1.7230769395828247,
-    "world.animals.min.bodyTurningRadius": 1.7230769395828247,
-    "world.animals.max.bodyTurningRadius": 1.7230769395828247,
-    "world.animals.sum.bodyTurningRadius": 27.569231033325195,
-    "world.animals.avg.food": 0.3499416666672914,
+    "world.animals.max.arrived": 1,
+    "world.animals.sum.arrived": 1,
+    "world.animals.avg.bodyWalkingSpeed": 0.3692307770252228,
+    "world.animals.min.bodyWalkingSpeed": 0.3692307770252228,
+    "world.animals.max.bodyWalkingSpeed": 0.3692307770252228,
+    "world.animals.sum.bodyWalkingSpeed": 5.9076924324035645,
+    "world.animals.avg.bodyTurningRadius": 0.7876923680305481,
+    "world.animals.min.bodyTurningRadius": 0.7876923680305481,
+    "world.animals.max.bodyTurningRadius": 0.7876923680305481,
+    "world.animals.sum.bodyTurningRadius": 12.60307788848877,
+    "world.animals.avg.food": 0.34988333333458277,
     "world.animals.min.food": 0.34906666667666286,
     "world.animals.max.food": 0.35,
-    "world.animals.sum.food": 5.599066666676662,
+    "world.animals.sum.food": 5.598133333353324,
     "world.animalTypes.count": 1,
     "world.animalTypes.avg.population": 16,
     "world.animalTypes.min.population": 16,
@@ -24072,26 +25998,26 @@
     "world.animalTypes.max.desiredPopulation": 16,
     "world.animalTypes.sum.desiredPopulation": 16,
     "world.machines.count": 2,
-    "world.machines.avg.cargo": 2.5132741928100586,
+    "world.machines.avg.cargo": 0,
     "world.machines.min.cargo": 0,
-    "world.machines.max.cargo": 5.026548385620117,
-    "world.machines.sum.cargo": 5.026548385620117,
+    "world.machines.max.cargo": 0,
+    "world.machines.sum.cargo": 0,
     "world.machines.avg.capacity": 8.5,
     "world.machines.min.capacity": 3,
     "world.machines.max.capacity": 14,
     "world.machines.sum.capacity": 17,
-    "world.machines.avg.fill": 0.17951957881450653,
+    "world.machines.avg.fill": 0,
     "world.machines.min.fill": 0,
-    "world.machines.max.fill": 0.35903915762901306,
-    "world.machines.sum.fill": 0.35903915762901306,
-    "world.machines.avg.fuel": 63.66360400859273,
-    "world.machines.min.fuel": 52.10929594482646,
-    "world.machines.max.fuel": 75.217912072359,
-    "world.machines.sum.fuel": 127.32720801718546,
-    "world.machines.avg.wear": 0.05198167636990547,
-    "world.machines.min.wear": 0,
-    "world.machines.max.wear": 0.10396335273981094,
-    "world.machines.sum.wear": 0.10396335273981094
+    "world.machines.max.fill": 0,
+    "world.machines.sum.fill": 0,
+    "world.machines.avg.fuel": 33.85566431912781,
+    "world.machines.min.fuel": 32.53985748701305,
+    "world.machines.max.fuel": 35.17147115124258,
+    "world.machines.sum.fuel": 67.71132863825562,
+    "world.machines.avg.wear": 0.046365780755877495,
+    "world.machines.min.wear": 0.04337142035365105,
+    "world.machines.max.wear": 0.04936014115810394,
+    "world.machines.sum.wear": 0.09273156151175499
   },
   "stocks": {}
 }

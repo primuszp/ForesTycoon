@@ -419,10 +419,9 @@ void main() {
         }
     }
     base *= detail;
-    // Vehicles move through the world, so only what stands still can carry a pattern laid out in it.
     ModelMaterial material = ModelMaterial(0.0,0.0,0.0);
     bool crafted = textured != 0 && (kind == 4 || kind == 16);
-    if(crafted) base = modelDetail(base, world, n, kind == 16 ? 1.0 : 0.0, 1.0, material);
+    if(crafted) material = modelMaterial(base);
     // Rounded banks: the sward thins and dries on the steeper faces, so a slope reads as a bank, not a shadow band.
     bool rounded = kind == 1 && curved_ground != 0;
     if(rounded) base = mix(base, base*vec3(1.16,1.0,0.74), smoothstep(0.95,0.72,n.z)*(0.35+0.3*materialPatch));

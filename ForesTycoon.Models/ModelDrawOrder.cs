@@ -25,7 +25,7 @@ namespace ForesTycoon.Models
             if (!ReferenceEquals(pose.Model, model)) throw new ArgumentException("Pose belongs to another model.", nameof(pose));
             int solidCount = 0;
             for (int i = 0; i < model.Meshes.Length; i++)
-                if (shadow || model.Meshes[i].Alpha != AnimatedGlbModel.AlphaMode.Blend)
+                if ((shadow || model.Meshes[i].Alpha != AnimatedGlbModel.AlphaMode.Blend) && !Hidden(model.Meshes[i]))
                     indices[solidCount++] = i;
             if (solidCount == indices.Length) return indices;
 
@@ -34,14 +34,17 @@ namespace ForesTycoon.Models
             for (int i = 0; i < model.Meshes.Length; i++)
             {
                 var mesh = model.Meshes[i];
-                if (mesh.Alpha != AnimatedGlbModel.AlphaMode.Blend) continue;
+                if (shadow || mesh.Alpha != AnimatedGlbModel.AlphaMode.Blend || Hidden(mesh)) continue;
                 Vector4 projected = Vector4.TransformRow(new Vector4(mesh.Center, 1),
                     pose.World[mesh.Node] * instanceCamera);
                 indices[next] = i;
                 depths[next++] = -(MathF.Abs(projected.W) > 0.000001f ? projected.Z / projected.W : projected.Z);
             }
             Array.Sort(depths, indices, solidCount, next - solidCount);
-            return indices;
+            return indices.AsSpan(0, next);
+
+            // Logs not loaded yet and parts another call draws are scaled to nothing: they cost no draw call.
+            bool Hidden(AnimatedGlbModel.Mesh mesh) => mesh.Skin < 0 && pose.World[mesh.Node].Row0 == Vector4.Zero;
         }
     }
 }

@@ -110,6 +110,7 @@ namespace ForesTycoon
             Logistics.Behaviors = active;
             Logistics.Gameplay = wildlife.Gameplay = map.Gameplay = behaviorPolicy.Gameplay;
             wildlife.FenceBlocks = (target, origin, seed) => Logistics?.FenceBlocks(target, origin, seed) == true;
+            wildlife.Fed = tile => Logistics?.FeedsGame(tile) == true;
             wildlife.RuleStep = seconds => ObjectRuleWork(seconds, "wildlife");
             wildlife.PopulationRuleStep = seconds => ObjectRuleWork(seconds, "population");
             wildlife.BirthRuleStep = ids => ObjectRuleWork(0, "birth", "animal", ids);

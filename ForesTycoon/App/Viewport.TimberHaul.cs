@@ -225,6 +225,8 @@ sealed partial class Viewport
                 ImGui.AlignTextToFramePadding();
             }
             PlainText.Wrapped(message);
+            if (message == ForestryLogistics.NeedsLoader) foreach (int tile in new[] { haulOwner.Stacks.Find(s => s.Id == order.StackId)?.Tile ?? -1, order.MillTile })
+                if (haulOwner.StackAt(tile) is { Loader: false } bare && ImGui.Button($"Rakodógép építése · #{bare.Id} rakodó · {haulOwner.LoaderPrice:N0} eFt")) world.QueueLandingLoader(tile);
         }
     }
 
@@ -250,7 +252,7 @@ sealed partial class Viewport
         if (haulOwner.Trucks.Count == 0 && haulOwner.Railways.Count == 0 && !haulOwner.Machines.Exists(m => m.Kind == ForestMachineKind.Forwarder))
             ImGui.TextDisabled("A telephelyen vásárolhatsz szállítójárművet.");
         foreach (var t in haulOwner.Trucks)
-            Carrier(FleetVehicleType.Truck,t.Id,t.Phase == TruckPhase.Parked ? "szabad" : "fuvarban");
+            Carrier(FleetVehicleType.Truck,t.Id,t.Phase == TruckPhase.Parked ? "szabad" : "fuvarban",t.Name);
         foreach (var m in haulOwner.Machines)
             if (!order.Direct && m.Kind == ForestMachineKind.Forwarder) Carrier(FleetVehicleType.Forwarder,m.Id,m.Working ? "fuvarban" : "szabad",m.Skidder ? "Vonszoló" : null);
         if (order.Carrier == FleetVehicleType.Truck && haulOwner.Trucks.Count > 1) {
@@ -259,7 +261,7 @@ sealed partial class Viewport
                 if (t.Id == order.CarrierId) continue;
                 bool selected = Array.IndexOf(order.AdditionalTrucks ?? [], t.Id) >= 0;
                 ImGui.BeginDisabled(!selected && (t.Phase != TruckPhase.Parked || t.Upkeep.ServiceBooked));
-                if (ImGui.Checkbox($"Rönkszállító #{t.Id}", ref selected)) haulDraft.ToggleExtra(t.Id);
+                if (ImGui.Checkbox($"{t.Name} #{t.Id}", ref selected)) haulDraft.ToggleExtra(t.Id);
                 ImGui.EndDisabled();
             }
         }

@@ -111,7 +111,7 @@ public sealed class RuleProject
             for (int attempt = 0; ; attempt++) {
                 try { File.Move(temporary, path, overwrite); break; }
                 // Windows refuses to replace a file someone is still reading: a cancelled load, a virus scanner.
-                catch (Exception error) when (overwrite && attempt < 5 && error is (IOException or UnauthorizedAccessException)) {
+                catch (Exception error) when (overwrite && attempt < 25 && error is (IOException or UnauthorizedAccessException)) {
                     System.Threading.Thread.Sleep(40);
                 }
             }

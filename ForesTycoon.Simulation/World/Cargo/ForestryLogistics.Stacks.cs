@@ -17,6 +17,10 @@ namespace ForesTycoon
         internal float Volume { get => (float)StoredVolume; set => StoredVolume = value; }
         // Zero denotes an unrestricted legacy landing. The operating limit controls incoming vehicle deliveries.
         internal int Capacity;
+        /// <summary>A loader stands here: it serves the trucks that have no crane of their own.</summary>
+        internal bool Loader;
+        /// <summary>The road tiles of its siding in driving order, or null: trucks then load standing on the road.</summary>
+        internal int[] Siding;
         internal TimberGrades Grades;
         internal float FreeSpace => Capacity == 0 ? float.PositiveInfinity : Math.Max(0, Capacity - Volume);
         /// <summary>Sawmill value of the wood in the stack, thousand forints.</summary>
@@ -153,12 +157,60 @@ namespace ForesTycoon
             var stack = StackAt(tile);
             if (stack == null) return false;
             if (stack.Volume > 0f) { Status = "Teli sarangot nem lehet törölni: előbb szállítsd el a fát."; return false; }
-            if (AllTracks.Any(line => line.From == tile)) { Status = "Ez a rakodó egy kisvasút végállomása."; return false; }
-            if (Machines.Exists(m => m.Source == stack || m.Target == stack || m.Working && m.Destination == tile) || Trucks.Exists(t => t.Source == stack || t.Target == stack))
-            { Status = "Ezzel a saranggal egy jármű dolgozik."; return false; }
+            if (StackInUse(stack) is { } problem) { Status = problem; return false; }
             Stacks.Remove(stack);
+            if (stack.Siding != null) SimulationWork.Complete(RemoveLaneWork(stack.Siding));
             InvalidateOrderPreviews();
             return true;
+        }
+
+        /// <summary>Why the stack must stay where it is, or null.</summary>
+        internal string StackInUse(TimberStack stack) =>
+            AllTracks.Any(line => line.From == stack.Tile) ? "Ez a rakodó egy kisvasút végállomása."
+            : Machines.Exists(m => m.Source == stack || m.Target == stack || m.Working && m.Destination == stack.Tile) || Trucks.Exists(t => t.Source == stack || t.Target == stack)
+                ? "Ezzel a saranggal egy jármű dolgozik."
+            : stack.Siding?.Any(terrain.HasMobileObject) == true ? "Jármű áll a kitérőn." : null;
+
+        /// <summary>
+        /// The siding of the landing at a roadside tile, or of one to be put there. The lane takes that tile, so the landing stands one tile further from the road.
+        /// Null where there is no room for both.
+        /// </summary>
+        internal (int Landing, int[] Tiles, int From, int To, RoadPaving Paving)? FindSiding(int tile)
+        {
+            if (!terrain.IsValidTileId(tile) || terrain.IsNetworkTile(tile) || StackAt(tile) is { Siding: not null }) return null;
+            var stack = StackAt(tile);
+            Span<int> beside = stackalloc int[4];
+            foreach (int landing in beside[..terrain.GetTileNeighbours(tile, beside)]) {
+                if (terrain.IsNetworkTile(landing) || !terrain.CanCarrySkidTrail(landing)) continue;
+                // The lane is planned as it will be built, with the landing out of its way.
+                if (stack != null) stack.Tile = landing;
+                var lane = terrain.FindSiding(landing, tile);
+                if (stack != null) stack.Tile = tile;
+                if (lane is not var (tiles, from, to)) continue;
+                var paving = terrain.GetRoadPaving(from);
+                return (landing, tiles, from, to, paving.TwoLanes() ? RoadPaving.Macadam : paving);
+            }
+            return null;
+        }
+
+        /// <summary>Builds the planned siding; a landing already at the roadside moves back with its wood.</summary>
+        internal IEnumerable<int> BuildSidingWork(int tile, (int Landing, int[] Tiles, int From, int To, RoadPaving Paving) plan)
+        {
+            var stack = StackAt(tile);
+            if (stack == null) Stacks.Add(stack = new TimberStack { Id = nextStackId++ });
+            stack.Tile = plan.Landing;
+            foreach (int unit in terrain.BuildLaneWork(plan.Tiles, plan.From, plan.To, plan.Paving)) yield return unit;
+            stack.Siding = plan.Tiles;
+            SetLane(stack);
+            InvalidateOrderPreviews();
+        }
+
+        private void SetLane(TimberStack stack) { if (stack.Siding != null) terrain.SetLane(new(stack.Siding, [2], [0])); }
+
+        private IEnumerable<int> RemoveLaneWork(int[] lane)
+        {
+            terrain.ClearLane(lane);
+            return terrain.ClearRoadTilesWork(lane, new WorkResult<int[]>());
         }
 
         /// <summary>What a mill that buys timber takes in a year at full price; null for a plant that works for the estate.</summary>

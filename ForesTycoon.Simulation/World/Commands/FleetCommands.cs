@@ -1,6 +1,6 @@
 namespace ForesTycoon
 {
-    enum FleetVehicleType { Processor, Forwarder, Truck, FireTruck, Train, Skidder }
+    enum FleetVehicleType { Processor, Forwarder, Truck, FireTruck, Train, Skidder, Semi }
 
     sealed record BuyFleetVehicleCommand(int Depot, FleetVehicleType Type) : IWorldCommand
     {
@@ -28,9 +28,27 @@ namespace ForesTycoon
         public WorldCommandRecord ToRecord(ulong tick) => new(tick, WorldCommandKind.SetLandingCapacity, Tile, Capacity, 0, 0, false);
     }
 
-    sealed record BuildIndustrialPlantCommand(int Tile, ForestIndustry Industry) : IWorldCommand
+    /// <summary>A loader for good at a landing: trucks without a crane can work there from then on.</summary>
+    sealed record BuildLandingLoaderCommand(int Tile) : IWorldCommand
     {
-        public WorldCommandRecord ToRecord(ulong tick) => new(tick, WorldCommandKind.BuildIndustrialPlant, Tile, (int)Industry, 0, 0, false);
+        public WorldCommandRecord ToRecord(ulong tick) => new(tick, WorldCommandKind.BuildLandingLoader, Tile, 0, 0, 0, false);
+    }
+
+    /// <summary>A siding for the landing at a roadside tile, or a new landing there with one.</summary>
+    sealed record BuildLandingSidingCommand(int Tile) : IWorldCommand
+    {
+        public WorldCommandRecord ToRecord(ulong tick) => new(tick, WorldCommandKind.BuildLandingSiding, Tile, 0, 0, 0, false);
+    }
+
+    /// <summary>A high seat, feeder or salt lick on a treeless tile; <c>Front</c> 1 to 4.</summary>
+    sealed record PlaceGameFixtureCommand(int Tile, ForesTycoon.Rules.GameFixture Kind, int Front = 1) : IWorldCommand
+    {
+        public WorldCommandRecord ToRecord(ulong tick) => new(tick, WorldCommandKind.PlaceGameFixture, Tile, (int)Kind, Front, 0, false);
+    }
+
+    sealed record BuildIndustrialPlantCommand(int Tile, ForestIndustry Industry, int Front = 0) : IWorldCommand
+    {
+        public WorldCommandRecord ToRecord(ulong tick) => new(tick, WorldCommandKind.BuildIndustrialPlant, Tile, (int)Industry, Front, 0, false);
     }
     sealed record RenovateIndustrialPlantCommand(int Tile) : IWorldCommand
     {

@@ -22,11 +22,17 @@ namespace ForesTycoon
         private readonly List<Vertex> plantationLines = new();
         private readonly List<(Matrix4 Frame, string Model)> fenceParts = new();
         internal int PlantationMeshRebuilds { get; private set; }
+        private const double StockYears = .25;
+        private static string SeedlingModel(ForestSpecies species) => species switch {
+            ForestSpecies.Oak or ForestSpecies.SessileOak or ForestSpecies.TurkeyOak => "seedling-oak",
+            ForestSpecies.Beech => "seedling-beech", ForestSpecies.Ash => "seedling-ash", ForestSpecies.Maple => "seedling-maple", ForestSpecies.Birch => "seedling-birch",
+            ForestSpecies.Spruce => "seedling-spruce", ForestSpecies.Fir => "seedling-fir", ForestSpecies.Pine => "seedling-pine", ForestSpecies.Larch => "seedling-larch", _ => null
+        };
 
         internal void DrawPlantations(ForestSystem forest, GraphicsSettings graphics, ForestryLogistics logistics)
         {
             PlantationMeshRebuilds = 0;
-            if (!graphics.ShowPlantations && (logistics?.FencedCompartments.Count ?? 0) == 0) return;
+            if (!graphics.ShowPlantations && (logistics?.FencedCompartments.Count ?? 0) == 0 && forest.PlantationTileCount == 0) return;
             using var state = RenderDevice.CreateStateScope().AlphaBlend().DepthWrite(false).PolygonOffset(-2, -2).StrokeWidthPoints(DioramaScale.ParcelBoundaryPoints);
             foreach (var chunk in visibleChunks)
             {
@@ -50,14 +56,15 @@ namespace ForesTycoon
                                     Fence(tiles[id], span, intact);
                                 }
                             }
-                        if (!graphics.ShowPlantations) continue;
                         if (!forest.TryGetPlantation(id, out var plot)) continue;
+                        Tile tile = tiles[id];
+                        double youngAt = plot.PlantedYear + TreeLifePhases.NextAge(plot.Species, TreeLifePhase.Sapling) - ForestSystem.PlantingAge;
+                        PlantingGoods(tile, plot, youngAt, mesh, compartment != null && logistics.FencedCompartments.Contains(compartment.Number));
+                        if (!graphics.ShowPlantations) continue;
                         if (compartment != null) {
-                            double youngAt = plot.PlantedYear + TreeLifePhases.NextAge(plot.Species, TreeLifePhase.Sapling) - ForestSystem.PlantingAge;
                             if (forest.ForestYear >= youngAt) continue;
                             mesh.NextRowChange = Math.Min(mesh.NextRowChange, youngAt);
                         }
-                        Tile tile = tiles[id];
                         if (!roads.Has(id))
                         {
                             for (int row = 0; row < ForestTreeStore.PlantingRows; row++)
@@ -100,6 +107,29 @@ namespace ForesTycoon
                 && forest.TryGetPlantation(data.GetTile(u, v).Id, out var plot) && plot.AreaId == area;
             void Line(Tile tile, float u1, float v1, float u2, float v2, Color color)
             { Point(plantationLines, tile, u1, v1, color); Point(plantationLines, tile, u2, v2, color); }
+            // What the planting leaves about: the stock it was planted from in its first season, then tubes round every third broadleaf
+            // of a tended plantation until the crowns are out of reach. A fence makes the tubes needless.
+            void PlantingGoods(Tile tile, ForestPlantation plot, double youngAt, PlantationGeometry mesh, bool fenced)
+            {
+                int u = tile.Id / settings.TileRows, v = tile.Id % settings.TileRows;
+                double stockGone = plot.PlantedYear + StockYears;
+                if (forest.ForestYear < stockGone && !SameArea(u - 1, v, plot.AreaId) && !SameArea(u, v - 1, plot.AreaId)) {
+                    // Between the middle rows, where no plant stands.
+                    mesh.NextRowChange = Math.Min(mesh.NextRowChange, stockGone);
+                    if (SeedlingModel(plot.Species) is { } crate) Put(tile, .5f, .5f, crate);
+                    Put(tile, 2 / 3f, .5f, "seedling-bundle");
+                }
+                if (fenced || plot.LastCareYear == 0 || forest.ForestYear >= youngAt || ForestSpeciesTraits.For(plot.Species).Conifer
+                    || !forest.IndividualTrees.TryGet(tile.Id, out var patch)) return;
+                mesh.NextRowChange = Math.Min(mesh.NextRowChange, youngAt);
+                for (int i = 0; i < patch.Count; i++)
+                    if (patch.Trees[i].Id % 3 == 0 && plot.Contains(patch.Trees[i])) Put(tile, patch.Trees[i].U, patch.Trees[i].V, "tree-shelter");
+            }
+            void Put(Tile tile, float u, float v, string model)
+            {
+                ContactPoint(tile, u, v, out float x, out float y, out float z);
+                fenceParts.Add((Matrix4.CreateScale(WorldScale.MetresToWorld) * Matrix4.CreateTranslation(x, y, z), model));
+            }
             // Game fence: a post every four metres or so and a mesh panel from post to post, pushed over where game broke through.
             void Fence(Tile tile, ForestBoundary.Span span, bool intact)
             {

@@ -85,8 +85,8 @@ internal static class MotionBindings
                     if (role == "udvar") {
                         if (ContentFiles.Find("Assets/Licensed/" + Path.GetFileName(path)) != path) throw new InvalidDataException(file);
                         float tile = trial.World.Map.TileWidth;
-                        focus = trial.World.Logistics.Mills[0].Position + (family == "cart" ? ForestMachineRenderer.CartOffset(tile)
-                            : new Vector3(family == "forklift" ? -1.2f : 1.2f, -.6f, 0) * tile);
+                        var spot = family == "cart" ? ForestMachineRenderer.CartSpot : family == "forklift" ? ForestMachineRenderer.ForkliftSpot : ForestMachineRenderer.LoaderSpot;
+                        focus = Vector3.TransformPosition(new(spot.X * tile, spot.Y * tile, 0), TimberFrames.Site(trial.World.Map, trial.World.Logistics.Mills[0].Position));
                     }
                     using var renderer = new MotionTrialRenderer();
                     renderer.Render(trial, new(720, 480), focus, -.785f, family == "cart" ? .55f : 1.05f,

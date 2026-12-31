@@ -206,9 +206,9 @@ internal sealed class CompartmentOrderCommand(int tile, CompartmentWork work, in
     public WorldCommandRecord ToRecord(ulong tick) => new(tick, WorldCommandKind.CompartmentOrder, tile, (int)work, option, 0, supervised, previewMarks);
 }
 
-internal sealed record PlaceForestryOfficeCommand(int Tile) : IWorldCommand
+internal sealed record PlaceForestryOfficeCommand(int Tile, int Front = 0) : IWorldCommand
 {
-    public WorldCommandRecord ToRecord(ulong tick) => new(tick, WorldCommandKind.PlaceForestryOffice, Tile, 0, 0, 0, false);
+    public WorldCommandRecord ToRecord(ulong tick) => new(tick, WorldCommandKind.PlaceForestryOffice, Tile, Front, 0, 0, false);
 }
 
 internal sealed record HireForesterCommand(int Office) : IWorldCommand
@@ -238,7 +238,7 @@ partial class SimulationWorld
         QueueBoundaryChange(parcel, keptCorners);
         QueueCompartment(newCorners);
     }
-    public void QueuePlaceForestryOffice(int tile) => Enqueue(new PlaceForestryOfficeCommand(tile));
+    public void QueuePlaceForestryOffice(int tile, int front = 0) => Enqueue(new PlaceForestryOfficeCommand(tile, front));
     internal void QueueHireForester(int office) => Enqueue(new HireForesterCommand(office));
     internal void QueueSurvey(int tile) => Enqueue(new RequestSurveyCommand(tile));
     internal void QueuePreviewedThinning(CompartmentThinningPreview preview) =>

@@ -15,7 +15,7 @@ uniform float outline_width;
 out vec2 uv;
 out vec3 n;
 out vec4 light_position;
-out vec3 world,local,local_n;
+out vec3 world,local;
 flat out vec3 eye;
 void main(){
     mat4 pose=node;
@@ -26,8 +26,8 @@ void main(){
     // Extrude after skinning in world units, including rigid animated attachments.
     p.xyz+=n*outline_width;
     uv=texcoord;light_position=light_camera*p;world=p.xyz;
-    // Fixed to the part and Z up, in world units, so a pattern moves with the machine.
-    local=vec3(position.x,-position.z,position.y)*length(model[0].xyz);local_n=vec3(normal.x,-normal.z,normal.y);
+    // Fixed to the part and Z up, in world units, so the shine moves with the machine.
+    local=vec3(position.x,-position.z,position.y)*length(model[0].xyz);
     eye=" + ForesTycoon.Rendering.OpenGlModelSurface.Eye + @";
     gl_Position=camera*p;
 }";
@@ -48,7 +48,7 @@ void main(){
         // Models share the scene's weather shading: cloud shadows, storm light and the blizzard veil.
         private const string Surface = ForesTycoon.Rendering.OpenGlNoiseShader.Noise + ForesTycoon.Rendering.OpenGlWeatherShading.Functions + ForesTycoon.Rendering.OpenGlModelSurface.Functions + @"
 in vec2 uv;
-in vec3 world,local,local_n;
+in vec3 world,local;
 flat in vec3 eye;
 in vec3 n;
 in vec4 light_position;
@@ -59,7 +59,7 @@ uniform sampler2DShadow shadow_map;
 uniform vec4 tint,climate;
 uniform vec3 sun, sun_tint, sky_tint;
 uniform vec3 flat_color;
-uniform int textured,lit,shadowed,source_material,alpha_mode,has_albedo,shadow_pass,crafted;
+uniform int textured,lit,shadowed,source_material,alpha_mode,has_albedo,shadow_pass,crafted,skinned;
 uniform float outline_width,alpha_cutoff;
 out vec4 output_color;
 void main(){
@@ -82,7 +82,8 @@ void main(){
     }
 #endif
     ModelMaterial material;
-    if(crafted!=0)base=modelDetail(base,local,normalize(local_n),1.0,0.0,material);
+    // Skin and cloth are neither paint nor glass, whatever their colour.
+    if(crafted!=0)material=skinned!=0?ModelMaterial(0.04,0.0,0.0):modelMaterial(base);
     if(lit!=0){
         vec3 ambient=mix(vec3(0.66,0.71,0.78),vec3(0.76,0.81,0.88),climate.x);
         vec3 direct=mix(vec3(0.56,0.49,0.38),vec3(0.13,0.14,0.15),climate.x);

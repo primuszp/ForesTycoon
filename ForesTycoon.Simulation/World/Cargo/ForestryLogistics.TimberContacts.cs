@@ -225,7 +225,9 @@ partial class ForestryLogistics
         // Only the processor clears felled stems: one lying across its landing must not stop the delivery for good.
         // The pile a machine is adding to never stops its own next log: on a slope the tilted pile and the machine's
         // frame drift a few centimetres apart, and the second log then touched the first for good.
-        GatherTimber(m, lying: m.Kind != ForestMachineKind.Harvester, ownPile: unloading ? work.StackTile : -1);
+        // A winch drags its stem over the other wood: only another machine in the way stops it.
+        if (m.Skidder) { contacts.Clear(); GatherMachines(m, ownBody: false, otherMachinesOnly: true); }
+        else GatherTimber(m, lying: m.Kind != ForestMachineKind.Harvester, ownPile: unloading ? work.StackTile : -1);
         var frames = TimberFrames.For(terrain, m, work);
         TimberBody At(float phase) {
             var grip = TimberHandlingPose.Transfer(work, work.Time, frames.Front, frames.Trailer, frames.Pile, phase);

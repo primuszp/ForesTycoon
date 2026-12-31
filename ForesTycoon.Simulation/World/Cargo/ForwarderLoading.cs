@@ -124,11 +124,14 @@ namespace ForesTycoon
             Math.Clamp(volume / LogVolume - index, 0, 1);
         /// <summary>Place of a log on the deck or in a pile. A roadside stack fills its own landing: two bays along the road, then
         /// further rows away from it (+Y); the long pile of a mill <paramref name="yard"/> only grows along.</summary>
+        internal const int YardLogs = 63;
         internal static Vector3 Slot(int index, bool cargo, bool yard = false)
         {
             index = Math.Max(0, index);
             int pile = cargo ? 0 : index / 21, row = yard ? 0 : pile / 2;
-            if (!yard) pile %= 2;
+            // Three bays reach the edge of a plant's plot; what comes on top of them is not shown.
+            if (yard) pile = Math.Min(pile, YardLogs / 21 - 1);
+            else pile %= 2;
             if (!cargo) index %= 21;
             int layer = 0, width = cargo ? 5 : 6;
             while (index >= width) { index -= width; layer++; width = cargo ? (layer % 2 == 0 ? 5 : 4) : Math.Max(1, 6 - layer); }
@@ -220,15 +223,17 @@ namespace ForesTycoon
         internal static float ClosedJaw(float diameter) => Math.Clamp(diameter < .4f
             ? (diameter - .4f) * 2.1f : (diameter - .4f) * .97f, -.5f, .57f);
 
+        /// <param name="over">Height of the wood that lies between the machine and the stem.</param>
         internal static Vector3 Target(Vector3 pick, Vector3 drop, float phase, out float jaw,
-            Vector3 pickUp = default, Vector3 dropUp = default, bool skidder = false, float diameter = .4f)
+            Vector3 pickUp = default, Vector3 dropUp = default, bool skidder = false, float diameter = .4f, float over = 0)
         {
             float Ease(float start, float end) => TimberHandlingPose.Ease((phase - start) / (end - start));
             const float open = .69f;
             float close = Ease(.25f, .32f) - Ease(.71f, .77f);
             jaw = open + (ClosedJaw(diameter) - open) * close;
-            // Keep the butt low on the tractor. Only the forwarder has stakes to clear.
-            float high = skidder ? Math.Max(1.35f, Math.Max(pick.Z, drop.Z) + .75f) : 4.45f;
+            // Keep the butt low on the tractor. Only the forwarder has stakes to clear. The tail hangs half a metre below the middle
+            // of the stem and still has to pass over the other stems of its row.
+            float high = skidder ? Math.Max(1.35f, Math.Max(over, Math.Max(pick.Z, drop.Z)) + 1.1f) : 4.45f;
             Vector3 Above(Vector3 at, Vector3 up) {
                 if (up.Z < .5f) up = Vector3.UnitZ;
                 return at + up * (Math.Max(high - at.Z, .6f) / up.Z);

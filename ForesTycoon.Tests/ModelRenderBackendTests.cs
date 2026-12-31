@@ -36,6 +36,11 @@ public class ModelRenderBackendTests
         model.Meshes[0].Alpha = AnimatedGlbModel.AlphaMode.Mask;
         Assert.Equal(new[] { 0, 2, 1 }, order.Prepare(pose, Matrix4.Identity, Matrix4.Identity, false).ToArray());
         Assert.Equal(new[] { 0, 1, 2 }, order.Prepare(pose, Matrix4.Identity, Matrix4.Identity, true).ToArray());
+        var shown = pose.World[model.Meshes[1].Node];
+        pose.World[model.Meshes[1].Node] = Matrix4.CreateScale(0);
+        Assert.DoesNotContain(1, order.Prepare(pose, Matrix4.Identity, Matrix4.Identity, false).ToArray());
+        Assert.DoesNotContain(1, order.Prepare(pose, Matrix4.Identity, Matrix4.Identity, true).ToArray());
+        pose.World[model.Meshes[1].Node] = shown;
     }
 
     [Fact]

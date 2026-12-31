@@ -215,7 +215,7 @@ partial class SimulationWorld
                     double price = Tuning[Tune.ForestryOfficePrice];
                     if (!CanAfford(price)) { Logistics.Status = Economy.NoFunds; break; }
                     var placed = new WorkResult<bool>();
-                    foreach (int unit in Logistics.PlaceOfficeWork(record.A, placed)) yield return unit;
+                    foreach (int unit in Logistics.PlaceOfficeWork(record.A, placed, record.B)) yield return unit;
                     if (!placed.Value) break;
                     Expenses += price;
                     effects.Spawn(WorldEffectKind.StructurePlaced, Logistics.Offices[^1].Position, 0.9);
@@ -256,7 +256,7 @@ partial class SimulationWorld
                     double price = Logistics.Gameplay.Evaluate("industry.buildPrice");
                     if (!CanAfford(price)) { Logistics.Status = Economy.NoFunds; break; }
                     var placed = new WorkResult<bool>();
-                    foreach (int unit in Logistics.PlaceMillWork(record.A, placed, kind)) yield return unit;
+                    foreach (int unit in Logistics.PlaceMillWork(record.A, placed, kind, front: record.C)) yield return unit;
                     if (!placed.Value) break;
                     Expenses += price;
                     Logistics.Mills[^1].Works = new IndustrialWorks {
@@ -270,7 +270,7 @@ partial class SimulationWorld
                 if (Logistics != null)
                 {
                     var placedMill = new WorkResult<bool>();
-                    foreach (int unit in Logistics.PlaceMillWork(record.A, placedMill, (ForestIndustry)record.B)) yield return unit;
+                    foreach (int unit in Logistics.PlaceMillWork(record.A, placedMill, (ForestIndustry)record.B, front: record.C)) yield return unit;
                     if (placedMill.Value) effects.Spawn(WorldEffectKind.StructurePlaced, Logistics.Mills[^1].Position, 0.9);
                 }
                 break;
@@ -520,9 +520,12 @@ partial class SimulationWorld
             case WorldCommandKind.RepeatHaul: ExecuteRepeatHaul(record.A, record.Flag, record.B == 1); yield return 1; break;
             case WorldCommandKind.DispatchCrew: foreach (int unit in Logistics.DispatchCrewWork(record.A)) yield return unit; break;
             case WorldCommandKind.SetLandingCapacity: ExecuteLandingCapacity(record.A, record.B); yield return 1; break;
+            case WorldCommandKind.BuildLandingLoader: ExecuteLandingLoader(record.A); yield return 1; break;
             case WorldCommandKind.BuyFleetVehicle: ExecuteBuyFleetVehicle(record.A, (FleetVehicleType)record.B); yield return 1; break;
             case WorldCommandKind.ScheduleFleetService: ExecuteFleetService(record.A, record.Flag); yield return 1; break;
             case WorldCommandKind.RenovateIndustrialPlant: ExecutePlantRenovation(record.A); yield return 1; break;
+            case WorldCommandKind.BuildLandingSiding: foreach (int unit in LandingSidingWork(record.A)) yield return unit; break;
+            case WorldCommandKind.PlaceGameFixture: foreach (int unit in GameFixtureWork(record.A, new((GameFixture)record.B, record.C))) yield return unit; break;
             case WorldCommandKind.StackSite: ExecuteStackSite(record.A, record.Flag); yield return 1; break;
             case WorldCommandKind.SendHome: ExecuteSendHome(record.A, record.Flag); yield return 1; break;
             case WorldCommandKind.TriggerDisturbance: ExecuteDisturbance((DisturbanceTrigger)record.A, record.B); yield return 1; break;
@@ -636,6 +639,35 @@ partial class SimulationWorld
         foreach (int unit in RefreshRoadLanesWork()) yield return unit;
         if (!map.TryGetRoadTileCenter(end, out var position)) yield break;
         effects.Spawn(WorldEffectKind.RoadChanged, position);
+    }
+
+    private IEnumerable<int> GameFixtureWork(int tile, GameFixtureSite site)
+    {
+        if (!site.Valid) yield break;
+        if (Logistics.GameFixtureProblem(tile) is { } problem) { Logistics.Status = problem; yield break; }
+        if (!CanAfford(site.Kind.Price())) { Logistics.Status = Economy.NoFunds; yield break; }
+        foreach (int unit in forest.ClearTerrainTilesWork([tile])) yield return unit; // stumps and dead wood
+        Logistics.PlaceGameFixture(tile, site);
+        Expenses += site.Kind.Price();
+        Logistics.Status = $"{site.Kind.Label()} elkészült · {site.Kind.Price():N0} eFt.";
+        if (map.TryGetTileCenter(tile, out var position)) effects.Spawn(WorldEffectKind.TerrainChanged, position);
+    }
+
+    private IEnumerable<int> LandingSidingWork(int tile)
+    {
+        if (Logistics.FindSiding(tile) is not { } plan) { Logistics.Status = NoSiding; yield break; }
+        if (Logistics.StackAt(tile) is { } old && Logistics.StackInUse(old) is { } busy) { Logistics.Status = busy + " Előbb hívd haza."; yield break; }
+        double price = RoadNetworkPlan.StrokeCost(this, plan.Tiles.Length, plan.Paving);
+        if (!CanAfford(price)) { Logistics.Status = Economy.NoFunds; yield break; }
+        // As with a road, the trees in its way go; their wood stays on the landing.
+        var cleared = new WorkResult<ForestClearance[]>();
+        foreach (int unit in forest.ClearForConstructionWork([.. plan.Tiles, plan.Landing], cleared)) yield return unit;
+        foreach (int unit in Logistics.BuildSidingWork(tile, plan)) yield return unit;
+        foreach (var wood in cleared.Value) { Logistics.StoreConstructionTimber(plan.Landing, wood); yield return 1; }
+        Expenses += price;
+        foreach (int unit in RefreshRoadLanesWork()) yield return unit;
+        if (map.TryGetRoadTileCenter(tile, out var position)) effects.Spawn(WorldEffectKind.RoadChanged, position);
+        Logistics.Status = $"Kitérős rakodó elkészült · {price:N0} eFt. A kocsik nem a közúton rakodnak.";
     }
 
     // The machines' lane through the wood. As with a road, the timber goes to the nearest landing.

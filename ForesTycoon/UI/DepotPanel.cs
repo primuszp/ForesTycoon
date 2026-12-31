@@ -21,7 +21,7 @@ internal static class DepotPanel
                 foreach (var t in group) {
                     if (t.Vehicle is not {} v) continue;
                     string state = t.HomeRequested ? "Hazahívva" : v.Broken ? "Javításra vár" :
-                        v.RouteBlocked ? "Nincs járható út" : l.TruckHeld(t) ? "Vezérlő tartja" :
+                        v.RouteBlocked ? "Nincs járható út" : l.TruckHeld(t) ? "Vezérlő tartja" : l.AwaitsLoader(t) ? "A rakodógépre vár" :
                         RuntimeHud.TrafficStatus(v) is { } traffic ? (v.Traffic.Wait > 0 ? $"{traffic} · {v.Traffic.Wait:0} s" : traffic) :
                         t.YieldingBay ? "Helyet ad az utánpótlásnak" : t.Phase == TruckPhase.ToWork ? "A rakodóhoz tart" : v.TransportState switch {
                             VehicleTransportState.Returning => "Visszaút", VehicleTransportState.Unloading => "Lerakodik",
@@ -56,7 +56,7 @@ internal static class DepotPanel
         var fleet = world.Logistics;
         if (fleet.Trucks.Count + fleet.Railways.Count + fleet.Machines.Count > 0 && ImGui.TreeNode("Járatok eredménye")) {
             // Supply trains are left out: their product is the plant's sale, not the haul's.
-            var rows = fleet.Trucks.Select(t => (Name: $"Rönkszállító #{t.Id}", Account: t.Ledger))
+            var rows = fleet.Trucks.Select(t => (Name: $"{t.Name} #{t.Id}", Account: t.Ledger))
                 .Concat(fleet.TimberLines.Select(r => (Name: $"Kisvasút · sarang #{fleet.StackAt(r.From).Id}", Account: r.Ledger)));
             foreach (var (name, a) in rows.OrderByDescending(r => r.Account.Profit)) {
                 bool feeder = a.Earned == 0 && a.Moved > 0;
@@ -88,7 +88,7 @@ internal static class DepotPanel
             bool full = fleet.FreeYard(depot) == null;
             if (full) PlainText.Wrapped(fleet.FullSite(depot));
             ImGui.BeginDisabled(full);
-            foreach (var (type, name) in new[] { (FleetVehicleType.Processor, "Processzor"), (FleetVehicleType.Forwarder, "Forwarder"), (FleetVehicleType.Skidder, "Vonszoló traktor"), (FleetVehicleType.Truck, "Rönkszállító"), (FleetVehicleType.FireTruck, "Tűzoltóautó") })
+            foreach (var (type, name) in new[] { (FleetVehicleType.Processor, "Processzor"), (FleetVehicleType.Forwarder, "Forwarder"), (FleetVehicleType.Skidder, "Vonszoló (Timberjack)"), (FleetVehicleType.Truck, "Darus rönkszállító"), (FleetVehicleType.Semi, "Nyerges szerelvény (daru nélkül)"), (FleetVehicleType.FireTruck, "Tűzoltóautó") })
                 if (ImGui.SmallButton($"{name} vásárlása · {world.Logistics.PurchasePrice(type):N0} eFt"))
                     world.QueuePurchase(depot.TileId, type);
             ImGui.EndDisabled();
@@ -113,7 +113,7 @@ internal static class DepotPanel
                 }
             foreach (var t in world.Logistics.Trucks)
                 if (t.Home?.Site == depot) {
-                    Service(t.Id, true, "Rönkszállító", t.Upkeep);
+                    Service(t.Id, true, t.Name, t.Upkeep);
                     if (editOrders) Order(t.Id, true, false, t.Phase != TruckPhase.Parked);
                     if (t.Source != null) {
                         bool repeat = t.RepeatHaul;
@@ -136,7 +136,7 @@ internal static class DepotPanel
             ImGui.TreePop();
         }
 
-        if (world.Logistics.Stacks.Count > 0 && ImGui.TreeNode("Rakodók befogadóképessége")) {
+        if (world.Logistics.Stacks.Count > 0 && ImGui.TreeNode("Rakodók · befogadóképesség és rakodógép")) {
             foreach (var stack in world.Logistics.Stacks) {
                 int capacity = stack.Capacity;
                 ImGui.TextUnformatted($"#{stack.Tile} · {stack.Volume:F1} m³ készlet");
@@ -144,6 +144,12 @@ internal static class DepotPanel
                     ImGui.TextUnformatted($"Fűrészrönk {stack.Grades.Sawlog.Volume:F2} · papírfa {stack.Grades.Pulp.Volume:F2} · energetikai fa {stack.Grades.Fuel.Volume:F2} m³");
                 if (ImGui.InputInt($"Üzemi keret (m³, 0 = korlátlan)##{stack.Id}", ref capacity, 1, 10, ImGuiInputTextFlags.EnterReturnsTrue))
                     world.QueueLandingCapacity(stack.Tile, capacity);
+                if (stack.Loader) ImGui.TextUnformatted("Rakodógép dolgozik itt: daru nélküli szerelvény is rakodhat.");
+                else if (fleet.IsRoadLanding(stack.Tile) && ImGui.SmallButton($"Rakodógép építése · {fleet.LoaderPrice:N0} eFt##loader{stack.Id}"))
+                    world.QueueLandingLoader(stack.Tile);
+                if (stack.Siding != null) ImGui.TextUnformatted("Kitérős rakodó: a kocsik nem a közúton rakodnak.");
+                else if (world.SidingPrice(stack.Tile) is { } price && ImGui.SmallButton($"Kitérő építése · {price:N0} eFt##siding{stack.Id}"))
+                    world.QueueLandingSiding(stack.Tile);
             }
             ImGui.TreePop();
         }

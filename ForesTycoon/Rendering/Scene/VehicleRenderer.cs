@@ -12,9 +12,15 @@ namespace ForesTycoon
             internal float OutlinePixelsPerUnit, TruckScale = 1;
             internal ITruckModel Model, Rigid;
             internal TruckParts Parts;
+            internal readonly Dictionary<string, FreightRig> Freight = new();
             internal TruckCrane Crane;
+            internal OwnCrane OwnCrane;
+            internal bool OwnCraneTried;
+            internal readonly System.Collections.Generic.Dictionary<int, TruckCranePose> Served = new();
             internal readonly System.Collections.Generic.Dictionary<Vehicle, RigModelFrames> ShadowRigs = new();
         }
+        /// <summary>The lifts of this pass that a loader on the ground does, by landing or plant tile.</summary>
+        internal static System.Collections.Generic.IReadOnlyDictionary<int, TruckCranePose> Served => State.Served;
         private static FrameState State => RenderDevice.GetState(static () => new FrameState());
         private static int outlineBudget { get => State.OutlineBudget; set => State.OutlineBudget = value; }
         private static float outlinePixelsPerUnit { get => State.OutlinePixelsPerUnit; set => State.OutlinePixelsPerUnit = value; }
@@ -39,6 +45,7 @@ namespace ForesTycoon
         {
             profile ??= ForesTycoon.Rules.PresentationProfile.Default;
             double wheelScale = ActorAnimationEvents.Time(profile, "truck.wheels", 1);
+            State.Served.Clear();
             if (vehicles.Count == 0) return;
             UseModel(profile);
             float roadAlpha = frame == null ? interpolationAlpha : RigPresentation.RoadAlpha(interpolationAlpha);
@@ -49,8 +56,8 @@ namespace ForesTycoon
                 foreach (Vehicle vehicle in vehicles.Vehicles)
                 {
                     // A dispatch queue at a bay is represented by its count, not stacked truck meshes.
-                    if (vehicle.AtDepotGate || vehicle.FleetOwner?.Parking == true || vehicle.Traffic is { DockQueued: true, Reason: not null }) continue;
-                    var mesh = ModelFor(vehicle.SavedBody, state.Model, ref state.Rigid);
+                    if (vehicle.AtDepotGate || vehicle.FleetOwner?.Parking == true || vehicles.Hidden(vehicle)) continue;
+                    var mesh = vehicle.Freight != null && FreightModel(vehicle.Freight) is { } rig ? rig.Truck : ModelFor(vehicle.SavedBody, state.Model, ref state.Rigid);
                     float scale = mesh.Geometry.DisplayScale(vehicle.SavedBody);
                     var cargo = frame == null ? TruckLoad.Capture(vehicle) :
                         frame.Timber.Trucks.GetValueOrDefault(vehicle.Id);
@@ -155,7 +162,9 @@ namespace ForesTycoon
             WorldPresentationFrame frame, TruckLoad cargo, double wheelScale, TerrainMap map)
         {
             if (vehicle != null) frame?.Place(ActorPresentationEvents.TruckId(vehicle), frames.Tractor.Row3.Xyz);
-            if (Culled(mesh, frames.Tractor.Row3.Xyz, scale) && (!frames.HasTrailer || Culled(mesh, frames.Trailer.Row3.Xyz, scale))) return;
+            // The loader beside a truck may be in view when the truck is not, and it follows this truck's lift.
+            bool served = cargo.Loader && cargo.State is VehicleTransportState.Loading or VehicleTransportState.Unloading;
+            if (!served && Culled(mesh, frames.Tractor.Row3.Xyz, scale) && (!frames.HasTrailer || Culled(mesh, frames.Trailer.Row3.Xyz, scale))) return;
             frames.WheelAnimation = wheelScale;
             mesh.Draw(Matrix4.Identity, TrailerFill(mesh, cargo), 0, outlineWidth: TakeOutline(scale),
                 rigFrames: frames, logRadius: cargo.Diameter * WorldScale.MetresToWorld * .5f / scale);
@@ -163,21 +172,36 @@ namespace ForesTycoon
                 DrawCargo(mesh, cargo, frames.HasTrailer ? frames.Trailer : frames.Tractor, map);
         }
 
-        // Trailers use their built-in log meshes. Only rigid timber trucks carry a loader.
+        // Logs lie on every truck where the crane or the loader puts them, so nothing jumps when the work begins or ends.
+        // Only a model without log meshes of its own to lay out keeps its built-in load.
         internal static float TrailerFill(ITruckModel mesh, TruckLoad load) =>
-            mesh.Articulated && load.Freight == null ? load.Fill : 0;
+            mesh.Articulated && mesh is not TexturedTruckModel && load.Freight == null ? load.Fill : 0;
 
         private static void DrawCargo(ITruckModel mesh, TruckLoad load, Matrix4 bed, TerrainMap map)
         {
             if (load.Freight != null) {
+                if (FreightModel(load.Freight) is { } rig && rig.Truck == mesh) { rig.DrawLoad(bed, load, TexturedTruckModel.Settings as GraphicsSettings ?? new GraphicsSettings()); return; }
                 VehicleCargoGeometry.Draw(mesh, load.Freight.Cargo, load.Fill, bed);
                 return;
             }
-            if (mesh.Articulated) return;
+            if (mesh.Articulated && mesh is not TexturedTruckModel) return;
             var cargo = mesh.Geometry.Cargo;
             if (!float.IsFinite(cargo.Min.X) || cargo.Max.Y <= cargo.Min.Y) return;
-            var loader = State.Crane ??= new TruckCrane();
-            loader.Draw(mesh, TruckCranePose.Sample(cargo, bed, map, load));
+            var state = State;
+            var lift = TruckCranePose.Sample(cargo, bed, map, load);
+            if (mesh.Articulated && !load.Crane) {
+                if (load.Loader && load.State is VehicleTransportState.Loading or VehicleTransportState.Unloading) state.Served[load.Site] = lift;
+                ((TexturedTruckModel)mesh).DrawTimber(lift);
+                return;
+            }
+            if (!state.OwnCraneTried) { state.OwnCraneTried = true; state.OwnCrane = OwnCrane.Load("truck-crane.glb", "crane", whole: false); }
+            if (mesh.Articulated && state.OwnCrane is { } own) {
+                ((TexturedTruckModel)mesh).DrawTimber(lift);
+                own.Draw(Matrix4.CreateTranslation(-own.Foot) * lift.Frame, lift.Grip * lift.Frame, lift.Opening, TexturedTruckModel.Settings as GraphicsSettings ?? new GraphicsSettings());
+                return;
+            }
+            var loader = state.Crane ??= new TruckCrane();
+            loader.Draw(mesh, lift);
         }
 
         internal static void DrawParked(Terrain terrain, Vector3 position, float yaw, FleetTruck truck, float alpha,
@@ -200,7 +224,7 @@ namespace ForesTycoon
                 var rig = RigRenderer.YardRig(profile, fit, path, progress);
                 float ground = path(progress).Position.Z - TruckGroundAlignment.Lift;
                 var frames = RigRenderer.TruckFrames(rig, mesh, scale, (_, _) => ground, binding);
-                DrawRig(mesh, scale, frames, moving ? vehicle : null, frame, vehicle == null ? default : TruckLoad.Capture(vehicle), wheelScale, terrain.Map);
+                DrawRig(mesh, scale, frames, moving ? vehicle : null, frame, vehicle == null ? default(TruckLoad) with { Crane = !truck.Craneless } : TruckLoad.Capture(vehicle), wheelScale, terrain.Map);
                 return;
             }
             if (!moving) {
@@ -264,11 +288,21 @@ namespace ForesTycoon
                 var next = LoadModel(parts);
                 if (state.Model == null) RenderDevice.Disposing += DisposeImportedModel;
                 else state.Model.Dispose();
+                ForgetFreight(state);
                 state.Parts = parts;
                 state.Model = next;
             }
             return state.Model.Geometry;
         }
+
+        // Null, and tried once only, where a part of the rig is not installed.
+        private static FreightRig FreightModel(IndustryFreight order)
+        {
+            var state = State; string trailer = FreightRig.Trailer(order);
+            if (!state.Freight.TryGetValue(trailer, out var rig)) state.Freight[trailer] = rig = FreightRig.Load(state.Parts, trailer);
+            return rig;
+        }
+        private static void ForgetFreight(FrameState state) { foreach (var rig in state.Freight.Values) rig?.Dispose(); state.Freight.Clear(); }
 
         private static void EnsureModel()
         {
@@ -289,8 +323,10 @@ namespace ForesTycoon
             var state = State;
             state.Model?.Dispose();
             state.Rigid?.Dispose();
+            ForgetFreight(state);
             state.Crane?.Dispose();
             state.Crane = null;
+            state.OwnCrane?.Dispose(); state.OwnCrane = null; state.OwnCraneTried = false;
             state.Model = state.Rigid = null;
         }
 

@@ -64,6 +64,17 @@ internal sealed partial class Sawmill
         }
     }
 
+    /// <summary>Whether the plant is at work: built, and with everything its next batch needs. A source or a buyer always is.</summary>
+    internal bool Running => (Works?.Operational ?? true) && (Trades || (Kind == ForestIndustry.EstateSawmill ? Stock > 0 : Recipe.Wood + Recipe.Coal > 0 && Batches(out _) >= 1));
+
+    private double Batches(out int fuelwood)
+    {
+        double available = Recipe.Wood > 0 ? Math.Floor(Stock / Recipe.Wood) : double.PositiveInfinity;
+        fuelwood = Works != null && Kind == ForestIndustry.PowerPlant && Recipe.Wood == 0 ? (int)Math.Floor(Stock) : 0;
+        if (Recipe.Coal > 0) available = Math.Min(available, (Coal + fuelwood) / Recipe.Coal);
+        return Recipe.Labour > 0 ? Math.Min(available, Labour / Recipe.Labour) : available;
+    }
+
     // The editable mill throughput is measured in input units per step. Reserve no
     // machine time while an input is missing. Recipes consume complete batches.
     internal void Process(double capacity)
@@ -78,11 +89,7 @@ internal sealed partial class Sawmill
         var recipe = Recipe;
         int input = recipe.Wood + recipe.Coal;
         if (input == 0 || capacity <= 0) return;
-        double available = recipe.Wood > 0 ? Math.Floor(Stock / recipe.Wood) : double.PositiveInfinity;
-        bool biomass = Works != null && Kind == ForestIndustry.PowerPlant && recipe.Wood == 0;
-        int fuelwood = biomass ? (int)Math.Floor(Stock) : 0;
-        if (recipe.Coal > 0) available = Math.Min(available, (Coal + fuelwood) / recipe.Coal);
-        if (recipe.Labour > 0) available = Math.Min(available, Labour / recipe.Labour);
+        double available = Batches(out int fuelwood);
         if (available < 1) return;
         // Store a fraction of a batch so a live recipe edit also preserves in-flight work.
         double work = Math.Min(available, Progress + capacity / input);
@@ -166,9 +173,11 @@ internal sealed partial class ForestryLogistics
         bool roads = Gameplay.Evaluate("industry.contractSurface", 1, camp == null ? 0 : 1) >= .5;
         bool trails = Gameplay.Evaluate("industry.contractSurface", 0, camp == null ? 0 : 1) >= .5;
         bool Allowed(int id) => terrain.IsRoadTile(id) ? roads : trails;
+        // A plant is served at its goods stand, a camp from any tile beside it.
         var docks = new HashSet<int>();
+        if (plant != null) foreach (int dock in terrain.FindNetworkDocks(plant.Footprint)) if (Allowed(dock)) docks.Add(dock);
         int[] neighbours = new int[4];
-        foreach (int tileId in camp?.Tiles ?? plant.Footprint) {
+        foreach (int tileId in camp?.Tiles ?? []) {
             if (terrain.IsNetworkTile(tileId) && Allowed(tileId)) docks.Add(tileId);
             int count = terrain.GetTileNeighbours(tileId, neighbours);
             for (int i = 0; i < count; i++)
@@ -196,27 +205,19 @@ internal sealed partial class ForestryLogistics
             if (loading.Count > 0) foreach (int unit in terrain.FindNetworkPathWork(export ? docks : loading, export ? loading : docks, route, Cost)) yield return unit;
             if (route.Value.Path is { Length: > 0 }) (starts, sources) = (loading, stocked);
         }
-        if (plant?.Kind == ForestIndustry.PaperMill || plant?.Works != null) {
+        if (plant != null) {
             foreach (int unit in DispatchIndustrialFreightWork(plant, cargo, units, export ? docks : starts, export ? starts : docks, Allowed, expense, sources)) yield return unit;
             yield break;
         }
-        // The product leaves the plant. Directed road policies may price or forbid the return direction.
-        if (sources == null)
-            foreach (int unit in terrain.FindNetworkPathWork(export ? docks : starts, export ? starts : docks, route, Cost)) yield return unit;
+        // shortcut: only the food of a camp still arrives without a lorry, give it one when a small van is drawn for it.
+        foreach (int unit in terrain.FindNetworkPathWork(starts, docks, route, Cost)) yield return unit;
         float best = route.Value.Cost;
         if (!float.IsFinite(best)) { Status = "A telephelytől a célhoz nincs a projekt szabályai szerint járható útvonal."; yield break; }
         double fee = Gameplay.Evaluate("industry.freightCost", best);
-        double purchase = export || sources != null ? 0 : Gameplay.Evaluate("industry.purchaseCost", units, (int)cargo);
+        double purchase = Gameplay.Evaluate("industry.purchaseCost", units, (int)cargo);
         if (!CanAfford(fee + purchase)) { Status = Economy.NoFunds; yield break; }
         expense.Value = fee + purchase;
-        if (sources != null) LoadedAt(sources, route.Value.Path[export ? ^1 : 0]).Shipped += units;
-        if (export) {
-            plant.Shipped += units;
-            Income += Payout(plant, units) * (sources != null ? BuyerPremium : 1);
-        } else {
-            if (camp != null) camp.Food += units;
-            else plant.Restock(cargo, units);
-        }
+        camp.Food += units;
         Status = $"Szerződéses ellátás teljesítve · {expense.Value:F1} eFt.";
     }
 }

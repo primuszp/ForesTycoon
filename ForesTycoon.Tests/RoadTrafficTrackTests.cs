@@ -179,7 +179,7 @@ public sealed class RoadTrafficTrackTests
         RoadTrafficTrack.AddTraffic(world, 6);
         for (int tick = 1; tick <= (reference ? 4500 : 9000); tick++) {
             world.Update(1d / 30);
-            var drawn = world.Vehicles.Where(v => v.Kinematics != null && !v.TransitArrived && !(v.DockQueued && v.TrafficReason != null)).ToArray();
+            var drawn = world.Vehicles.Where(v => v.Kinematics != null && !v.TransitArrived && !world.VehicleState.Hidden(v)).ToArray();
             for (int i = 0; i < drawn.Length; i++)
                 for (int j = 0; j < i; j++)
                     Assert.False(DrawnRig.Touch(drawn[i], drawn[j]), $"Trucks {drawn[i].Id} and {drawn[j].Id} overlap in tick {tick}");
@@ -188,14 +188,14 @@ public sealed class RoadTrafficTrackTests
     }
 
     // Rigs in or just leaving a bay stand beside the road.
-    private static bool OnTheRoad(Vehicle v)
+    internal static bool OnTheRoad(Vehicle v)
     {
         if (v?.Kinematics == null || v.TransitArrived || v.DockQueued) return false;
         double leg = v.RoutePosition % (v.Route.Length - 1);
         return leg >= 1 && leg <= v.Route.Length - 2;
     }
 
-    private static bool Touch(Vehicle a, Vehicle b)
+    internal static bool Touch(Vehicle a, Vehicle b)
     {
         Span<RigBox> first = stackalloc RigBox[5], second = stackalloc RigBox[5];
         if (RigBox.Touch(first[..a.RoadBoxes(first)], second[..b.RoadBoxes(second)])) return true;

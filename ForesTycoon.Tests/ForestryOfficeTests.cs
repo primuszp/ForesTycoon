@@ -29,6 +29,21 @@ public class ForestryOfficeTests
     }
 
     [Fact]
+    public void AnOfficeAtACornerCanBeTurnedToEitherRoad()
+    {
+        using var world = Estate(office: false);
+        world.Map.BuildRoadTilePath(Tile(world, 3, 2), Tile(world, 3, 8), RoadPaving.Macadam);
+        int site = Tile(world, 4, 3);
+        // Sides count from the road below: only the two with a road can be the front.
+        Assert.Equal(4, world.NextFront(site, 2, 1)); Assert.Equal(1, world.NextFront(site, 2, 4));
+        world.QueuePlaceForestryOffice(site, 4); world.ExecutePendingCommands();
+        var office = Assert.Single(world.Logistics.Offices);
+        Assert.Equal((2, 3 * MathF.PI / 2), world.Map.PlotAt(office.Position.X, office.Position.Y));
+        Assert.All(world.Map.GatesOf(office.Footprint), g => Assert.Equal(3, g.Road / Rows(world)));
+        DemolitionTests.AssertSaves(world);
+    }
+
+    [Fact]
     public void OfficeIsBuiltByTheRoadWithItsForesters()
     {
         using var world = Estate();

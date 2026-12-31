@@ -534,7 +534,7 @@ namespace ForesTycoon
                 TerrainEditTool.PlantForest or TerrainEditTool.ThinForest or TerrainEditTool.TendPlantation => Verb.Tend,
                 TerrainEditTool.HarvestForest or TerrainEditTool.SkidTrail or TerrainEditTool.SkidTrailRemove
                     or TerrainEditTool.PlaceStack or TerrainEditTool.RemoveStack => Verb.Produce,
-                TerrainEditTool.RailTrack or TerrainEditTool.RailStation or TerrainEditTool.Road or TerrainEditTool.RoadRemove or TerrainEditTool.RoadRepair or TerrainEditTool.RoadMaintenance or TerrainEditTool.PassingPlace or TerrainEditTool.PlaceSawmill or TerrainEditTool.PlaceDepot or TerrainEditTool.PlaceParking or TerrainEditTool.PlaceForestryOffice or TerrainEditTool.Bulldoze
+                TerrainEditTool.RailTrack or TerrainEditTool.RailStation or TerrainEditTool.Road or TerrainEditTool.RoadRemove or TerrainEditTool.RoadRepair or TerrainEditTool.RoadMaintenance or TerrainEditTool.PassingPlace or TerrainEditTool.PlaceSawmill or TerrainEditTool.PlaceDepot or TerrainEditTool.PlaceParking or TerrainEditTool.PlaceForestryOffice or TerrainEditTool.PlaceGameFixture or TerrainEditTool.Bulldoze
                     or TerrainEditTool.Raise or TerrainEditTool.Lower or TerrainEditTool.Canal => Verb.Build,
                 // Observe and Transport work with the inspect tool and keep their own state.
                 _ => verb == Verb.Transport ? Verb.Transport : verb == Verb.Observe || showManagement ? Verb.Observe : Verb.None
@@ -726,7 +726,7 @@ namespace ForesTycoon
                         "Húzással jelöld ki a nyomot az úttól a vágásig: ezen jár a processzor és a forwarder. Csak keréknyom: használat nélkül benő.");
                     ToolIcon(GameIcon.SkidTrailRemove, TerrainEditTool.SkidTrailRemove, "Nyom törlése", "", "Húzással megszünteti a közelítő nyomot.");
                     ToolIcon(GameIcon.Timber, TerrainEditTool.PlaceStack, "Sarang", "",
-                        "Jelölj ki sarangot nyom vagy út mellett. A Fuvar részletről eszközzel ide irányíthatod a részlet kitermelt fáját.");
+                        "Jelölj ki sarangot nyom vagy út mellett. Kitérővel is építhető, akkor a kocsik nem a közúton rakodnak. A Fuvar részletről eszközzel ide irányíthatod a részlet kitermelt fáját.");
                     ToolIcon(GameIcon.TimberRemove, TerrainEditTool.RemoveStack, "Sarang törlése", "", "Üres sarang helyének törlése.");
                     break;
                 case Verb.Build:
@@ -738,7 +738,7 @@ namespace ForesTycoon
                         "Húzással jelöld ki a kopott szakaszt: a hibás csempék újjá válnak. A makadám gyorsabban romlik.");
                     ToolIcon(GameIcon.Calendar, TerrainEditTool.RoadMaintenance, "Fenntartás", "", "Automatikus útfenntartás. Jelöld ki a fenntartandó fuvarút két végpontját.");
                     if (ActionTile(null, "Vasút", tool is TerrainEditTool.RailTrack or TerrainEditTool.RailStation, "Húzd meg a sínpályát, majd építs állomásokat a két végére.")) OpenRailway(true);
-                    ToolIcon(GameIcon.Sawmill, TerrainEditTool.PlaceSawmill, "Ipari üzem", "8", "Válassz üzemtípust, majd kattints 2×2 sík, száraz csempére.");
+                    ToolIcon(GameIcon.Sawmill, TerrainEditTool.PlaceSawmill, "Ipari üzem", "8", "Válassz üzemtípust, majd kattints sík, száraz csempére. Tab: forgatás 90°-kal. A nagy üzemek 3×3, az erőmű 4×4 csempét foglal.");
                     ToolIcon(GameIcon.Depot, TerrainEditTool.PlaceDepot, "Telephely", "",
                         "Csarnok négy férőhellyel, 3×3 csempén, út mellett. Innen indulnak a járművek, és ide térnek haza.");
                     ToolIcon(GameIcon.Depot, TerrainEditTool.PlaceParking, "Parkoló", "",
@@ -747,6 +747,8 @@ namespace ForesTycoon
                         "Húzással jelölj ki területet: azonnal lebontja a fákat (sarangra), utakat, nyomokat, üres sarangokat és erdészetet. A szűrővel választhatsz.");
                     ToolIcon(GameIcon.Office, TerrainEditTool.PlaceForestryOffice, "Erdészet", "",
                         "Erdészház 2×2 csempén, út mellett. Az erdészek terepjáróval, úton jutnak ki a részletekhez; munka csak bekötött részletre adható.");
+                    ToolIcon(GameIcon.Deer, TerrainEditTool.PlaceGameFixture, "Vadgazdálkodás", "",
+                        "Magasles, vadetető és sózó fátlan csempére. Az etető és a sózó magához szoktatja a szarvast: ültetéstől távol tedd, vagy kerítsd be a fiatalost.");
                     ToolIcon(GameIcon.Raise, TerrainEditTool.Raise, "Emelés", "2", "Kattintással emeli a terepet.");
                     ToolIcon(GameIcon.Lower, TerrainEditTool.Lower, "Süllyesztés", "3", "Kattintással süllyeszti a terepet.");
                     ToolIcon(GameIcon.Canal, TerrainEditTool.Canal, "Csatorna", "", "Húzd a víztől oda, ahová a vizet vezetnéd. A meder végig lejt, így a tócsa leereszthető, a mélyebb terület feltölthető.");

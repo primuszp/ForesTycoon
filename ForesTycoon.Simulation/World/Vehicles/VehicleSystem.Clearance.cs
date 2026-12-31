@@ -166,6 +166,24 @@ sealed partial class VehicleSystem
     private static bool OnRoad(Vehicle v) => v.Kinematics != null && !v.AtDepotGate &&
         !v.TransitArrived && !v.DockQueued && v.FleetOwner?.Parking != true;
 
+    private static bool Held(Vehicle v) => v.Traffic is { DockQueued: true, Reason: not null };
+
+    /// <summary>Whether the truck is left undrawn: it is held in its bay, and another one works there, drives through or is held there before it.</summary>
+    internal bool Hidden(Vehicle v)
+    {
+        if (!Held(v)) return false;
+        if (v.RoadRoute == null || v.RoadRoute.Last == 0) return true;
+        Span<RigBox> own = stackalloc RigBox[MaxRigBoxes], theirs = stackalloc RigBox[MaxRigBoxes];
+        var mine = own[..v.RoadBoxes(own, candidate: v.Kinematics ?? v.Straight())];
+        var at = v.GuidePoint(v.RoutePosition);
+        foreach (var other in vehicles) {
+            if (other == v || other.RoadRoute == null || other.RoadRoute.Last == 0 || other.AtDepotGate || other.FleetOwner?.Parking == true ||
+                Held(other) && other.Id > v.Id || (other.GuidePoint(other.RoutePosition) - at).Length > 3 * v.MetresPerTile) continue;
+            if (RigBox.Touch(mine, theirs[..other.RoadBoxes(theirs, candidate: other.Kinematics ?? other.Straight())])) return true;
+        }
+        return false;
+    }
+
     // The reversing driver yields to traffic already on the apron. Once clear, keep approaching
     // traffic outside the remaining sweep until the last corner of the trailer has passed.
     private void ProtectManoeuvre(Vehicle v, double dt)

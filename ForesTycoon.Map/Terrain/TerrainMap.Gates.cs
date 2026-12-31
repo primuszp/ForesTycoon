@@ -9,7 +9,7 @@ namespace ForesTycoon.Map
         private sealed class BuildingGates
         {
             internal int[] Cells, Hall;
-            internal int Front;
+            internal int Front, Face, Side;
             internal ulong Version;
             internal List<(int Cell, int Road)> Gates;
         }
@@ -25,10 +25,11 @@ namespace ForesTycoon.Map
         /// <summary>
         /// Gives a square building its gates. <paramref name="front"/> is 1 + the side in quarter turns from the WS edge,
         /// 0 for the side with the longest road, <see cref="EverySide"/> or <see cref="OneGate"/>; <paramref name="hall"/> is the building a parking lot belongs to.
+        /// <paramref name="face"/> is the side, 1 to 4, the player turned a plant or office to.
         /// </summary>
-        internal void SetBuildingGates(int[] ids, int front, int[] hall = null)
+        internal void SetBuildingGates(int[] ids, int front, int[] hall = null, int face = 0)
         {
-            var gates = new BuildingGates { Cells = ids, Front = front, Hall = hall };
+            var gates = new BuildingGates { Cells = ids, Front = front, Hall = hall, Face = face };
             foreach (int id in ids) buildingGates[id] = gates;
         }
 
@@ -37,10 +38,29 @@ namespace ForesTycoon.Map
         {
             if (ids.Length == 0 || !buildingGates.TryGetValue(ids[0], out var building) || building.Cells.Length != ids.Length) return null;
             if (building.Gates == null || building.Version != NavigationVersion) {
-                building.Gates = FindGates(building.Cells, building.Front, building.Hall);
+                building.Gates = FindGates(building.Cells, building.Front, building.Hall, building.Face);
+                // A plant with gates on every side may look away from its road.
+                building.Side = building.Face > 0 && building.Front == EverySide ? building.Face - 1 : FrontSide(building.Cells, Math.Max(building.Front, building.Face));
                 building.Version = NavigationVersion;
             }
             return building.Gates;
+        }
+
+        /// <summary>The building at a point: its side in tiles, and the quarter turns that bring its -Y side to its road.</summary>
+        internal (int Side, float Facing) PlotAt(float x, float y)
+        {
+            if (!TryGetTileCoordinates(x, y, out int u, out int v, out _, out _)
+                || !buildingGates.TryGetValue(GetTile(u, v).Id, out var building) || GatesOf(building.Cells) == null) return (2, 0);
+            return ((int)Math.Round(Math.Sqrt(building.Cells.Length)), building.Side * (MathF.PI / 2));
+        }
+
+        /// <summary>The middle of the building that stands on a tile, or of the tile itself.</summary>
+        internal bool TryGetPlotMiddle(int tile, out OpenTK.Mathematics.Vector3 middle)
+        {
+            if (!buildingGates.TryGetValue(tile, out var building)) return TryGetTileCenter(tile, out middle);
+            TryGetTileCenter(building.Cells[0], out var first); TryGetTileCenter(building.Cells[^1], out var last);
+            middle = (first + last) / 2;
+            return true;
         }
 
         internal bool IsGate(int cell, int road) => buildingGates.TryGetValue(cell, out var building)
@@ -101,12 +121,14 @@ namespace ForesTycoon.Map
         /// The front has a gate at both ends; a parking lot has one, away from its hall. Two gates are never side by side
         /// along a depot. A road the front gates cannot reach gets the nearest cell, so no building loses its connection.
         /// </summary>
-        internal List<(int Cell, int Road)> FindGates(int[] ids, int front, int[] hall = null)
+        internal List<(int Cell, int Road)> FindGates(int[] ids, int front, int[] hall = null, int face = 0)
         {
             var frontage = Frontage(ids);
             var gates = new List<(int Cell, int Road)>();
             if (frontage.Count == 0) return gates;
-            int n = (int)Math.Round(Math.Sqrt(ids.Length)), side = FrontSide(ids, front), far = 0;
+            int n = (int)Math.Round(Math.Sqrt(ids.Length)), side = FrontSide(ids, Math.Max(front, face)), far = 0;
+            // An office's gate is at the left end of its front whichever way it faces, so its drive always meets it.
+            if (front == OneGate && side > 1) far = n - 1;
             if (hall != null && Distance(GateCell(ids, n, side, n - 1)) > Distance(GateCell(ids, n, side, 0))) far = n - 1;
             bool End(int along) => hall != null || front == OneGate ? along == far : along == 0 || along == n - 1;
             var reached = new HashSet<int>();

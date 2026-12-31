@@ -98,10 +98,19 @@ sealed partial class VehicleSystem
         return false;
     }
 
+    /// <summary>
+    /// Whether another contract lorry is on its way to a stand. Only one at a time is: a queue before the lane would stand
+    /// in the way of those that leave it.
+    /// </summary>
+    internal static bool HeadsFor(Vehicle lead, int stand, Vehicle after) => lead.HeadsForStand && lead.Transit && !lead.TransitArrived &&
+        lead.Route[^1] == stand && (lead.RoutePosition > 0 || lead.Id < after.Id);
+
     private static bool BlocksDeparture(Vehicle truck, Vehicle lead)
     {
-        if (truck == lead || lead.FleetOwner?.Home != truck.FleetOwner.Home) return false;
+        if (truck == lead) return false;
         int gate = truck.Route[0];
+        if (truck.Freight != null) return lead.Freight != null && lead.Route[0] == gate && lead.AtDepotGate && lead.Id < truck.Id || HeadsFor(lead, truck.Route[^1], truck);
+        if (lead.FleetOwner?.Home != truck.FleetOwner.Home) return false;
         bool shortApproach = InsideBayLine(truck.Route.Length - 1);
         if (lead.FleetOwner?.Phase == TruckPhase.ToWork && lead.Route[0] == gate) {
             if (lead.AtDepotGate && lead.Id > truck.Id) return false;

@@ -157,6 +157,21 @@ public sealed class RoadTrafficTests
     }
 
     [Fact]
+    public void ATruckHeldInItsBayStaysInViewUntilAnotherOneTakesItsPlace()
+    {
+        var fleet = Fleet();
+        var held = fleet.SpawnLogistics(East, [120], East[^1]);
+        held.Load(10); held.TransportState = VehicleTransportState.Hauling;
+        (held.DockQueued, held.TrafficReason) = (true, "Szabad útra vár"); held.PublishTraffic();
+        Assert.False(fleet.Hidden(held));
+        var loading = fleet.SpawnLogistics(East, [120], East[^1]);
+        Assert.True(fleet.Hidden(held));
+        Assert.False(fleet.Hidden(loading));
+        fleet.Remove(loading);
+        Assert.False(fleet.Hidden(held));
+    }
+
+    [Fact]
     public void DeparturesSharingAGateWaitInTheYardUntilTheFirstTrailerClears()
     {
         var fleet = Fleet();

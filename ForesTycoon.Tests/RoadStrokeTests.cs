@@ -211,6 +211,26 @@ public sealed class RoadStrokeTests
         Assert.Equal(map.GetNetworkEdges(50), map.GetVisibleArms(50));
     }
 
+    [Theory]
+    [InlineData(114, 162)] [InlineData(162, 165)] [InlineData(117, 165)] [InlineData(114, 117)]
+    public void ABuildingItsTimberAndItsGateTurnToTheRoad(int from, int to)
+    {
+        using var world = OpenGround();
+        var map = world.Map;
+        Assert.True(map.TryGetBuildingFootprint(131, 2, out var area, out var middle));
+        map.BuildRoadTilePath(from, to);
+        map.SetBuildingGates(area, TerrainMap.OneGate);
+        map.SetBuildingFootprint(area);
+        var (cell, road) = Assert.Single(map.GatesOf(area));
+        Assert.True(map.TryGetTileCenter(cell, out var gate)); Assert.True(map.TryGetTileCenter(road, out var outside));
+        var toRoad = (outside - gate).Normalized();
+        var site = TimberFrames.Site(map, middle);
+        Assert.Equal(1, OpenTK.Mathematics.Vector3.Dot(-site.Row1.Xyz, toRoad), 3);
+        // The gate is at the left end of the front, the timber lies along the front inside the plot.
+        Assert.Equal(-.5f * map.TileWidth, OpenTK.Mathematics.Vector3.Dot(gate - middle, site.Row0.Xyz), 3);
+        Assert.Equal(.78f * map.TileWidth, OpenTK.Mathematics.Vector3.Dot(TimberFrames.Yard(map, middle).Row3.Xyz - middle, toRoad), 3);
+    }
+
     [Fact]
     public void AYardFollowsTheBestRoadAtItsGatesAndKeepsThemOpen()
     {

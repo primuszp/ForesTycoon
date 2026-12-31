@@ -20,6 +20,7 @@
 | Known issues / Ismert hibák | [Nyitott hibák és nem ellenőrzött területek](ismert-hibak.hu.md) |
 | Tree models / Famodellek | [Shape system](tree-shape-system.md), [generation literature](tree-generation-literature.md) |
 | Forest and environment / Erdő és környezet | [Forest implementation](tree-individual-implementation.md), [environment coupling](environment-forest-coupling.md) |
+| Vadgazdálkodás és csemetevédelem | [Magasles, etető, sózó, csemetevédő cső](vadgazdalkodas.hu.md) |
 | Weather / Időjárás | [Rain, storms and snow research](rain-storm-cloud-research.md) |
 | Performance / Teljesítmény | [Large-world plan and gates](large-world-performance.md) |
 | Licensing / Licenc | [Current status](../LICENSING.md), [deferred generator replacement](own-tree-generator-plan.md) |

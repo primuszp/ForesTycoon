@@ -16,6 +16,8 @@ internal sealed class ForestryOffice
     internal int TileId;
     internal int[] Footprint;
     internal Vector3 Position;
+    /// <summary>The side the player turned it to, 1 to 4; 0 faces the longest road.</summary>
+    internal int Front;
     internal readonly List<Forester> Foresters = new();
     internal string Name => $"{Id}. erdészet";
 }
@@ -92,7 +94,7 @@ internal sealed partial class ForestryLogistics
     internal ForestryOffice OfficeAt(int tile) => Offices.Find(o => Array.IndexOf(o.Footprint, tile) >= 0);
     internal IEnumerable<Forester> Foresters => Offices.SelectMany(o => o.Foresters);
 
-    internal IEnumerable<int> PlaceOfficeWork(int id, WorkResult<bool> result)
+    internal IEnumerable<int> PlaceOfficeWork(int id, WorkResult<bool> result, int front = 0)
     {
         if (!terrain.TryGetSawmillFootprint(id, out var footprint, out var position)) {
             Status = "Az erdészethez 2×2 sík, száraz, szabad épülethely kell."; yield break;
@@ -106,8 +108,8 @@ internal sealed partial class ForestryLogistics
         }
         if (terrain.FindNetworkDocks(footprint).Count == 0) { Status = "Az erdészetnek út mellé kell kerülnie."; yield break; }
         if (trees) foreach (int unit in forest.ClearTerrainTilesWork(footprint)) yield return unit;
-        var office = new ForestryOffice { Id = nextOfficeId++, TileId = id, Footprint = footprint, Position = position };
-        Offices.Add(office); terrain.SetBuildingGates(footprint, TerrainMap.OneGate); terrain.SetBuildingFootprint(footprint); yield return 1;
+        var office = new ForestryOffice { Id = nextOfficeId++, TileId = id, Footprint = footprint, Position = position, Front = front };
+        Offices.Add(office); terrain.SetBuildingGates(footprint, TerrainMap.OneGate, face: front); terrain.SetBuildingFootprint(footprint); yield return 1;
         int count = (int)Math.Clamp(Math.Round(Tuning[Tune.ForestryOfficeForesters]), 0, Tuning[Tune.ForestryOfficeMaxForesters]);
         for (int i = 0; i < count; i++) AddForester(office);
         OfficeRevision++;
@@ -424,7 +426,7 @@ internal sealed partial class ForestryLogistics
     private ForestryOfficesCheckpoint CaptureOffices() => Offices.Count == 0 && ForesterJobs.Count == 0 && ReadyOrders.Count == 0 ? null : new(
         Offices.Select(o => new OfficeCheckpoint(o.Id, o.TileId, (int[])o.Footprint.Clone(), new(o.Position),
             o.Foresters.Select(f => new ForesterCheckpoint(f.Id, f.Phase, f.Tile, (int[])f.Path.Clone(), f.PathIndex, f.Progress, f.WorkLeft,
-                Capture(f.Job), f.BlockedAt, f.Motion.Speed, f.Ride?.Capture(), f.ShuttleOffice, f.CruiseLimit, f.Passing)).ToArray())).ToArray(),
+                Capture(f.Job), f.BlockedAt, f.Motion.Speed, f.Ride?.Capture(), f.ShuttleOffice, f.CruiseLimit, f.Passing)).ToArray(), o.Front)).ToArray(),
         ForesterJobs.Select(Capture).ToArray(), ReadyOrders.ToArray(), nextOfficeId, nextForesterId, nextForesterJobId);
 
     private void RestoreOffices(ForestryOfficesCheckpoint s)
@@ -434,9 +436,9 @@ internal sealed partial class ForestryLogistics
         OfficeRevision++;
         if (s == null) return;
         foreach (var o in s.Offices ?? Array.Empty<OfficeCheckpoint>()) {
-            CheckpointGuard.Require(o != null && o.Footprint is { Length: > 0 } && o.Footprint.All(terrain.IsValidTileId) && o.Id > 0 && o.Id < s.NextOffice, "forestry office");
-            var office = new ForestryOffice { Id = o.Id, TileId = o.TileId, Footprint = (int[])o.Footprint.Clone(), Position = o.Position.Vector };
-            terrain.SetBuildingGates(office.Footprint, TerrainMap.OneGate);
+            CheckpointGuard.Require(o != null && o.Footprint is { Length: > 0 } && o.Footprint.All(terrain.IsValidTileId) && o.Id > 0 && o.Id < s.NextOffice && o.Front is >= 0 and <= 4, "forestry office");
+            var office = new ForestryOffice { Id = o.Id, TileId = o.TileId, Footprint = (int[])o.Footprint.Clone(), Position = o.Position.Vector, Front = o.Front };
+            terrain.SetBuildingGates(office.Footprint, TerrainMap.OneGate, face: office.Front);
             foreach (var f in o.Foresters ?? Array.Empty<ForesterCheckpoint>()) {
                 CheckpointGuard.Require(f != null && f.Id > 0 && f.Id < s.NextForester && f.Path != null && f.PathIndex >= 0 &&
                     (f.Path.Length == 0 || f.PathIndex < f.Path.Length) && f.Path.All(terrain.IsValidTileId) && f.Progress is >= 0 and <= 1 && f.Speed is >= 0 and <= 10, "forester");

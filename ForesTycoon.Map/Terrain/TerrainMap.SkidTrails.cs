@@ -4,7 +4,8 @@ using System.Linq;
 
 namespace ForesTycoon.Map
 {
-    internal sealed record SkidTrailCheckpoint(int TileId, RoadEdge Edges, float Wear, float Idle);
+    internal sealed record SkidTrailCheckpoint(int TileId, RoadEdge Edges, float Wear, float Idle,
+        [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)] float Drag = 0);
 
     /// <summary>
     /// Skid trails (közelítő nyomok): temporary tracks the player marks from a road into the forest so the harvester
@@ -18,6 +19,7 @@ namespace ForesTycoon.Map
             internal RoadEdge Edges;
             internal float Wear;   // rut depth: 0 freshly marked … 1 deep, muddy ruts
             internal float Idle;   // years since a machine last drove on it
+            internal float Drag;   // how far dragged timber has scoured the ground between the ruts, 0 … 1
         }
 
         private readonly Dictionary<int, SkidTrail> skidTrails = new();
@@ -27,6 +29,7 @@ namespace ForesTycoon.Map
         public IEnumerable<int> SkidTrailTiles => skidTrails.Keys;
         public RoadEdge GetSkidTrailEdges(int tileId) => skidTrails.TryGetValue(tileId, out var t) ? t.Edges : RoadEdge.None;
         public float GetSkidTrailWear(int tileId) => skidTrails.TryGetValue(tileId, out var t) ? t.Wear : 0;
+        public float GetSkidTrailDrag(int tileId) => skidTrails.TryGetValue(tileId, out var t) ? t.Drag : 0;
         public float GetSkidTrailIdle(int tileId) => skidTrails.TryGetValue(tileId, out var t) ? t.Idle : 0;
 
         /// <summary>Rule-engine access: sets a trail's ruts (0–1) and idle years; returns false for a tile without a trail.</summary>
@@ -35,9 +38,19 @@ namespace ForesTycoon.Map
             if (!skidTrails.TryGetValue(tileId, out var trail)) return false;
             wear = Math.Clamp(wear, 0, 1);
             if (trail.Wear != wear) NetworkWearVersion++;
+            if (wear < trail.Wear) trail.Drag *= wear / trail.Wear; // the furrow heals with the ruts
             trail.Wear = wear; trail.Idle = Math.Max(0, idle);
             skidTrails[tileId] = trail;
             return true;
+        }
+
+        /// <summary>A skidder pulled its stems over the tile; <paramref name="load"/> is the part of a full load, 0 … 1.</summary>
+        internal void DragOverSkidTrail(int tileId, float load)
+        {
+            if (load <= 0 || !skidTrails.TryGetValue(tileId, out var trail)) return;
+            trail.Drag += (1 - trail.Drag) * .15f * Math.Min(1, load);
+            skidTrails[tileId] = trail;
+            NetworkWearVersion++;
         }
 
         /// <summary>Rule-engine access: the trail is gone (overgrown), and routes can be refreshed.</summary>
@@ -150,7 +163,7 @@ namespace ForesTycoon.Map
         }
 
         internal SkidTrailCheckpoint[] CaptureSkidTrails() =>
-            skidTrails.OrderBy(p => p.Key).Select(p => new SkidTrailCheckpoint(p.Key, p.Value.Edges, p.Value.Wear, p.Value.Idle)).ToArray();
+            skidTrails.OrderBy(p => p.Key).Select(p => new SkidTrailCheckpoint(p.Key, p.Value.Edges, p.Value.Wear, p.Value.Idle, p.Value.Drag)).ToArray();
 
         /// <summary>Checks a checkpoint's trails before anything is restored, so a bad save changes nothing.</summary>
         internal void ValidateSkidTrails(SkidTrailCheckpoint[] trails)
@@ -160,7 +173,7 @@ namespace ForesTycoon.Map
             foreach (var t in trails)
             {
                 CheckpointGuard.Require(t != null && IsValidTileId(t.TileId) && (t.Edges & ~(RoadEdge)15) == 0 && seen.Add(t.TileId), "skid trail");
-                CheckpointGuard.Unit(t.Wear, "skid trail wear"); CheckpointGuard.NonNegative(t.Idle, "skid trail idle time");
+                CheckpointGuard.Unit(t.Wear, "skid trail wear"); CheckpointGuard.Unit(t.Drag, "skid trail furrow"); CheckpointGuard.NonNegative(t.Idle, "skid trail idle time");
             }
         }
 
@@ -168,7 +181,7 @@ namespace ForesTycoon.Map
         {
             skidTrails.Clear();
             if (trails == null) return;
-            foreach (var t in trails) skidTrails[t.TileId] = new SkidTrail { Edges = t.Edges, Wear = t.Wear, Idle = t.Idle };
+            foreach (var t in trails) skidTrails[t.TileId] = new SkidTrail { Edges = t.Edges, Wear = t.Wear, Idle = t.Idle, Drag = t.Drag };
         }
     }
 }

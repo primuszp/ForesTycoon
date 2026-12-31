@@ -39,7 +39,7 @@ sealed partial class VehicleSystem
     private static bool Transferring(Vehicle v) => !v.Transit && (v.LocalCargo || v.CargoStopsEnabled) &&
         v.TransportState is not (VehicleTransportState.Hauling or VehicleTransportState.Returning);
     private static bool LeavesBay(Vehicle v) => v.LocalCargo && !v.Transit || v.FleetOwner?.Phase == TruckPhase.ToHome;
-    private static bool NeedsBay(Vehicle v) => (v.LocalCargo || v.FleetOwner != null) && v.FleetOwner?.Phase != TruckPhase.ToHome;
+    private static bool NeedsBay(Vehicle v) => (v.LocalCargo || v.FleetOwner != null || v.HeadsForStand) && v.FleetOwner?.Phase != TruckPhase.ToHome;
     private static bool NoSpace(Vehicle v) => v.TransportState == VehicleTransportState.Hauling &&
         v.FleetOwner?.Target is {} target && target.FreeSpace < v.CargoAmount;
     // An empty rig that could load, or one waiting for more wood, lets the others use the bay.
@@ -114,12 +114,13 @@ sealed partial class VehicleSystem
         // approach ahead of loads trying to reach it. After one minute
         // restore normal age order so a busy mill can discharge its empties.
         // CanPass still protects occupied bays and older waiting loads.
+        // On a one-way lane rigs come one behind the other, and each emptied one would go before the one held there: that one gets its turn after a minute too.
         // Round away millimetres of axle projection noise on opposite approaches.
-        static (bool, bool, double, bool, double, int) Priority(ZonePass p) =>
-            (p.At <= .01 && p.Truck.DepartureHeld, p.Bay && p.At <= .01 && p.Truck.TransportState == VehicleTransportState.Returning &&
+        (bool, bool, double, bool, double, int) Priority(ZonePass p) =>
+            (p.At <= .01 && p.Truck.DepartureHeld && (p.Truck.TrafficWait < 60 || Terrain?.IsLaneTile(p.Tile(0)) != true), p.Bay && p.At <= .01 && p.Truck.TransportState == VehicleTransportState.Returning &&
                 LeavesBay(p.Truck) && p.Truck.TrafficWait < 60,
                 -p.Truck.TrafficWait, p.Truck.CargoAmount <= 0, Math.Round(p.Gate - p.At, 3), p.Truck.Id);
-        passages.Sort(static (a, b) => Priority(a).CompareTo(Priority(b)));
+        passages.Sort((a, b) => Priority(a).CompareTo(Priority(b)));
         foreach (var p in passages) {
             if (p.First < 0) continue;
             Vehicle blocker = null;
@@ -239,6 +240,21 @@ sealed partial class VehicleSystem
     private const string FreeWay = "Szabad útra vár", BayWait = "Rakodóra vár";
     private Vehicle AtBay(int bay) => claimedBays.GetValueOrDefault(bay) ?? vehicles.Find(v => !v.TransitArrived && v.Route[(int)VehicleRoadRoute.Directed(v.RoutePosition, v.Route.Length - 1, out _)] == bay);
 
+    // Nobody waits on the lane behind a lorry at an earlier stand: its tail would stay on the public road, where the ones leaving have to pass.
+    // So that one goes in first which stops further on.
+    private Vehicle OtherStandOwner(int bay)
+    {
+        if (Terrain?.LaneOf(bay) is not { Stands.Length: > 1 } lane) return null;
+        int own = Array.IndexOf(lane.Tiles, bay);
+        foreach (int stand in lane.Stands) {
+            int tile = lane.Tiles[stand];
+            if (stand == own || !usedBays.Contains(tile) && !claimedBays.ContainsKey(tile)) continue;
+            var owner = AtBay(tile);
+            if (stand < own || owner != null && Inbound(owner, tile) > stand - own) return owner;
+        }
+        return null;
+    }
+
     private bool CanPass(ZonePass p, out Vehicle blocker, out string reason)
     {
         blocker = null; reason = BayWait;
@@ -248,6 +264,7 @@ sealed partial class VehicleSystem
         if (p.Bay && NoSpace(p.Truck)) { reason = "Tele rakodóra vár"; return false; }
         if (p.Bay && ForwarderAt?.Invoke(bay) == true) { reason = "Forwarder rakodik"; return false; }
         if (p.Bay && (usedBays.Contains(bay) || p.Truck.CargoAmount == 0 && emptyBays.Contains(bay) || claimedBays.ContainsKey(bay))) { blocker = AtBay(bay); return false; }
+        if (p.Bay && OtherStandOwner(bay) is { } sharing) { blocker = sharing; return false; }
         if (p.Bay && p.Truck.TransportState == VehicleTransportState.Hauling &&
             (blocker = NextDoorOwner(p.Truck, bay, claimedBays) ?? OverdueNextDoor(p.Truck, bay)) != null) return false;
         // A remote empty rig still on its unloading apron must not book

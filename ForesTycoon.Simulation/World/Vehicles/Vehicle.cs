@@ -12,6 +12,8 @@ namespace ForesTycoon
         internal IndustryFreight Freight;
         internal ulong? FreightNavigationVersion;
         internal GameplayProgram FreightRules;
+        /// <summary>A contract lorry on its way to a stand of a receiving lane, where it will load or unload.</summary>
+        internal bool HeadsForStand => Freight is { Leg: not FreightLeg.Leave } && SpecSource?.Terrain?.IsLaneTile(Route[^1]) == true;
         public Vehicle(int id, int[] route, double speedTilesPerSecond, float cargoCapacity = StandardCapacity,
             VehicleRoadRoute roadRoute = null, bool roadPhysics = true, bool stationary = false)
         {
@@ -88,7 +90,8 @@ namespace ForesTycoon
         /// <summary>Whether it was kept in its bay in the last step. Whoever is on the road goes first: it may be what is in the way.</summary>
         internal bool DepartureHeld;
         // A departure has a route before it has physically entered the road.
-        internal bool AtDepotGate => FleetOwner?.Phase == TruckPhase.ToWork && Transit && !TransitArrived && RoutePosition == 0;
+        // A contract lorry that starts at a stand is there already, any other one comes in at a gate.
+        internal bool AtDepotGate => (FleetOwner?.Phase == TruckPhase.ToWork || Freight != null && SpecSource?.Terrain?.IsLaneTile(Route[0]) != true) && Transit && !TransitArrived && RoutePosition == 0;
         internal bool RoadDelay => TrafficWait >= 5 && Passing == null && TrafficTile >= 0 && !DockQueued &&
             (!LocalCargo || TrafficTile != Route[0] && TrafficTile != Route[^1]);
 
@@ -133,7 +136,7 @@ namespace ForesTycoon
             }
         }
         public float TransferProgress { get; private set; }
-        public float VisualCargoFill => LocalCargo?CargoFill:TransportState == VehicleTransportState.Loading ? CargoFill * TransferProgress :
+        public float VisualCargoFill => LocalCargo && Freight == null?CargoFill:TransportState == VehicleTransportState.Loading ? CargoFill * TransferProgress :
             TransportState == VehicleTransportState.Unloading ? CargoFill * (1 - TransferProgress) : CargoFill;
         internal void Hold()
         {
@@ -164,6 +167,21 @@ namespace ForesTycoon
             TransferProgress = 0;
             TransportState = VehicleTransportState.Unloading;
             Hold();
+        }
+        /// <summary>The contract lorry has stopped at a stand and is loaded or unloaded there; <see cref="DriveOn"/> ends it.</summary>
+        internal void StandAt(VehicleTransportState state)
+        {
+            SourceTiles = [Route[0]]; SawmillTileId = Freight.Mill; CargoStopsEnabled = true;
+            Transit = TransitArrived = false;
+            TransferProgress = 0; TransportState = state;
+            // One that starts its round here has not steered yet, and the others have to see it.
+            if (SteeringDriver == null && Spec.Geometry != null && RoadRoute != null) EnsureSteeringDriver();
+            Hold();
+        }
+        internal void DriveOn(VehicleTransportState state)
+        {
+            SourceTiles = null; SawmillTileId = -1; CargoStopsEnabled = false;
+            Transit = true; TransitArrived = false; TransportState = state;
         }
         internal bool AdvanceTransfer(double delta, double duration)
         {
@@ -283,10 +301,15 @@ namespace ForesTycoon
             long leg = (long)Math.Floor(RoutePosition / (Route.Length - 1));
             if (SteeringDriver != null && SteeringDriver.Leg == leg) return;
             if (SteeringDriver != null) { SteeringDriver.NewLeg(leg); return; }
+            SteeringDriver = new(Straight());
+            SteeringDriver.NewLeg(leg);
+        }
+        /// <summary>The rig in line with its lane, as it stands before its first metre.</summary>
+        internal VehicleKinematics Straight()
+        {
             double d = VehicleRoadRoute.Directed(RoutePosition, RoadRoute.Last, out int sign);
             var a = RoadRoute.Sample(d - sign * .001); var b = RoadRoute.Sample(d + sign * .001);
-            SteeringDriver = new(new VehicleKinematics(Spec.Geometry, GuidePoint(RoutePosition), Math.Atan2(b.Y - a.Y, b.X - a.X)));
-            SteeringDriver.NewLeg(leg);
+            return new VehicleKinematics(Spec.Geometry, GuidePoint(RoutePosition), Math.Atan2(b.Y - a.Y, b.X - a.X));
         }
 
         private void UpdateLongitudinal(double deltaSeconds)

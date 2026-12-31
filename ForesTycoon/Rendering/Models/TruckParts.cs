@@ -14,9 +14,13 @@ namespace ForesTycoon;
 // convert_licensed_truck.py. Rendering, wheel animation and clearance all use this rig.
 internal readonly record struct TruckParts(string Cab, string Trailer)
 {
+    // Without a choice of the project the game's own tractor and trailer run, when the content library holds them.
     internal static TruckParts From(PresentationProfile profile) => profile == null ? default :
-        new(profile.SceneModels.GetValueOrDefault(SceneModels.TruckCab)?.File,
-            profile.SceneModels.GetValueOrDefault(SceneModels.TruckTrailer)?.File);
+        new(profile.SceneModels.GetValueOrDefault(SceneModels.TruckCab)?.File ?? OwnCab,
+            profile.SceneModels.GetValueOrDefault(SceneModels.TruckTrailer)?.File ?? OwnTrailer);
+
+    private static readonly string OwnCab = Own("truck-tractor.glb"), OwnTrailer = Own("semi-log.glb");
+    private static string Own(string file) => File.Exists(ContentFiles.Find("Assets/Models/" + file)) ? "Assets/Models/" + file : null;
 
     internal AnimatedGlbModel Load(out string description)
     {
@@ -29,11 +33,23 @@ internal readonly record struct TruckParts(string Cab, string Trailer)
         try {
             foreach (var path in new[] { cab, bed, log })
                 if (!File.Exists(path)) throw new InvalidDataException(Path.GetFileName(path) + " hiányzik");
-            return Assemble(cab, bed, log);
+            return Assemble(cab, bed, log, out _);
         } catch (Exception e) when (e is IOException or InvalidDataException or NotSupportedException or UnauthorizedAccessException) {
             description += " · " + e.Message;
             return null;
         }
+    }
+
+    // Parts of a trailer that move with its load; FreightRig draws them. The pile a tipper leaves falls into the pit of the plant.
+    internal static bool Moves(string node) => node != null && (node.StartsWith("cargo_", StringComparison.Ordinal) || node is "tipper" or "gate" or "ram" or "bulk" or "slope" or "pour" or "spray");
+
+    /// <summary>The rig without anything on the trailer, and the way from the trailer's file to the rig's frame.</summary>
+    internal (AnimatedGlbModel Model, Matrix4 Frame)? LoadEmpty()
+    {
+        try {
+            var model = Assemble(ContentFiles.Find(Cab), ContentFiles.Find(Trailer), null, out var frame);
+            return (model, frame);
+        } catch (Exception e) when (e is IOException or InvalidDataException or NotSupportedException or UnauthorizedAccessException) { return null; }
     }
 
     private sealed record Part(Mesh Mesh, BodyBounds Bounds, bool Wheel)
@@ -41,12 +57,11 @@ internal readonly record struct TruckParts(string Cab, string Trailer)
         internal Vector3 Centre => (Bounds.Min + Bounds.Max) * .5f;
     }
 
-    private static AnimatedGlbModel Assemble(string cabPath, string trailerPath, string logPath)
+    private static AnimatedGlbModel Assemble(string cabPath, string trailerPath, string logPath, out Matrix4 frame)
     {
         var images = new List<PngImage>();
         var cab = Read(cabPath, images);
         var trailer = Read(trailerPath, images);
-        var logs = Read(logPath, images);
         var wheels = cab.Where(p => p.Wheel).OrderByDescending(p => p.Centre.X).ToArray();
         if (wheels.Length != 6 || trailer.Count(p => p.Wheel) != 6 || cab.All(p => p.Wheel) || trailer.All(p => p.Wheel))
             throw new InvalidDataException("A vontatóhoz és a félpótkocsihoz is hat külön kerék kell.");
@@ -83,7 +98,13 @@ internal readonly record struct TruckParts(string Cab, string Trailer)
             Place(p.Mesh, node, offset, Vector3.One);
         }
 
+        frame = Matrix4.CreateRotationX(MathF.PI / 2) * Matrix4.CreateTranslation(Vector3.UnitX * shift - origin) * Matrix4.CreateScale(scale);
+        AnimatedGlbModel Built() => new() { Nodes = nodes.ToArray(), Meshes = meshes.ToArray(), Images = images.ToArray(),
+            Order = Enumerable.Range(0, nodes.Count).ToArray(), Skins = [] };
+        if (logPath == null) return Built();
+
         // Two stacks, ordered bottom-up for partial loads. The source log stands upright.
+        var logs = Read(logPath, images);
         var wood = Bounds(logs);
         var size = wood.Max - wood.Min;
         if (!(size.X > 0 && size.Y > 0 && size.Z > 0)) throw new InvalidDataException("Hibás rönkmodell.");
@@ -101,8 +122,7 @@ internal readonly record struct TruckParts(string Cab, string Trailer)
                         Place(mesh, node, centre, fit, true);
                     }
                 }
-        return new() { Nodes = nodes.ToArray(), Meshes = meshes.ToArray(), Images = images.ToArray(),
-            Order = Enumerable.Range(0, nodes.Count).ToArray(), Skins = [] };
+        return Built();
 
         static BodyBounds Bounds(Part[] parts) => parts.Aggregate(BodyBounds.Empty, (b, p) => b.Union(p.Bounds));
         int Node(string name, Vector3 pivot)
@@ -136,7 +156,8 @@ internal readonly record struct TruckParts(string Cab, string Trailer)
         pose.Evaluate(null, 0);
         int first = images.Count;
         images.AddRange(model.Images);
-        return model.Meshes.Select(mesh => {
+        // A trailer may come with its own load; the game lays the logs of its cargo itself.
+        return model.Meshes.Where(mesh => !Moves(model.Nodes[mesh.Node].Name) && model.Nodes[mesh.Node].Name != "heap").Select(mesh => {
             var bounds = BodyBounds.Empty;
             var v = mesh.Vertices;
             for (int i = 0; i < v.Length; i += 16) {

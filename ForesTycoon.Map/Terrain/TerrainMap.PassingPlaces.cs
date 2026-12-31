@@ -38,6 +38,7 @@ partial class TerrainMap
 
     internal bool HasPassingWidth(int tile)
     {
+        if (wideFront.Contains(tile)) return IsRoadTile(tile) && !IsRail(tile);
         if (!IsPassingPlace(tile)) return false;
         int step = PassingAxis(tile);
         return step != 0 && IsPassingPlace(tile - step) && IsPassingPlace(tile + step)

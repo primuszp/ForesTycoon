@@ -294,22 +294,27 @@ public partial class FleetTests
         Assert.True(VehicleDynamics.SkiddingForce(900, .8) > VehicleDynamics.SkiddingForce(900, 0));
     }
 
-    [Fact]
-    public void ASkidderHaulsLikeAForwarderInThreeLogTurnsAndSurvivesASave()
+    [Theory]
+    [InlineData(4)]
+    [InlineData(8)]
+    [InlineData(12)] // several rows high
+    [InlineData(20)]
+    [InlineData(30)]
+    public void ASkidderHaulsLikeAForwarderInThreeLogTurnsAndSurvivesASave(int volume)
     {
         var s = Build();
         var l = s.Logistics;
         Assert.True(l.PlaceStack(163));
         var source = l.StackAt(ForestStack);
-        source.Add(4, 400);
+        source.Add(volume, volume * 100);
         l.AddFleetVehicle(l.Depots[0], FleetVehicleType.Skidder);
         var skidder = l.Machines[^1];
         Assert.True(skidder.Skidder && skidder.Kind == ForestMachineKind.Forwarder && skidder.Name == "Vonszoló");
         Assert.True(l.PurchasePrice(FleetVehicleType.Skidder) < l.PurchasePrice(FleetVehicleType.Forwarder));
         Assert.True(l.AssignForwarder(skidder, source, 163));
         float most = 0;
-        for (int i = 0; i < 900 && l.StackAt(163).Volume < 3.99f; i++) { Run(s, 1); most = Math.Max(most, skidder.Cargo); }
-        Assert.Equal(4, l.StackAt(163).Volume, 2);
+        for (int i = 0; i < 250 * volume && l.StackAt(163).Volume < volume - .01f; i++) { Run(s, 1); most = Math.Max(most, skidder.Cargo); }
+        Assert.True(Math.Abs(volume - l.StackAt(163).Volume) < .01f, $"{l.StackAt(163).Volume} of {volume} m3, left {source.Volume}, load {skidder.Cargo}, {skidder.State} {skidder.WorkTime / skidder.LogCycleDuration:0.00}: {l.Status}");
         Assert.InRange(most, 1.5f, skidder.Capacity + .001f);
         var copy = Build(stacks: false); copy.Logistics.Restore(l.Capture());
         Assert.True(copy.Logistics.Machines.Single(m => m.Id == skidder.Id).Skidder);

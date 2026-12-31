@@ -5,16 +5,22 @@ namespace ForesTycoon
         bool TryQueueCompartment(int tile, TerrainEditTool tool, ForestSpecies species, int percent) => false;
         /// <summary>The registered compartment a forestry click on this tile would take, or null.</summary>
         int[] CompartmentTiles(int tile) => null;
-        void QueuePlantInvestment(int tile, ForestIndustry type) => throw new System.NotSupportedException();
-        void QueuePlaceIndustry(int tile, ForestIndustry kind) => throw new System.NotSupportedException();
+        void QueuePlantInvestment(int tile, ForestIndustry type, int front = 0) => throw new System.NotSupportedException();
+        /// <summary>The tile a plant put down here takes, so that its receiving lane fits.</summary>
+        int PlantSite(int tile, int side) => tile;
+        void QueuePlaceIndustry(int tile, ForestIndustry kind, int front = 0) => throw new System.NotSupportedException();
         void QueueTendPlantation(int from, int to) => throw new System.NotSupportedException();
         void QueuePlaceDepot(int tileId, int front = 0) => throw new System.NotSupportedException();
         void QueuePlaceParking(int tileId, int front = 0) => throw new System.NotSupportedException();
         /// <summary>The next side with a road, 1 to 4, that a building here can face.</summary>
         int NextFront(int tile, int side, int front) => front;
-        void QueuePlaceForestryOffice(int tileId) => throw new System.NotSupportedException();
+        /// <summary>The next side, 1 to 4, that a plant put down here can face.</summary>
+        int NextPlantFront(int tile, int side, int front) => front;
+        void QueuePlaceForestryOffice(int tileId, int front = 0) => throw new System.NotSupportedException();
         void QueueBulldoze(int start, int end, BulldozeFilter filter) => throw new System.NotSupportedException();
         BulldozePlan PlanBulldoze(int start, int end, BulldozeFilter filter) => null;
+        void QueueLandingSiding(int tile) => throw new System.NotSupportedException();
+        void QueueGameFixture(int tile, ForesTycoon.Rules.GameFixture kind, int front) => throw new System.NotSupportedException();
         void QueueStackSite(int tileId, bool remove) => throw new System.NotSupportedException();
         ulong NavigationVersion { get; }
         int RoadPreviewCount { get; }

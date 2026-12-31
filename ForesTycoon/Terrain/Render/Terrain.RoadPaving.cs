@@ -78,6 +78,7 @@ namespace ForesTycoon
         /// <summary>Three dashes a tile along the axis, or a solid line beside it; none across a junction, where the lanes part.</summary>
         private void LaneLine(int tileId, RoadEdge visible, Vector3 W, Vector3 S, Vector3 E, Vector3 N, float offset = 0, bool solid = false)
         {
+            if (!solid && map.IsLaneTile(tileId)) return; // a receiving lane is one-way
             const float half = .011f;
             float dash = solid ? 1f / 3 : .17f;
             DynamicPrimitiveBatch.Color4(EdgeLine);

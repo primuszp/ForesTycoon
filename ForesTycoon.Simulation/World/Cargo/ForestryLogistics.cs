@@ -21,6 +21,10 @@ namespace ForesTycoon
     {
         internal int TileId;
         internal int[] Footprint;
+        /// <summary>The road tiles of its receiving lane in driving order, or null: lorries then stop on the road beside it.</summary>
+        internal int[] Lane;
+        /// <summary>The side its front looks to, 1 to 4 as in <see cref="TerrainMap.FrontSide"/>; 0 follows the longest road.</summary>
+        internal int Front;
         internal Vector3 Position;
         // Lifetime totals and many small processing debits must retain double precision.
         internal double Received, Stock, Processed;
@@ -44,7 +48,7 @@ namespace ForesTycoon
         internal ForestryLogistics(TerrainMap terrain,ForestSystem forest){
             Gameplay = GameplayProgram.Default;
             this.terrain=terrain;this.forest=forest;
-            terrain.GroundReserved = id => StackAt(id) != null;
+            terrain.GroundReserved = id => StackAt(id) != null || GameFixtures.ContainsKey(id);
             terrain.CrossingRefused = NearStation;
             terrain.VegetationOccupied = forest.HasPhysicalObjects;
             terrain.MobileOccupied = id => Machines.Exists(m => m.Path is { Length: > 0 } && m.Tile == id)
@@ -273,29 +277,70 @@ namespace ForesTycoon
         {
             var result = new WorkResult<bool>(); SimulationWork.Complete(PlaceMillWork(id, result)); return result.Value;
         }
-        internal IEnumerable<int> PlaceMillWork(int id, WorkResult<bool> result, ForestIndustry kind = ForestIndustry.EstateSawmill)
+        internal IEnumerable<int> PlaceMillWork(int id, WorkResult<bool> result, ForestIndustry kind = ForestIndustry.EstateSawmill, int side = 0, int front = 0)
         {
-            result.Value = false;
+            result.Value = false; if (side == 0) side = kind.PlotSide();
             var problem = new WorkResult<string>();
-            foreach (int unit in CheckMillWork(id, problem)) yield return unit;
+            foreach (int unit in CheckMillWork(id, kind, side, problem)) yield return unit;
             if (problem.Value != null) { Status = problem.Value; yield break; }
-            terrain.TryGetSawmillFootprint(id, out var footprint, out var position);
-            Mills.Add(new Sawmill { Kind = kind, Recipe = recipes[(int)kind], TileId = id, Footprint = footprint, Position = position });
-            terrain.SetBuildingGates(footprint, TerrainMap.EverySide);
+            terrain.TryGetBuildingFootprint(id, side, out var footprint, out var position);
+            var mill = new Sawmill { Kind = kind, Recipe = recipes[(int)kind], TileId = id, Footprint = footprint, Position = position, Front = front };
+            if (FindLane(footprint, front) is { } lane) {
+                var paving = terrain.GetRoadPaving(lane.From);
+                if (kind == ForestIndustry.EstateSawmill && paving.TwoLanes()) paving = RoadPaving.Macadam;
+                foreach (int unit in terrain.BuildLaneWork(lane.Tiles, lane.From, lane.To, paving)) yield return unit;
+                foreach (int unit in forest.ClearTerrainTilesWork(lane.Tiles)) yield return unit;
+                mill.Lane = lane.Tiles; mill.Front = lane.Side + 1;
+            }
+            Mills.Add(mill);
+            SetGates(mill);
             terrain.SetBuildingFootprint(footprint);
-            Status = $"{kind.Label()} elhelyezve. Kösd az úthálózathoz.";
+            Status = mill.Lane != null ? $"{kind.Label()} elhelyezve, saját fogadóúttal." : $"{kind.Label()} elhelyezve. Kösd az úthálózathoz.";
             result.Value = true;
         }
-        /// <summary>Why a mill cannot stand here, or null. The editor and the build command ask the same question.</summary>
-        internal string MillProblem(int tile)
+        private void SetGates(Sawmill mill)
         {
-            var problem = new WorkResult<string>(); SimulationWork.Complete(CheckMillWork(tile, problem)); return problem.Value;
+            if (mill.Lane == null) { terrain.SetBuildingGates(mill.Footprint, TerrainMap.EverySide, face: mill.Front); return; }
+            var stands = mill.Kind.Stands();
+            int start = terrain.LaneStart(mill.Footprint, mill.Lane, mill.Front - 1);
+            terrain.SetLane(new(mill.Lane, Array.ConvertAll(stands, s => start + s.Tile), Array.ConvertAll(stands, s => s.Shift)));
+            terrain.SetBuildingGates(mill.Footprint, mill.Front);
         }
-        private IEnumerable<int> CheckMillWork(int id, WorkResult<string> problem)
+
+        internal (int[] Tiles, int From, int To, int Side)? FindLane(int[] footprint, int front = 0) =>
+            terrain.FindLane(footprint, id => StackAt(id) == null && !forest.HasPhysicalObjects(id), front);
+
+        internal Vector2? Pedestal(Sawmill plant) => TimberFrames.Pedestal(terrain, plant);
+
+        /// <summary>The next side, 1 to 4, a plant here can be turned to: one its receiving lane reaches, or any without room for a lane.</summary>
+        internal int NextPlantFront(int[] footprint, int front)
+        {
+            int now = FindLane(footprint, front)?.Side ?? (front > 0 ? front - 1 : terrain.FrontSide(footprint));
+            bool lane = FindLane(footprint) != null;
+            for (int i = 1; i < 4; i++) if (!lane || FindLane(footprint, (now + i) % 4 + 1)?.Side == (now + i) % 4) return (now + i) % 4 + 1;
+            return now + 1;
+        }
+
+        /// <summary>Where a plant put down at a tile stands: there, or one tile away when only that leaves room for its receiving lane.</summary>
+        internal int PlantSite(int tile, int side)
+        {
+            bool Fits(int id) => terrain.TryGetBuildingFootprint(id, side, out var plot, out _) &&
+                Array.TrueForAll(plot, t => StackAt(t) == null && !forest.HasPhysicalObjects(t)) && FindLane(plot) != null;
+            if (!terrain.IsValidTileId(tile) || Fits(tile)) return tile;
+            foreach (int step in new[] { terrain.TilesPerSide, -terrain.TilesPerSide, 1, -1 }) if (terrain.IsValidTileId(tile + step) && Fits(tile + step)) return tile + step;
+            return tile;
+        }
+
+        /// <summary>Why a mill cannot stand here, or null. The editor and the build command ask the same question.</summary>
+        internal string MillProblem(int tile, ForestIndustry kind = ForestIndustry.EstateSawmill)
+        {
+            var problem = new WorkResult<string>(); SimulationWork.Complete(CheckMillWork(tile, kind, kind.PlotSide(), problem)); return problem.Value;
+        }
+        private IEnumerable<int> CheckMillWork(int id, ForestIndustry kind, int side, WorkResult<string> problem)
         {
             if (Gameplay.Evaluate("mill.placeAllow", Mills.Count) < .5) { problem.Value = "A projekt szabálya nem engedélyezi a malom építését."; yield break; }
-            if (!terrain.TryGetSawmillFootprint(id, out var footprint, out _)) {
-                problem.Value = "A malomhoz 2×2 sík, száraz, üres csempe szükséges."; yield break;
+            if (!terrain.TryGetBuildingFootprint(id, side, out var footprint, out _)) {
+                problem.Value = $"{(kind is ForestIndustry.EstateSawmill or ForestIndustry.Sawmill ? "A malomhoz" : "Az üzemhez")} {side}×{side} sík, száraz, üres csempe szükséges."; yield break;
             }
             foreach (int tile in footprint) {
                 yield return 1;

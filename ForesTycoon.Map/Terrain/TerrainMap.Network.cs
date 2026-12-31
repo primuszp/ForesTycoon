@@ -189,6 +189,7 @@ namespace ForesTycoon.Map
                 int count = GetNetworkNeighbours(tile, next);
                 for (int i = 0; i < count; i++)
                 {
+                    if (AgainstLane(tile, next[i])) continue;
                     float step = edgeCost == null ? NetworkCost(next[i]) : edgeCost(tile, next[i], 1);
                     if (float.IsPositiveInfinity(step)) continue;
                     if (!float.IsFinite(step) || step <= 0) throw new InvalidOperationException("Route costs must be finite and positive, or positive infinity to forbid an edge.");
@@ -264,11 +265,16 @@ namespace ForesTycoon.Map
             return false;
         }
 
-        public List<int> FindNetworkDocks(ReadOnlySpan<int> ids)
+        /// <summary>Where vehicles work a building. A plant with a receiving lane has its last stand there, or its first one for <paramref name="timber"/>.</summary>
+        public List<int> FindNetworkDocks(ReadOnlySpan<int> ids, bool timber = false)
         {
             var result = new List<int>();
             if (GatesOf(ids) is { Count: > 0 } gates) {
-                foreach (var gate in gates) if (!result.Contains(gate.Road)) result.Add(gate.Road);
+                foreach (var gate in gates) {
+                    int dock = gate.Road;
+                    if (laneTiles.TryGetValue(dock, out var place)) dock = place.Lane.Tiles[place.Lane.Stands[timber ? 0 : ^1]];
+                    if (!result.Contains(dock)) result.Add(dock);
+                }
                 result.Sort();
                 return result;
             }

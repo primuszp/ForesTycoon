@@ -280,6 +280,10 @@ public class WorldInteractionControllerTests
         Assert.Contains("depot:22:2", world.Events);
         controller.SelectTool(TerrainEditTool.PlaceParking);
         Assert.Equal(0, controller.Front);
+        controller.SelectTool(TerrainEditTool.PlaceSawmill);
+        Assert.True(controller.RotateBuilding());
+        controller.EndPrimaryGesture(hasHoveredNode: false);
+        Assert.Contains("plant:22:1", world.Events);
     }
 
     [Fact]
@@ -503,6 +507,8 @@ public class WorldInteractionControllerTests
         public void SetMaintenancePreview(int start, int end) => Events.Add($"managed-preview:{start}:{end}");
         public void QueueRoadMaintenance(int start, int end, bool enabled) => Events.Add($"manage:{start}:{end}:{enabled}");
         public int NextFront(int tile, int side, int front) => front % 4 + 1;
+        public int NextPlantFront(int tile, int side, int front) => front % 4 + 1;
+        public void QueuePlaceIndustry(int tile, ForestIndustry kind, int front) => Events.Add($"plant:{tile}:{front}");
         public void QueuePlaceDepot(int tileId, int front) => Events.Add(front == 0 ? $"depot:{tileId}" : $"depot:{tileId}:{front}");
         public void QueuePlantForest(int tileId, ForestSpecies species) =>
             Events.Add($"plant:{tileId}:{species}");

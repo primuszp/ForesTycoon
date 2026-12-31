@@ -46,6 +46,9 @@ namespace ForesTycoon
         private bool IsRoadRemoval => ActiveTool == TerrainEditTool.RoadRemove;
         internal Func<bool> EditingStems { get; init; }
         public bool BuildOwnedPlant { get; set; }
+        /// <summary>The landing tool builds a siding with the landing, or gives one to the landing clicked.</summary>
+        public bool LandingSiding { get; set; }
+        public ForesTycoon.Rules.GameFixture GameFixture { get; set; }
         public ForestIndustry Industry { get; set; } = ForestIndustry.Sawmill;
         public int ThinningPercent { get; set; } = 30;
         public ForestSpecies PlantingSpecies { get; set; } = ForestSpecies.Spruce;
@@ -89,11 +92,13 @@ namespace ForesTycoon
             return true;
         }
 
-        /// <summary>The side the next depot or parking lot faces, 1 to 4; 0 lets it face the longest road.</summary>
+        /// <summary>The side the next building faces, 1 to 4; 0 lets it face the longest road.</summary>
         public int Front { get; private set; }
         public bool RotateBuilding()
         {
-            if (ActiveTool is not (TerrainEditTool.PlaceDepot or TerrainEditTool.PlaceParking)) return false;
+            if (ActiveTool == TerrainEditTool.PlaceSawmill) { Front = world.NextPlantFront(world.HoveredTileId, Industry.PlotSide(), Front); return true; }
+            if (ActiveTool == TerrainEditTool.PlaceGameFixture) { Front = Math.Max(Front, 1) % 4 + 1; return true; }
+            if (ActiveTool is not (TerrainEditTool.PlaceDepot or TerrainEditTool.PlaceParking or TerrainEditTool.PlaceForestryOffice)) return false;
             int side = ActiveTool == TerrainEditTool.PlaceDepot ? Depot.Side : Depot.LotSide;
             Front = world.NextFront(world.HoveredTileId, side, Front);
             return true;
@@ -229,20 +234,23 @@ namespace ForesTycoon
             }
             if (ActiveTool == TerrainEditTool.PlaceSawmill) {
                 if (world.HoveredTileId >= 0) {
+                    int site = world.PlantSite(world.HoveredTileId, Industry.PlotSide());
                     // A source gives its cargo for nothing, so in play it is always paid for and built.
-                    if ((BuildOwnedPlant || Industry >= ForestIndustry.KaolinPit) && Industry != ForestIndustry.EstateSawmill) world.QueuePlantInvestment(world.HoveredTileId, Industry);
-                    else world.QueuePlaceIndustry(world.HoveredTileId, Industry);
+                    if ((BuildOwnedPlant || Industry >= ForestIndustry.KaolinPit) && Industry != ForestIndustry.EstateSawmill) world.QueuePlantInvestment(site, Industry, Front);
+                    else world.QueuePlaceIndustry(site, Industry, Front);
                 }
                 return true;
             }
             if(ActiveTool==TerrainEditTool.PlaceDepot){if(world.HoveredTileId>=0)world.QueuePlaceDepot(world.HoveredTileId, Front);return true;}
             if (ActiveTool == TerrainEditTool.PlaceParking) { if (world.HoveredTileId >= 0) world.QueuePlaceParking(world.HoveredTileId, Front); return true; }
-            if (ActiveTool == TerrainEditTool.PlaceForestryOffice) { if (world.HoveredTileId >= 0) world.QueuePlaceForestryOffice(world.HoveredTileId); return true; }
+            if (ActiveTool == TerrainEditTool.PlaceForestryOffice) { if (world.HoveredTileId >= 0) world.QueuePlaceForestryOffice(world.HoveredTileId, Front); return true; }
             if(ActiveTool==TerrainEditTool.SendVehicle){if(world.HoveredTileId>=0)TargetPicked?.Invoke(world.HoveredTileId);return true;}
             if (ActiveTool == TerrainEditTool.TimberHaul) {
                 HaulStopPicked?.Invoke(world.HoveredTileId);
                 return true;
             }
+            if (ActiveTool == TerrainEditTool.PlaceGameFixture) { if (world.HoveredTileId >= 0) world.QueueGameFixture(world.HoveredTileId, GameFixture, Math.Max(Front, 1)); return true; }
+            if (ActiveTool == TerrainEditTool.PlaceStack && LandingSiding) { if (world.HoveredTileId >= 0) world.QueueLandingSiding(world.HoveredTileId); return true; }
             if(ActiveTool is TerrainEditTool.PlaceStack or TerrainEditTool.RemoveStack){if(world.HoveredTileId>=0)world.QueueStackSite(world.HoveredTileId,ActiveTool==TerrainEditTool.RemoveStack);return true;}
             if (IsRoadTool(ActiveTool))
             {

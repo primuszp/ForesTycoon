@@ -53,8 +53,9 @@ internal sealed partial class VehicleGeometryView
                     if (!File.Exists(path)) return $"Egyszerűsített gép ({binding.File} hiányzik)";
                     string[] nodes = MachineModelFile.Bones(binding.File);
                     int wheels = nodes.Count(n => n?.StartsWith("wheel", StringComparison.Ordinal) == true);
-                    string body = nodes.Contains("trailer") ? "csuklós" : "merev";
-                    return $"{Path.GetFileName(path)} · {body} · {wheels} kerékcsomópont" + BoneIssues(key, binding, nodes);
+                    bool own = nodes.Contains("cable_pivot"); // it moves its own parts, there is nothing to bind
+                    string body = own || nodes.Contains("trailer") ? "csuklós" : "merev";
+                    return $"{Path.GetFileName(path)} · {body} · {wheels} kerékcsomópont" + (own ? "" : BoneIssues(key, binding, nodes));
             }
         } catch (Exception ex) when (ex is IOException or InvalidDataException or NotSupportedException or JsonException or UnauthorizedAccessException) {
             return "A modell nem olvasható: " + ex.Message;

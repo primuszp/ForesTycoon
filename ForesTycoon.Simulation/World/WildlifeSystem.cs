@@ -9,6 +9,7 @@ internal sealed partial class WildlifeSystem
 {
     internal GameplayProgram Gameplay { get; set; } = GameplayProgram.Default;
     internal Func<int, int, uint, bool> FenceBlocks;
+    internal Func<int, bool> Fed;
     internal Func<double, IEnumerable<int>> RuleStep;
     // Shared by the host model scale and motion calibration.
     internal const float BodyScale = WorldScale.MetresToWorld;
@@ -30,7 +31,7 @@ internal sealed partial class WildlifeSystem
     internal void InvalidateRules() => surfaceRevision = ulong.MaxValue;
     internal bool RequestPopulation() { populationRequested = true; return false; }
     internal IEnumerable<ForageCell> ForageObjects { get { foreach (int id in forageTiles) yield return forage[id]; } }
-    internal float Forage(int id) => forage.TryGetValue(id, out var cell) ? cell.Depletion : 0;
+    internal float Forage(int id) => Fed?.Invoke(id) == true ? 0 : forage.TryGetValue(id, out var cell) ? cell.Depletion : 0;
     internal void SetForage(int id, double value) {
         if (!forage.TryGetValue(id, out var cell)) { forage.Add(id, cell = new() { Id = id }); forageTiles.Add(id); }
         cell.Depletion = (float)Math.Clamp(value, 0, 1);

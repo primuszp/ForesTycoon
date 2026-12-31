@@ -27,7 +27,14 @@ internal readonly record struct TruckLoad(float Amount, float Fill, IndustryFrei
     internal float Capacity { get; init; }
     internal float SiteVolume { get; init; }
     internal int Site { get; init; }
+    /// <summary>It unloads for a plant beside the road, on a heap of its own until it leaves; with a receiving lane on the plant's pile itself.</summary>
     internal bool Yard { get; init; }
+    internal bool Intake { get; init; }
+    /// <summary>The truck loads with its own crane, or the loader of the landing or plant serves it; freight carriers have neither.</summary>
+    internal bool Crane { get; init; }
+    internal bool Loader { get; init; }
+    /// <summary>The fixed crane that serves it, world units; null beside a loader that drives.</summary>
+    internal OpenTK.Mathematics.Vector2? Pedestal { get; init; }
 
     // Freeze the crane's endpoints and its clock with the cargo, including partial loads.
     internal static TruckLoad Capture(Vehicle v, ForestryLogistics logistics = null)
@@ -41,13 +48,15 @@ internal readonly record struct TruckLoad(float Amount, float Fill, IndustryFrei
             batch = System.Math.Min(limit, v.CargoAmount + available) / v.CargoCapacity;
         }
         if (v.TransportState == VehicleTransportState.Unloading) batch = System.Math.Max(batch, v.UnloadFill);
+        var plant = !loading && truck is { Target: null } ? logistics?.MillAt(truck.Destination) : null;
+        bool intake = plant?.Lane != null;
         return new(v.CargoAmount, v.VisualCargoFill, v.Freight, v.RouteBlocked) {
             State = v.TransportState, BatchFill = batch, Diameter = v.LogDiameter,
-            Capacity = v.CargoCapacity, SiteVolume = (loading ? truck?.Source : truck?.Target)?.Volume ?? 0,
+            Capacity = v.CargoCapacity, SiteVolume = intake ? (float)plant.Stock : (loading ? truck?.Source : truck?.Target)?.Volume ?? 0,
             Site = loading
                 ? truck?.Source?.Tile ?? (v.SourceTiles is { Length: > 0 } ? v.SourceTiles[0] : v.Route[0])
                 : truck?.Destination ?? (v.SawmillTileId >= 0 ? v.SawmillTileId : v.Route[^1]),
-            Yard = !v.BodyGeometry.Articulated && !loading && truck?.Target == null
+            Yard = !loading && truck?.Target == null && !intake, Intake = intake, Pedestal = intake ? logistics.Pedestal(plant) : null, Crane = truck is { Craneless: false }, Loader = truck is { Craneless: true } && logistics?.AwaitsLoader(truck) != true
         };
     }
 }

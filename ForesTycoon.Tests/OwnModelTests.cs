@@ -30,7 +30,7 @@ public sealed class OwnModelTests
         Assert.Equal(centre.X, body.Row3.X, 4);
         if (fire) Assert.True(body.Row3.Z < 0);
         string name = fire ? "fire-truck" : "forester-car";
-        var scale = fire ? Matrix4.CreateScale(4.5f * metre, 1.3f * metre, 3.2f * metre) : Matrix4.CreateScale(metre);
+        var scale = Matrix4.CreateScale(metre);
         foreach (double travel in new[] { 0, .47, 1.2 }) {
             var mesh = DynamicPrimitiveBatch.BuildGeometry(PrimitiveTopology.Quads,
                 () => RigRenderer.ServiceWheels(name, scale, car, pose, travel));

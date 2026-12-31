@@ -16,6 +16,8 @@ namespace ForesTycoon.Editor;
 internal sealed partial class MapEditorView
 {
     private ForestIndustry industry = ForestIndustry.Sawmill;
+    private GameFixture gameFixture;
+    private int front; // the side the next building looks to, 1 to 4; 0 looks to its road
     private ref StructureTool structureTool => ref context.Ui.Map.StructureTool;
     private ref int roadStart => ref context.Ui.Map.RoadStart;
     private ref string highlighted => ref context.Ui.Map.HighlightedStructure;
@@ -40,6 +42,15 @@ internal sealed partial class MapEditorView
     {
         Vec2 min = mapGeometry.At + new Vec2(tile / mapGeometry.Rows, tile % mapGeometry.Rows) * mapGeometry.Cell;
         draw.AddRect(min, min + new Vec2(side, side) * mapGeometry.Cell, colour, 2, ImDrawFlags.None, thickness);
+    }
+
+    /// <summary>A thick edge on the side a building looks to, 1 to 4 as in the game.</summary>
+    private void FrontEdge(ImDrawListPtr draw, int tile, int side, int front, uint colour)
+    {
+        if (front == 0) return;
+        Vec2 min = mapGeometry.At + new Vec2(tile / mapGeometry.Rows, tile % mapGeometry.Rows) * mapGeometry.Cell, size = new(side * mapGeometry.Cell);
+        Vec2 a = front switch { 2 => new(size.X, 0), 3 => new(0, size.Y), _ => default }, b = front switch { 1 => new(size.X, 0), 4 => new(0, size.Y), _ => size };
+        draw.AddLine(min + a, min + b, colour, 6);
     }
 
     private void DrawNetworkTile(GameWorld world, ImDrawListPtr draw, int tile)
@@ -94,15 +105,18 @@ internal sealed partial class MapEditorView
         }
         foreach (int tile in world.Map.RoadTiles) DrawNetworkTile(world, draw, tile);
         foreach (int tile in world.Map.SkidTrailTiles) DrawNetworkTile(world, draw, tile);
-        void Building(int tile, GameIcon icon, uint colour, bool target = false) {
-            int side = icon == GameIcon.Depot ? Depot.Side : 2;
+        void Building(int tile, GameIcon icon, uint colour, int side, int front, bool target = false) {
             FootprintOutline(draw, tile, colour, target ? 4 : 2, side);
+            FrontEdge(draw, tile, side, front, colour);
             if (cell >= 10)
                 GameIcons.Draw(draw, icon, TileCentre(tile) + new Vec2(cell * ((side - 1) * .5f - .82f)), cell * 1.64f, EditorStyle.U(1, 1, 1));
         }
         foreach (var mill in world.Logistics.Mills)
-            Building(mill.TileId, GameIcon.Sawmill, EditorStyle.Selection, mill.AcceptsWood && railwayStart >= 0);
-        foreach (var depot in world.Logistics.Depots) Building(depot.TileId, GameIcon.Depot, EditorStyle.U(HudTheme.Info));
+            Building(mill.TileId, GameIcon.Sawmill, EditorStyle.Selection, (int)Math.Round(Math.Sqrt(mill.Footprint.Length)), mill.Front, mill.AcceptsWood && railwayStart >= 0);
+        foreach (var depot in world.Logistics.Depots) Building(depot.TileId, GameIcon.Depot, EditorStyle.U(HudTheme.Info), depot.Hall == null ? Depot.Side : Depot.LotSide, depot.Front);
+        foreach (var stack in world.Logistics.Stacks)
+            if (stack.Siding != null) FootprintOutline(draw, stack.Tile, EditorStyle.U(Trail), 2, 1);
+        foreach (var (tile, site) in world.Logistics.GameFixtures) Building(tile, GameIcon.Deer, EditorStyle.U(Trail), 1, site.Front);
     }
 
     private void EstatePanel(GameWorld world)
@@ -176,7 +190,11 @@ internal sealed partial class MapEditorView
         }
         if (highlighted != null) {
             for (int i = 0; i < scene.World.Sawmills.Count; i++)
-                if (highlighted == "mill:" + i) FootprintOutline(draw, scene.World.Sawmills[i], hot, 3);
+                if (highlighted == "mill:" + i) FootprintOutline(draw, scene.World.Sawmills[i], hot, 3, scene.World.IndustryKinds.GetValueOrDefault(scene.World.Sawmills[i]).PlotSide());
+            for (int i = 0; i < (scene.World.Sidings?.Count ?? 0); i++)
+                if (highlighted == "siding:" + i) FootprintOutline(draw, scene.World.Sidings[i], hot, 3, 1);
+            foreach (int tile in scene.World.GameFixtures?.Keys.ToArray() ?? [])
+                if (highlighted == "fixture:" + tile) FootprintOutline(draw, tile, hot, 3, 1);
             for (int i = 0; i < scene.World.Depots.Count; i++)
                 if (highlighted == "depot:" + i) FootprintOutline(draw, scene.World.Depots[i], hot, 3, Depot.Side);
         }
@@ -203,11 +221,34 @@ internal sealed partial class MapEditorView
         }
         if (hovered < 0) return;
         if (building) {
-            problem = structureTool == StructureTool.Depot ? world.Logistics.DepotProblem(hovered) : world.Logistics.MillProblem(hovered);
+            bool depot = structureTool == StructureTool.Depot;
+            int side = depot ? Depot.Side : industry.PlotSide();
+            // As in the game: a plant put down at the roadside stands one tile further back, behind its receiving lane.
+            if (!depot) hovered = world.PlantSite(hovered, side);
+            problem = depot ? world.Logistics.DepotProblem(hovered) : world.Logistics.MillProblem(hovered, industry);
             bool fits = problem == null;
-            FootprintOutline(draw, hovered, EditorStyle.U(fits ? HudTheme.Good : HudTheme.Bad), 3, structureTool == StructureTool.Depot ? Depot.Side : 2);
-            ImGui.SetTooltip(fits ? (structureTool == StructureTool.Depot ? "Telephely ide: kattints." : $"{industry.Label()} ide: kattints.")
-                : problem);
+            if (fits && ImGui.IsKeyPressed(ImGuiKey.Tab, false)) front = depot ? world.NextFront(hovered, side, front) : world.NextPlantFront(hovered, side, front);
+            int looks = !fits ? 0 : depot ? front : world.PlantLane(hovered, side, front) is > 0 and var lane ? lane : front;
+            uint colour = EditorStyle.U(fits ? HudTheme.Good : HudTheme.Bad);
+            FootprintOutline(draw, hovered, colour, 3, side);
+            FrontEdge(draw, hovered, side, looks, colour);
+            ImGui.SetTooltip(fits ? $"{(depot ? "Telephely" : industry.Label())} ide: kattints. Tab: forgatás 90°-kal, a vastag oldal a homlokzat." : problem);
+        }
+        else if (structureTool == StructureTool.Siding) {
+            if (world.Logistics.FindSiding(hovered) is { } plan) {
+                foreach (int tile in plan.Tiles) FootprintOutline(draw, tile, EditorStyle.U(HudTheme.Good), 3, 1);
+                FootprintOutline(draw, plan.Landing, EditorStyle.U(Trail), 3, 1);
+                ImGui.SetTooltip("Kitérős rakodó ide: kattints. A zöld csempéken a kitérő megy, mögötte áll a rakodó.");
+            } else ImGui.SetTooltip(problem = SimulationWorld.NoSiding);
+        }
+        else if (structureTool == StructureTool.GameFixture) {
+            // As with the other buildings of a scene, trees in the way are cleared.
+            problem = world.Map.IsNetworkTile(hovered) || !world.Map.CanCarrySkidTrail(hovered) ? world.Logistics.GameFixtureProblem(hovered) : null;
+            if (ImGui.IsKeyPressed(ImGuiKey.Tab, false)) front = Math.Max(front, 1) % 4 + 1;
+            uint colour = EditorStyle.U(problem == null ? HudTheme.Good : HudTheme.Bad);
+            FootprintOutline(draw, hovered, colour, 3, 1);
+            FrontEdge(draw, hovered, 1, Math.Max(front, 1), colour);
+            ImGui.SetTooltip(problem ?? $"{gameFixture.Label()} ide: kattints. Tab: forgatás 90°-kal.");
         }
         else if (estimate != null) ImGui.SetTooltip(estimate + "\n" + (problem ?? "Kattints a kitérő végpontjára."));
         else if (road) ImGui.SetTooltip(roadStart < 0 ? "Kattints az út kezdőcsempéjére."
@@ -242,10 +283,13 @@ internal sealed partial class MapEditorView
         }
         else if (problem == null) {
             scene.EditWorld(scene => {
+                if (structureTool == StructureTool.Siding) { (scene.Sidings ??= new()).Add(hovered); return; }
+                if (structureTool == StructureTool.GameFixture) { (scene.GameFixtures ??= new())[hovered] = new(gameFixture, Math.Max(front, 1)); return; }
                 if (structureTool == StructureTool.Depot) scene.Depots.Add(hovered);
                 else { scene.Sawmills.Add(hovered); scene.IndustryKinds[hovered] = industry; }
+                if (front > 0) (scene.BuildingFronts ??= new())[hovered] = front;
             });
-            ApplyScenario(world, structureTool == StructureTool.Sawmill ? $"{industry.Label()} elhelyezve."
+            ApplyScenario(world, structureTool == StructureTool.Siding ? "Kitérős rakodó elhelyezve." : structureTool == StructureTool.GameFixture ? $"{gameFixture.Label()} elhelyezve." : structureTool == StructureTool.Sawmill ? $"{industry.Label()} elhelyezve."
                 : scene.World.Depots.Count == 1 ? "Telephely a kezdő járműparkkal (processzor, forwarder, rönkszállító)." : "Újabb telephely.");
         }
     }
@@ -298,30 +342,38 @@ internal sealed partial class MapEditorView
             Tool(StructureTool.Asphalt, "Aszfaltút", "Drágább, tartósabb.");
             Tool(StructureTool.Dirt, "Földút", "Olcsó épített út. Esőben a talaj korlátozza.");
             Tool(StructureTool.PassingPlace, "Kitérő", "Egyenes földút vagy makadám szélesítése. Kattints a két végpontjára.");
+            Tool(StructureTool.Siding, "Kitérős rakodó", "Rakodó saját kitérővel egyenes út mellett: négy csempe hosszan, két csempe mélyen kell hozzá szabad hely.");
             Tool(StructureTool.SkidTrail, "Közelítőnyom", "Az úthálózatból az erdőbe vezető nyom.");
-            Tool(StructureTool.Sawmill, "Ipari üzem", "2×2 sík, száraz csempére építhető.");
+            Tool(StructureTool.Sawmill, "Ipari üzem", "Sík, száraz helyre építhető: a nagy üzemek 3×3, az erőmű 4×4 csempét foglal.");
             Tool(StructureTool.Depot, "Gépudvar", "Az első telephely adja a kezdő járműparkot. 3×3 hely út mellett.");
+            Tool(StructureTool.GameFixture, "Vadgazdálkodás", "Magasles, vadetető, sózó egy-egy csempén. Az ott álló fákat a játék eltávolítja.");
             ImGui.EndTable();
         }
         if (ColourSwatch("Erdei kisvasút", RailColour, structureTool == StructureTool.Railway, "rail-tool"))
             BeginRailwayEdit(-1);
         if (ImGui.IsItemHovered()) ImGui.SetTooltip("A rakodótól az üzemig külön pálya épül. Az erdőrészletek eléréséhez továbbra is út kell.");
         if (structureTool == StructureTool.Sawmill) IndustryCombo();
+        if (structureTool == StructureTool.GameFixture && ImGui.BeginCombo("Létesítmény", gameFixture.Label())) {
+            foreach (var kind in Enum.GetValues<GameFixture>()) if (ImGui.Selectable(kind.Label(), kind == gameFixture)) gameFixture = kind;
+            ImGui.EndCombo();
+        }
         ImGui.PushTextWrapPos(0);
         if (!current) EditorStyle.Text(HudTheme.AmberAccent, world.GenerationPending ? "A tesztvilág épül…" : "Az építéshez frissítsd a tesztvilágot.");
         else if (structureTool == StructureTool.Select)
             EditorStyle.Text(HudTheme.Muted, "Kattints egy csempére: lent látod a rétegeit. Építéshez válassz eszközt.");
         else if (structureTool == StructureTool.PassingPlace)
             EditorStyle.Text(HudTheme.Muted, "Válaszd ki a kitérő két végpontját a meglévő egyenes földúton vagy makadámon.");
+        else if (structureTool == StructureTool.Siding)
+            EditorStyle.Text(HudTheme.Muted, "Mutass az út melletti csempére: a zöld csempéken megy majd a kitérő.");
         else if (structureTool != StructureTool.Railway)
-            EditorStyle.Text(HudTheme.Muted, structureTool is StructureTool.Sawmill or StructureTool.Depot
-                ? "A zöld keret szabad helyet jelez. Kattints az építéshez."
+            EditorStyle.Text(HudTheme.Muted, structureTool is StructureTool.Sawmill or StructureTool.Depot or StructureTool.GameFixture
+                ? "A zöld keret szabad helyet jelez. Tab: forgatás, kattintás: építés."
                 : "Kattints az út két végpontjára. Folytasd újabb kattintással, vagy zárd le jobb gombbal vagy az Esc billentyűvel.");
         EditorStyle.Text(HudTheme.Muted, "A kezdő építmények ingyenesek.");
         ImGui.PopTextWrapPos();
 
         RailwayPanel(world, current);
-        int additions = scene.World.Roads.Count + scene.World.PassingPlaces.Count + scene.World.Sawmills.Count + scene.World.Depots.Count;
+        int additions = scene.World.Roads.Count + scene.World.PassingPlaces.Count + scene.World.Sawmills.Count + scene.World.Depots.Count + (scene.World.Sidings?.Count ?? 0) + (scene.World.GameFixtures?.Count ?? 0);
         EditorStyle.Section($"Kezdőpályába mentve · utak és épületek ({additions})");
         int remove = -1; string removeKind = null;
         void Row(string kind, int i, string text)
@@ -334,6 +386,8 @@ internal sealed partial class MapEditorView
         }
         for (int i = 0; i < scene.World.Depots.Count; i++) Row("depot", i, $"Telephely #{scene.World.Depots[i]}" + (i == 0 ? " · járműpark" : ""));
         for (int i = 0; i < scene.World.Sawmills.Count; i++) Row("mill", i, $"{scene.World.IndustryKinds.GetValueOrDefault(scene.World.Sawmills[i]).Label()} #{scene.World.Sawmills[i]}");
+        for (int i = 0; i < (scene.World.Sidings?.Count ?? 0); i++) Row("siding", i, $"Kitérős rakodó #{scene.World.Sidings[i]}");
+        foreach (var (tile, site) in scene.World.GameFixtures ?? new()) Row("fixture", tile, $"{site.Kind.Label()} #{tile}");
         for (int i = 0; i < scene.World.Roads.Count; i++)
             Row("road", i, $"{PavingName(scene.World.Roads[i].Surface)} #{scene.World.Roads[i].From} → #{scene.World.Roads[i].To}");
         for (int i = 0; i < scene.World.PassingPlaces.Count; i++)
@@ -357,8 +411,10 @@ internal sealed partial class MapEditorView
             scene.EditWorld(scene => {
                 if (removeKind == "road") scene.Roads.RemoveAt(remove);
                 else if (removeKind == "passing") scene.PassingPlaces.RemoveAt(remove);
-                else if (removeKind == "mill") { scene.IndustryKinds.Remove(scene.Sawmills[remove]); scene.Sawmills.RemoveAt(remove); }
-                else scene.Depots.RemoveAt(remove);
+                else if (removeKind == "siding") scene.Sidings.RemoveAt(remove);
+                else if (removeKind == "fixture") scene.GameFixtures.Remove(remove);
+                else if (removeKind == "mill") { scene.IndustryKinds.Remove(scene.Sawmills[remove]); scene.BuildingFronts?.Remove(scene.Sawmills[remove]); scene.Sawmills.RemoveAt(remove); }
+                else { scene.BuildingFronts?.Remove(scene.Depots[remove]); scene.Depots.RemoveAt(remove); }
             });
             highlighted = null;
             ApplyScenario(world, "Építmény eltávolítva.");

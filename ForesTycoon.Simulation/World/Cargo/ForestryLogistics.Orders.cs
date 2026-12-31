@@ -37,6 +37,7 @@ namespace ForesTycoon
                 OrderHasTimber: hasTimber ? 1 : 0, OrderDestinationIsMill: mill ? 1 : 0);
             return OrderRejection(kind, machine?.Id ?? 0, inputs);
         }
+        internal const string NeedsLoader = "Ennek a szerelvénynek nincs daruja: építs rakodógépet a rakodóra, vagy küldj darus kocsit.";
         private string TruckOrderRejection(FleetTruck truck, TimberStack source, bool mill) => truck?.Upkeep.ServiceBooked == true ? "A jármű műhelyszervizre van előjegyezve." : OrderRejection("truck", truck?.Id ?? 0,
             new(MachineKind: 2, MachineCargo: truck?.Vehicle?.CargoAmount ?? 0, MachineCapacity: truck?.Vehicle?.CargoCapacity ?? 25,
                 MachineWear: truck?.Upkeep.Wear ?? 0, MachineHomeRequested: truck?.HomeRequested == true ? 1 : 0,
@@ -72,6 +73,7 @@ namespace ForesTycoon
             var stack = StackAt(tile);
             if (stack == null) { result.Value = "A forrás egy sarang legyen."; yield break; }
             if (truck && !terrain.HasNetworkDock(tile)) { result.Value = "A teherautó csak úthoz vagy nyomhoz közeli sarangnál rakodhat."; yield break; }
+            if (truck && unit is { Craneless: true } && !stack.Loader) { result.Value = NeedsLoader; yield break; }
             if (truck && vehicleTile >= 0) {
                 if (unit != null && unit.Phase != TruckPhase.Parked) { result.Value = "A rönkszállító épp úton van: előbb hívd haza."; yield break; }
                 var starts = terrain.IsNetworkTile(vehicleTile) ? new System.Collections.Generic.List<int> { vehicleTile } : DestinationDocks(vehicleTile);
@@ -99,6 +101,8 @@ namespace ForesTycoon
             else if (mill is { AcceptsWood: false }) plan.Problem = WoodRejected;
             else if (mill == null && StackAt(destination) == null && !CanPlaceStack(destination)) plan.Problem = "Ide nem rakható le a fa.";
             else if (truck != null && truck.Phase != TruckPhase.Parked && !same) plan.Problem = "A rönkszállító más fuvaron van. Előbb hívd haza.";
+            else if (truck is { Craneless: true } && (stack?.Loader == false || mill == null && StackAt(destination)?.Loader != true))
+                plan.Problem = NeedsLoader;
             if (plan.Problem != null) yield break;
             var journey = new WorkResult<TruckJourney>();
             int dock = same && truck.Vehicle != null ? truck.Phase == TruckPhase.Working ? truck.Vehicle.Route[0] : truck.Vehicle.Route[^1] : -1;

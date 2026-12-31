@@ -33,6 +33,8 @@ namespace ForesTycoon
         Bulldoze,
         PassingPlace,
         /// <summary>Placing a parking lot: 2×2 beside a hall and a road.</summary>
-        PlaceParking
+        PlaceParking,
+        /// <summary>Placing a high seat, a feeder or a salt lick on a treeless tile.</summary>
+        PlaceGameFixture
     }
 }

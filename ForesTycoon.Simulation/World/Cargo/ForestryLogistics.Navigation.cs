@@ -118,7 +118,7 @@ partial class ForestryLogistics
         return [destination];
     }
 
-    internal List<int> DestinationDocks(int destination) => terrain.FindNetworkDocks(DestinationFootprint(destination));
+    internal List<int> DestinationDocks(int destination) => terrain.FindNetworkDocks(DestinationFootprint(destination), timber: true);
 
     private IEnumerable<int> BestTruckPathWork(FleetTruck truck, int from, IEnumerable<int> ends, WorkResult<(int[] Path, float Cost)> result)
     {
@@ -244,13 +244,12 @@ partial class ForestryLogistics
 
     private bool RoutePermitted(FleetTruck truck, float load, bool back = false)
     {
-        if (!CheckAccess) return true;
         var v = truck.Vehicle;
         int last = v.Route.Length - 1;
         double at = last == 0 ? 0 : VehicleRoadRoute.Directed(v.RoutePosition, last, out _);
         int step = back ? -1 : 1;
         for (int i = back ? (int)Math.Ceiling(at) : (int)at; i != (back ? 0 : last); i += step)
-            if (!float.IsFinite(RouteCost("truck", truck.Id, load, v.CargoCapacity, v.Route[i], v.Route[i + step], 1))) return false;
+            if (terrain.AgainstLane(v.Route[i], v.Route[i + step]) || CheckAccess && !float.IsFinite(RouteCost("truck", truck.Id, load, v.CargoCapacity, v.Route[i], v.Route[i + step], 1))) return false;
         return true;
     }
 

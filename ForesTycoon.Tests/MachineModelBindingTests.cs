@@ -3,11 +3,15 @@ namespace ForesTycoon.Tests;
 
 public sealed class MachineModelBindingTests
 {
+    /// <summary>The skidder drawn as the bought tractor with the forwarder's crane, as a project may bind it.</summary>
+    internal static readonly PresentationProfile Tractor = new(new PresentationBindings { MachineModels = MachineModels.Defaults().ToDictionary(p => p.Key,
+        p => p.Key == "skidder" ? new MachineModelBinding { File = "Assets/Licensed/skidder.glb" } : p.Value) });
+
     [Fact]
     public void TheLibrarySkidderUsesItsTractorAndItsTwoDifferentTyreSizes()
     {
         if (!File.Exists(ContentFiles.Find("Assets/Licensed/tractor_001.glb"))) return;
-        var model = MachineModelFile.Load(MachineModelFile.Skidder, PresentationProfile.Default);
+        var model = MachineModelFile.Load(MachineModelFile.Skidder, Tractor);
         Assert.NotNull(model);
         var pose = model.CreatePose();
         pose.Evaluate(null, 0);
@@ -19,6 +23,15 @@ public sealed class MachineModelBindingTests
             Assert.InRange(Math.Abs(.5 * axle.Track + hub.Z), 0, .01);
             Assert.Equal(axle.X > 0, axle.Steered);
         }
+    }
+
+    [Fact]
+    public void TheUsualSkidderIsTheOwnTimberjackWithEveryPartItsMotionNeeds()
+    {
+        var names = MachineModelFile.Bones(PresentationProfile.Default.MachineModels["skidder"].File);
+        foreach (string part in new[] { "body", "rear", "winch_drum", "cable_pivot", "cable", "hook", "blade", "wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr",
+            "steer_cyl_l_barrel", "steer_cyl_l_rod", "steer_cyl_r_barrel", "steer_cyl_r_rod", "blade_cyl_l_barrel", "blade_cyl_r_rod" }) Assert.Contains(part, names);
+        Assert.DoesNotContain("grapple", names);
     }
 
     [Fact]

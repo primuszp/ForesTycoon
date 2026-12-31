@@ -10,20 +10,12 @@ public class TruckCraneTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void TrailerUsesItsOwnLogsAndOnlyRigidTrucksLiftBundles(bool loading)
+    public void EveryTruckLiftsItsLogsInBundles(bool loading)
     {
         using var rules = new MotionRules(RuleProject.CreateDefault());
         using var trial = new MotionTrial(MotionTrial.Truck, loading ? TrialMotion.Loading : TrialMotion.Unloading, rules);
         using var model = VehicleRenderer.LoadModel(TruckParts.From(PresentationProfile.Default));
-        if (model.Geometry.Articulated) {
-            trial.Seek(trial.Duration / 2);
-            var truck = trial.World.Logistics.Trucks[0].Vehicle;
-            var load = trial.World.Logistics.Inventory.Trucks[truck.Id];
-            Assert.InRange(load.Fill, .45f, .55f);
-            Assert.Equal(load.Fill, VehicleRenderer.TrailerFill(model, load));
-            Assert.False(load.Yard);
-            return;
-        }
+        bool trailer = model.Geometry.Articulated;
         using var crane = new TruckCrane();
         var vehicle = trial.World.Logistics.Trucks[0].Vehicle;
         var map = trial.World.Map;
@@ -46,7 +38,9 @@ public class TruckCraneTests
             var load = trial.World.Logistics.Inventory.Trucks[vehicle.Id];
             var lift = TruckCranePose.Sample(model.Geometry.Cargo, frame, map, load);
             crane.Pose(lift);
-            if (installed) Assert.InRange(crane.ContactError, 0, .003f);
+            Assert.True(load.Crane);
+            Assert.Equal(0, VehicleRenderer.TrailerFill(model, load));
+            if (installed && !trailer) Assert.InRange(crane.ContactError, 0, .003f);
             if (lift.Held > 0) {
                 if (previous.Held == 0) grabs++;
                 Assert.Equal(lift.PerLift, lift.Held);
@@ -64,7 +58,7 @@ public class TruckCraneTests
             }
             previous = lift;
         }
-        Assert.Equal(2, grabs);
+        Assert.Equal(trailer ? 4 : 2, grabs);
     }
 
     [Fact]

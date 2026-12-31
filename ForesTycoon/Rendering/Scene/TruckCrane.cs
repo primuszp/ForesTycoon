@@ -12,7 +12,7 @@ namespace ForesTycoon;
 internal sealed class TruckCrane : IDisposable
 {
     private static readonly Matrix4 Axis = Matrix4.CreateRotationX(MathF.PI / 2);
-    private static readonly Color Steel = Color.FromArgb(56, 61, 64);
+    internal static readonly Color Steel = Color.FromArgb(56, 61, 64);
     private readonly ForwarderCraneRig rig;
     private readonly AnimatedGlbModel.Pose pose;
     private readonly AnimatedModelRenderer renderer;
@@ -77,7 +77,7 @@ internal sealed class TruckCrane : IDisposable
         });
     }
 
-    private static void Beam(Matrix4 frame, Vector3 a, Vector3 b, float radius, Color colour)
+    internal static void Beam(Matrix4 frame, Vector3 a, Vector3 b, float radius, Color colour)
     {
         var x = (b - a).Normalized();
         var y = Vector3.Cross(Vector3.UnitZ, x);

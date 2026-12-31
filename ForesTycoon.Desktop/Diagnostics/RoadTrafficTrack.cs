@@ -29,7 +29,7 @@ internal static class RoadTrafficTrack
             int landing = At(1, 6), north = At(3, 1), mill = At(13, 6), paper = At(5, 9);
             Require(l.PlaceMill(mill), "Fűrésztelep");
             var placed = new WorkResult<bool>();
-            SimulationWork.Complete(l.PlaceMillWork(paper, placed, ForestIndustry.PaperMill));
+            SimulationWork.Complete(l.PlaceMillWork(paper, placed, ForestIndustry.PaperMill, side: 2));
             Require(placed.Value, "Papírgyár");
             Require(l.PlaceDepot(At(0, 2)), "Nyugati gépudvar");
             l.AddFleetVehicle(l.Depots[0], FleetVehicleType.Truck);

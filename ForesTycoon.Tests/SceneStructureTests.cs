@@ -110,6 +110,44 @@ public sealed class SceneStructureTests
     }
 
     [Fact]
+    public void ATurnedPlantAndASidingOfTheSceneAreBuiltByTheGame()
+    {
+        var project = Scene(out int depot, out int mill);
+        for (int tile = 0; tile < 32 * 32; tile++) project.World.ForestPaint[tile] = "";
+        int siding, turned;
+        using (var probe = WorldLoader.CreateProject(project)) {
+            siding = Enumerable.Range(0, 32 * 32).First(t => probe.Logistics.FindSiding(t) != null);
+            turned = probe.Logistics.MillAt(mill).Front % 4 + 1;
+        }
+        project.World.Sidings = [siding]; project.World.BuildingFronts = new() { [mill] = turned };
+        using var world = WorldLoader.CreateProject(RuleProject.FromJson(project.ToJson()));
+        Assert.Empty(world.SceneProblems);
+        Assert.Contains(siding, Assert.Single(world.Logistics.Stacks).Siding);
+        Assert.Equal(turned, world.Logistics.MillAt(mill).Front);
+        Assert.Equal(0, world.Expenses);
+        project.World.BuildingFronts[siding] = 1; // no building there
+        Assert.Throws<InvalidDataException>(project.World.Validate);
+    }
+
+    [Fact]
+    public void TheGameFixturesOfTheSceneStandForFreeWhereATreeStood()
+    {
+        var project = Scene(out int depot, out _);
+        int wood;
+        using (var probe = WorldLoader.CreateProject(project)) wood = Enumerable.Range(0, 32 * 32).First(t => probe.Logistics.GameFixtureProblem(t) == null && ((IForestHabitat)probe.Map).CanSupportForest(t));
+        project.World.ForestPaint[wood] = "Oak";
+        project.World.GameFixtures = new() { [wood] = new(GameFixture.HighSeatMobile, 2), [depot] = new(GameFixture.SaltLick) };
+        using var world = WorldLoader.CreateProject(RuleProject.FromJson(project.ToJson()));
+        Assert.True(world.Logistics.GameFixtures.Count == 1, string.Join(" | ", world.SceneProblems));
+        Assert.Equal(new GameFixtureSite(GameFixture.HighSeatMobile, 2), Assert.Single(world.Logistics.GameFixtures).Value);
+        Assert.False(world.Forest.HasPhysicalObjects(wood));
+        Assert.Contains("Sózó", Assert.Single(world.SceneProblems)); // a building is there
+        Assert.Equal(0, world.Expenses);
+        project.World.GameFixtures[wood] = new(GameFixture.HighSeatMobile, 5);
+        Assert.Throws<InvalidDataException>(project.World.Validate);
+    }
+
+    [Fact]
     public void SceneBuildsRoadsMillAndDepotWithStartingFleetForFree()
     {
         var project = Scene(out int depot, out int mill);

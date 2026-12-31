@@ -18,13 +18,13 @@ partial class ForestryLogistics
     // A processor carrying straight to a mill has no stack and needs no crew behind it.
     private ForestMachine WorkingProcessor => Machines.Find(m => m.Kind == ForestMachineKind.Harvester && m.Target != null && !m.HomeRequested);
     private ForestMachine FreeMachine(ForestMachineKind kind) => Machines.Find(m => m.Kind == kind && !m.Working && !m.HomeRequested && !m.Upkeep.Broken);
-    private FleetTruck FreeTruck => Trucks.Find(t => t.Phase == TruckPhase.Parked && t.Source == null && !t.Upkeep.Broken);
+    private FleetTruck FreeTruck(TimberStack landing) => Trucks.Find(t => t.Phase == TruckPhase.Parked && t.Source == null && !t.Upkeep.Broken && (!t.Craneless || landing.Loader));
 
     /// <summary>A marked felling no processor works for: the estate offers it a crew. Further crews are sent from the fleet list.</summary>
     internal bool AwaitsCrew(HarvestSite site) => WorkingProcessor == null && site.Tiles.Any(t => DesignatedTimber(t) > 0);
 
     /// <summary>The crew went out while every truck was busy, and one stands free now: the same order sends it.</summary>
-    internal bool LandingAwaitsTruck => CrewLanding is { } landing && FreeTruck != null && !Carried(landing) && Mills.Exists(TakesTimber);
+    internal bool LandingAwaitsTruck => CrewLanding is { } landing && FreeTruck(landing) != null && !Carried(landing) && Mills.Exists(TakesTimber);
     private ForestMachine FreeForwarder => FreeMachine(ForestMachineKind.Forwarder);
     /// <summary>The processor piles beside a trail, nothing clears the pile, and a forwarder stands free: the same order sends it.</summary>
     internal bool PileAwaitsForwarder => WorkingProcessor?.Target is { } pile && IsForestPile(pile) && !Carried(pile) && FreeForwarder != null;
@@ -176,7 +176,7 @@ partial class ForestryLogistics
     {
         double Distance(Sawmill mill) => terrain.TryGetTileCenter(landing.Tile, out var a) && terrain.TryGetTileCenter(mill.TileId, out var b) ? (b - a).Length : double.MaxValue;
         var mill = Mills.Where(TakesTimber).MinBy(Distance);
-        var truck = FreeTruck;
+        var truck = FreeTruck(landing);
         result.Value = mill == null ? "nincs fát fogadó üzem, a fa a sarangon marad"
             : Carried(landing) ? "a sarangot már hordják"
             : truck == null ? "nincs szabad teherautó: amint egy hazaér, a Brigád indítása gomb kiküldi" : null;

@@ -120,19 +120,19 @@ namespace ForesTycoon.Models
         public IModelRenderBatch BeginBatch()=>renderer.BeginBatch();
         public void Draw(Matrix4 placement,IShadingSettings settings,IModelRenderBatch sharedState=null)
             =>renderer.Draw(Pose,Normalization*placement,settings,sharedState:sharedState);
-        public void DrawStatic(Vector3 position, IShadingSettings settings, IModelRenderBatch batch)
+        public void DrawStatic(Matrix4 placement, IShadingSettings settings, IModelRenderBatch batch)
         {
-            if (!RenderDevice.ObjectVisible(position + restCentre, restRadius)) return;
+            if (!RenderDevice.ObjectVisible(Vector3.TransformPosition(restCentre, placement), restRadius)) return;
             if (RenderDevice.Visuals?.ShadowPass == true && opaqueRigid) {
                 shadowMesh ??= BuildStaticShadow();
                 RenderDevice.PushModel();
                 try {
-                    RenderDevice.SetModel(Normalization * Matrix4.CreateTranslation(position));
+                    RenderDevice.SetModel(Normalization * placement);
                     shadowMesh.DrawElements();
                 } finally { RenderDevice.PopModel(); }
                 return;
             }
-            Draw(Matrix4.CreateTranslation(position), settings, batch);
+            Draw(placement, settings, batch);
         }
 
         private VertexBuffer BuildStaticShadow()

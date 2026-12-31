@@ -27,6 +27,7 @@ internal static class EditorCoverage
             ["StandTreatments"] = "Térkép · Erdő · Erdőrészletek kezelése · Mentett kezelési terv",
             ["Compartments"] = "Térkép · Erdő · Erdőrészlet", ["ForestPaint"] = "Térkép · Erdő réteg", ["ForestFelling"] = "Térkép · Erdő réteg · Fakivágás", ["Springs"] = "Térkép · Víz réteg (forrás)", ["Species"] = "Fafajok",
             ["Roads"] = "Térkép · Utak és kisvasút", ["IndustryKinds"] = "Térkép · Utak és kisvasút", ["Sawmills"] = "Térkép · Utak és kisvasút", ["Depots"] = "Térkép · Utak és kisvasút",
+            ["BuildingFronts"] = "Térkép · Utak és kisvasút · Tab", ["Sidings"] = "Térkép · Utak és kisvasút · Kitérős rakodó", ["GameFixtures"] = "Térkép · Utak és kisvasút · Vadgazdálkodás",
             ["Railways"] = "Térkép · Utak és kisvasút · Erdei kisvasút",
             ["Missions"] = "Küldetések" },
         [typeof(ElevationZoneDefinition)] = new Dictionary<string, string> {

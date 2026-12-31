@@ -14,7 +14,7 @@ namespace ForesTycoon
     /// </summary>
     internal sealed class ForestMachine
     {
-        internal const float ForwarderCapacity = 14f, SkidderCapacity = 2f; // three logs
+        internal const float ForwarderCapacity = 14f, SkidderCapacity = 2.5f; // four logs
         /// <summary>What the processor carries in its grapple and bunk between felling and the stack, m³.</summary>
         internal const float ProcessorCapacity = 3f;
         internal int Id;

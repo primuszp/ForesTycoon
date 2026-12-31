@@ -20,7 +20,7 @@ namespace ForesTycoon
                 case 6: ModelParts.Put(at, "forestry-office"); break;
                 case 7: ModelParts.Put(at, "depot-shed"); break;
                 case 8: ModelParts.Put(Matrix4.CreateScale(.35f) * at, "forester-car"); break;
-                case 9: ModelParts.Put(Matrix4.CreateScale(.85f, .246f, .604f) * at, "fire-truck"); break;
+                case 9: ModelParts.Put(Matrix4.CreateScale(.189f) * at, "fire-truck"); break;
                 case 10:
                     for (int bay = 0; bay < 3; bay++)
                     {
@@ -66,10 +66,10 @@ namespace ForesTycoon
                     GL.Viewport(0, height - rowHeight * (i / columns + 1), width, rowHeight);
                     RenderDevice.SetCamera(Matrix4.CreateTranslation(-along * (columns - 1) * 0.5f) * view
                         * Matrix4.CreateOrthographicOffCenter(-span / 2, span / 2, -tall * .8f, tall * 1.2f, -100, 100));
-                    if (i < 4) ForestMachineRenderer.DrawWorks(at, 1, i > 0, i switch { 1 => .3f, 2 => .7f, 3 => .95f, _ => 0 });
+                    if (i < 4) ForestMachineRenderer.DrawWorks(Matrix4.CreateTranslation(at), 1, i > 0, i switch { 1 => .3f, 2 => .7f, 3 => .95f, _ => 0 });
                     else if (i > 5) DynamicPrimitiveBatch.Draw(PrimitiveTopology.Quads, () => Model(i, Matrix4.CreateTranslation(at)));
                     else ForestMachineRenderer.DrawIndustrialBuilding(new Sawmill { Position = at,
-                        Kind = i == 4 ? ForestIndustry.PaperMill : ForestIndustry.PowerPlant }, 1);
+                        Kind = i == 4 ? ForestIndustry.PaperMill : ForestIndustry.PowerPlant }, Matrix4.CreateTranslation(at), 1);
                 }
                 GL.Viewport(0, 0, width, height);
                 using var ui = GameIconAtlas.CreateUi();

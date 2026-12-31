@@ -20,7 +20,9 @@ public class ForestIndustryTests
         mill.Recipe = IndustryRecipe.Read(GameplayProgram.Default, mill.Kind);
         mill.Process(100);
         Assert.Equal(0, mill.Progress);
+        Assert.False(mill.Running); // No workers: its chimney does not smoke.
         mill.Labour = 4;
+        Assert.True(mill.Running);
         mill.Process(7.75);
         Assert.Equal(0, mill.Output);
         mill.Process(.25);
@@ -28,6 +30,7 @@ public class ForestIndustryTests
         Assert.Equal(8, mill.Processed);
         Assert.Equal(8, mill.Stock);
         Assert.Equal(0, mill.Labour + mill.Chemicals + mill.Kaolin);
+        Assert.False(mill.Running);
         mill.Process(100);
         Assert.Equal(expected, mill.Output);
     }
@@ -129,6 +132,8 @@ public class ForestIndustryTests
         world.QueueIndustrySupply(195, IndustrySupply.Coal);
         world.ExecutePendingCommands();
         var plant = Assert.Single(world.Logistics.Mills);
+        Assert.Equal(0, plant.Coal); // on the road
+        ContractLorryTests.Arrive(world);
         Assert.Equal(8, plant.Coal);
         Assert.Equal(ForestryLogistics.WoodRejected, world.Logistics.CheckDestination(66, 195, true));
         world.Logistics.Update(128);

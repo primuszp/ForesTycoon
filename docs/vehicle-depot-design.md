@@ -70,7 +70,7 @@ indítása”) helyébe lép.
 
 ## Vonszoló traktor (2026-12-25)
 
-A telephelyen negyedik gépként **vonszoló traktor** vehető (3 000 eFt; a kihordó 7 000). A kihordó változata, ugyanúgy küldhető sarangról sarangra. Egy fordulóban 2 m³-t, azaz három rönköt húz a földön, és kétszer olyan gyorsan rakodik, mert egy fogással markolja a köteget. Az alapértékekkel kb. 2,5 csempéig olcsóbb a kihordónál, utána drágább; a játék nem tiltja, csak tereli. A rakomány, az óradíj, a rakodási tempó és az ár a szabályszerkesztő Számok oldalán állítható (`SkidderCapacity`, `SkidderHourCost`, `SkidderHandling`, `SkidderPrice`). Forrás: mért vonszolt rakomány 1,9–3,4 m³ fordulónként (balkáni és lengyel időtanulmányok).
+A telephelyen negyedik gépként **vonszoló traktor** vehető (3 000 eFt; a kihordó 7 000). A kihordó változata, ugyanúgy küldhető sarangról sarangra. Egy fordulóban 2,5 m³-t, azaz négy rönköt húz a földön drótkötélen, és olyan gyorsan rakodik, mint a kihordó. Az alapértékekkel kb. 3,2 csempéig olcsóbb a kihordónál, utána drágább; a játék nem tiltja, csak tereli. A rakomány, az óradíj, a rakodási tempó és az ár a szabályszerkesztő Számok oldalán állítható (`SkidderCapacity`, `SkidderHourCost`, `SkidderHandling`, `SkidderPrice`). Forrás: mért vonszolt rakomány 1,9–3,4 m³ fordulónként (balkáni és lengyel időtanulmányok).
 
 ## Megvalósítva (2026-10-09)
 

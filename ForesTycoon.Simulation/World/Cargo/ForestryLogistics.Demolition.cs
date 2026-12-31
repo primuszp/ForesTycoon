@@ -79,7 +79,11 @@ internal sealed partial class ForestryLogistics
             LinkLines();
         }
 
-        foreach (var mill in mills) { Mills.Remove(mill); terrain.ClearBuildingFootprint(mill.Footprint); yield return 1; }
+        foreach (var mill in mills) {
+            Mills.Remove(mill); terrain.ClearBuildingFootprint(mill.Footprint); yield return 1;
+            if (mill.Lane != null) foreach (int unit in RemoveLaneWork(mill.Lane)) yield return unit;
+        }
+        foreach (var stack in stacks) if (stack.Siding != null) foreach (int unit in RemoveLaneWork(stack.Siding)) yield return unit;
         foreach (var depot in depots) { Depots.Remove(depot); terrain.ClearBuildingFootprint(depot.Footprint); yield return 1; }
 
         if (Vehicles != null)

@@ -12,7 +12,7 @@ namespace ForesTycoon
     partial class Terrain
     {
         // A developed fire climbs into the crowns (crown fire), so flames reach the canopy top and smoke rises above it.
-        private const float SwarmMetres = 32, TruckLengthMetres = 9, TruckWidthMetres = 2.6f, TruckHeightMetres = 3.2f;
+        private const float SwarmMetres = 32, TruckHeightMetres = 3.2f;
 
         /// <summary>Burning and burnt tiles as a charcoal decal; it fades back to soil over the scorch recovery years.</summary>
         internal void DrawScorchedGround(DisasterSystem disasters, double year, double fadeYears)
@@ -153,7 +153,7 @@ namespace ForesTycoon
             if (TryGetVisualDrivingSurface(position.X, position.Y, out float ground)) position.Z = ground + .02f;
             var (body, pose) = RigVisualPose.ServiceFrames(truck, position, heading,
                 (x, y) => TryGetVisualDrivingSurface(x, y, out float z) ? z : position.Z, phase);
-            var scale = Matrix4.CreateScale(TruckLengthMetres * metre * .5f, TruckWidthMetres * metre * .5f, TruckHeightMetres * metre);
+            var scale = Matrix4.CreateScale(metre);
             var frame = scale * body;
             ModelParts.Put(frame, "fire-truck", "body");
             RigRenderer.ServiceWheels("fire-truck", scale, truck, pose, 0);
