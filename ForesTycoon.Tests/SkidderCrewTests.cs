@@ -551,6 +551,25 @@ public sealed class SkidderCrewTests
     }
 
     [Fact]
+    public void SkiddersThatWaitForATrailStandOneBehindTheOther()
+    {
+        int[] large = [.. from u in Enumerable.Range(9, 5) from v in Enumerable.Range(10, 5) select Tile(u, v)];
+        var s = Build(trail: true, stand: large);
+        Scene[] all = [s, Second(s), Second(s), Second(s)];
+        foreach (var one in all) Assert.True(Send(one, Tile(11, 12)), s.Logistics.Status);
+        int most = 0;
+        for (int i = 0; i < 3000 * 30; i++) {
+            Step(s);
+            if (i % 30 != 0) continue;
+            var waiting = all.Where(x => !x.Skidder.AtHome && x.Skidder.State == ForestMachineState.Parked && s.Map.IsRoadTile(x.Skidder.Tile)).Select(x => x.Skidder.Tile).ToList();
+            most = Math.Max(most, waiting.Count);
+            Assert.Equal(waiting.Count, waiting.Distinct().Count());
+        }
+        Assert.True(most > 1);
+        Assert.True(all.Count(x => x.Skidder.Ledger.Moved > 5) > 1 && s.Logistics.Stacks.Sum(x => x.Volume) > 50, string.Join(" || ", all.Select(Where)));
+    }
+
+    [Fact]
     public void ABrokenSkidderLeavesTwoLoadsAtMost()
     {
         int[] large = [.. from u in Enumerable.Range(9, 5) from v in Enumerable.Range(10, 5) select Tile(u, v)];

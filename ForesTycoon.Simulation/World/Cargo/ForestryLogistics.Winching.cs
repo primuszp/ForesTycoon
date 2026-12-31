@@ -312,6 +312,7 @@ partial class ForestryLogistics
 
     /// <summary>Metres per second with the winch end first.</summary>
     internal const double BackingSpeed = 2.5;
+    private const int MostWaiting = 6;
 
     // It passes the mouth of the trail by one tile and reverses in from there. Where the road goes no further it drives in nose first.
     private IEnumerable<int> GoToStandWork(ForestMachine machine, double dt)
@@ -322,15 +323,24 @@ partial class ForestryLogistics
         if (path.Value is not { } way) { machine.State = ForestMachineState.Parked; machine.PathBlocked = true; yield break; }
         int mouth = Array.FindLastIndex(way, terrain.IsRoadTile);
         // From its yard or from past the trail mouth it sets out only when no other skidder is in there: a loaded one has nowhere to give way.
-        if (mouth >= 0 && (crew.Backing || machine.AtHome || Beyond(way, mouth) < 0) && TrailTaken(machine, way.AsSpan(mouth + 1))) {
+        // Those that wait stand in line along the road, so the first in line goes first.
+        // shortcut: with three or more on one trail the last may wait until the others are done, give turns if players ever do that
+        var taken = new WorkResult<bool>();
+        if (mouth >= 0 && (crew.Backing || machine.AtHome || Beyond(machine, way, mouth) < 0)) {
+            taken.Value = Machines.Exists(m => m != machine && m.Skidder && m.Site != null && m.Crew is { Phase: SkidderPhase.ToStand, Backing: true } && m.State == ForestMachineState.Parked &&
+                Array.IndexOf(way, m.Tile, 0, mouth + 1) >= 0 && Array.IndexOf(m.Path, way[mouth]) >= 0);
+            if (!taken.Value) foreach (int unit in TrailTakenWork(machine, way[(mouth + 1)..], taken)) yield return unit;
+        }
+        if (taken.Value) {
             machine.State = ForestMachineState.Parked;
             if ((machine.HomeRequested || crew.Next >= 0) && crew.Faller.Task == CrewTask.Aboard && crew.Choker.Task == CrewTask.Aboard) crew.Phase = SkidderPhase.Finished;
             else machine.WorkTime = LookAgainSeconds;
             yield break;
         }
-        if (!crew.Backing && mouth >= 0 && Beyond(way, mouth) is >= 0 and var past) {
+        if (!crew.Backing && mouth >= 0 && Beyond(machine, way, mouth) is >= 0 and var past) {
             crew.Backing = true;
-            Drive(machine, [.. way.AsSpan(0, mouth + 1), past], ForestMachineState.Parked);
+            foreach (int unit in FindPathWork(null, way[mouth], t => t == past, path, networkOnly: true, agent: machine)) yield return unit;
+            Drive(machine, [.. way.AsSpan(0, mouth + 1), .. (path.Value ?? [way[mouth]]).AsSpan(1)], ForestMachineState.Parked);
             yield break;
         }
         crew.Backing |= mouth < 0 && machine.Kinematics != null;
@@ -339,24 +349,35 @@ partial class ForestryLogistics
 
     private static bool AwaitsTrail(ForestMachine machine) => machine.Crew.Phase == SkidderPhase.ToStand && machine.State == ForestMachineState.Parked && machine.WorkTime > 0;
 
-    private bool TrailTaken(ForestMachine machine, ReadOnlySpan<int> trail)
+    // Another skidder is on its way in, or in there and has to come out this way.
+    private IEnumerable<int> TrailTakenWork(ForestMachine machine, int[] trail, WorkResult<bool> result)
     {
-        foreach (var other in Machines) {
+        foreach (var other in Machines.ToArray()) {
             if (other == machine || !other.Skidder || other.InYard || other.Path is not { Length: > 0 } path) continue;
-            bool bound = other.State == ForestMachineState.Driving && !terrain.IsRoadTile(path[^1]) && other.Crew?.Backing == true;
-            if ((bound || terrain.IsSkidTrail(other.Tile)) && trail.IndexOfAny(path) >= 0) return true;
+            if (terrain.IsSkidTrail(other.Tile)) {
+                var exit = new WorkResult<int[]>();
+                foreach (int unit in FindPathWork(null, other.Tile, terrain.IsRoadTile, exit, networkOnly: true)) yield return unit;
+                if (exit.Value != null && trail.AsSpan().IndexOfAny(exit.Value) >= 0) result.Value = true;
+            } else if (!(other.State == ForestMachineState.Driving && !terrain.IsRoadTile(path[^1]) && other.Crew.Backing)) continue;
+            if (result.Value |= trail.AsSpan().IndexOfAny(path) >= 0) yield break;
         }
-        return false;
     }
 
-    private int Beyond(int[] way, int mouth)
+    // The place past the trail mouth from where it reverses in: the first along the road that no other skidder waits on or unloads at.
+    private int Beyond(ForestMachine machine, int[] way, int mouth)
     {
         Span<int> next = stackalloc int[4];
-        int best = -1, from = mouth > 0 ? way[mouth - 1] : -1, trail = way[mouth + 1];
-        foreach (int tile in next[..terrain.GetNetworkNeighbours(way[mouth], next)])
-            // Straight on along the road before a side road.
-            if (tile != from && tile != trail && terrain.IsRoadTile(tile) && (best < 0 || tile - way[mouth] == way[mouth] - from)) best = tile;
-        return best;
+        int from = mouth > 0 ? way[mouth - 1] : -1, at = way[mouth], trail = way[mouth + 1];
+        for (int i = 0; i < MostWaiting; i++) {
+            int best = -1;
+            foreach (int tile in next[..terrain.GetNetworkNeighbours(at, next)])
+                // Straight on along the road before a side road.
+                if (tile != from && tile != trail && terrain.IsRoadTile(tile) && (best < 0 || tile - at == at - from)) best = tile;
+            if (best < 0 || !Machines.Exists(m => m.Skidder && m.Site != null && (m != machine && m.Crew.Backing && m.Path is { Length: > 0 } path && path[^1] == best ||
+                m.Destination >= 0 && DestinationDocks(m.Destination).Contains(best)))) return best;
+            (from, at) = (at, best);
+        }
+        return -1;
     }
 
     private IEnumerable<int> DriveSkidderWork(ForestMachine machine, Func<int, bool> goal, ForestMachineState arrive)

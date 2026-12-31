@@ -1229,6 +1229,7 @@ namespace ForesTycoon
                             if (!heldTrees.TryGetValue(log.Tree.Id, out var tree) || tree.Detail < terrain.CurrentForestLod)
                                 heldTrees[log.Tree.Id] = tree = terrain.HarvestTree(tile, log.Tree, log.Tree.AnchorYear);
                             tree.Draw(log, butt, (tip - butt).Normalized(), year, slash, work.Fall < 1 ? 0 : Limbed(log, butt.Xy, tip.Xy, work.Man, work.Last), Math.Min(1, work.Fall));
+                            if (tree.Cleared is > 0 and var clean) RoundLog(Matrix4.Identity, butt, Vector3.Lerp(butt, tip, clean), radius, StemSeed(log.Tree.Id), 1 - (1 - StemTaper) * clean);
                             continue;
                         }
                         RoundLog(Matrix4.Identity, butt, tip, radius, StemSeed(log.Tree.Id), StemTaper);

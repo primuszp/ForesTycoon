@@ -10,6 +10,8 @@ internal sealed class HarvestedTree(TreeShapeSpec spec, ForestLod lod)
     private readonly DendroTreeGenerator.Mesh Mesh = DendroTreeGenerator.GenerateSeasonal(spec, lod, processing: true);
     internal ForestLod Detail => lod;
     internal float Travel { get; private set; }
+    /// <summary>The part of a hand felled stem, from its butt, that has no limbs left.</summary>
+    internal float Cleared { get; private set; }
     internal float SawStroke { get; private set; }
     internal float Radius { get; private set; }
     internal Vector2 Centre { get; private set; }
@@ -121,7 +123,10 @@ internal sealed class HarvestedTree(TreeShapeSpec spec, ForestLod lod)
         var scale = ForestTreeRenderState.Create(log.Tree, spec.Size, log.Tree.AnchorYear).Scale;
         var bole = Vector3.UnitZ;
         if (lies > 0) {
-            float far = WorldScale.SawHeight + length * .75f;
+            // The bole of a broadleaf ends where it forks.
+            float top = 0;
+            foreach (var vertex in Mesh.Trunk) top = Math.Max(top, vertex.Position.Z);
+            float far = Math.Max(cut + length * .1f, Math.Min(cut + length * .75f, top * scale.Z * .9f));
             var run = (Section(far / scale.Z).Centre - Section(cut / scale.Z).Centre) * scale.X;
             bole = new Vector3(run.X * lies, run.Y * lies, far - cut).Normalized();
         }
@@ -136,10 +141,12 @@ internal sealed class HarvestedTree(TreeShapeSpec spec, ForestLod lod)
         var place = Matrix4.CreateTranslation(new Vector3(-centre.X, -centre.Y, -cut)) * turn * Matrix4.CreateTranslation(butt);
         var wood = Matrix4.CreateScale(scale.X, scale.X, scale.Z) * place;
         var crown = Matrix4.CreateScale(scale.Y, scale.Y, scale.Z) * place;
-        Emit(Mesh.Trunk, wood, (cut - piece * WorldScale.MetresToWorld) / scale.Z, true);
         bool working = Travel > 0 || limbed > 0;
         float knives = (limbed > 0 ? WorldScale.SawHeight + limbed * WorldScale.MetresToWorld : Travel > 0 ? grip : cut) / scale.Z;
         if (limbed > 0) knives = Math.Max(knives, lastKnife);   // he may step back; what is cut stays cut
+        Cleared = limbed > 0 ? (knives * scale.Z - WorldScale.SawHeight) / length : 0;
+        // What he has cleared is a log already.
+        Emit(Mesh.Trunk, wood, limbed > 0 ? knives : (cut - piece * WorldScale.MetresToWorld) / scale.Z, true);
         if (Mesh.Limbs is not { Length: > 0 } limbs) Emit(Mesh.Branches, crown, knives, false);
         else {
             foreach (var limb in limbs) {
