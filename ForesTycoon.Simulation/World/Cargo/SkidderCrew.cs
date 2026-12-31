@@ -35,6 +35,9 @@ internal sealed class CrewMember(CrewRole role)
 /// <summary>A felled stem on the forest floor, with the tile that keeps it.</summary>
 internal readonly record struct LyingStem(int Tile, ulong Id);
 
+/// <summary>Where a stem of the load lay when the winch took it, and which end the rope is round.</summary>
+internal readonly record struct RopedStem(ulong Id, PlanPoint Butt, PlanPoint Tip, bool TipFirst);
+
 /// <summary>A whole stem put down at the landing, sawn from its butt.</summary>
 internal readonly record struct LandedStem(CutLog[] Pieces, PlanPoint Butt, PlanPoint Tip);
 
@@ -56,24 +59,27 @@ internal sealed class SkidderCrew
     /// <summary>How far the hooked stems have come in, 0 … 1.</summary>
     internal double Winched;
     internal List<LandedStem> Landed = [];
+    internal List<RopedStem> Roped = [];
     /// <summary>Where the player wants it next, once its hands are empty; -1 for nowhere else.</summary>
     internal int Next = -1;
     /// <summary>The machine has passed the mouth of the trail, or stands on it: it reverses to its stand, winch to the timber.</summary>
     internal bool Backing;
     /// <summary>The faller looked and found no tree he may or can fell from this stand now.</summary>
     internal bool NoTree;
+    /// <summary>Nothing is left that any stand would reach: the bucker finishes, and the job is done.</summary>
+    internal bool Exhausted;
 
     /// <summary>A new job: everyone aboard and nothing chosen. Wood already put down stays what it is.</summary>
     internal void Clear()
     {
-        (Phase, Stand, Hooked, Winched, Next, NoTree, Backing) = (SkidderPhase.ToStand, -1, 0, 0, -1, false, false);
-        Choked.Clear();
+        (Phase, Stand, Hooked, Winched, Next, NoTree, Backing, Exhausted) = (SkidderPhase.ToStand, -1, 0, 0, -1, false, false, false);
+        Choked.Clear(); Roped.Clear();
         foreach (var man in Members) man.Begin(CrewTask.Aboard);
     }
 
     internal SkidderCrewCheckpoint Capture() => new(Phase, Stand,
         Array.ConvertAll(Members, m => new CrewMemberCheckpoint(m.Task, m.At, m.Yaw, m.Time, m.Goal, m.Stem, m.Tile, m.Angle, m.Side, m.Round, m.Blocked)),
-        [.. Choked], Hooked, Winched, [.. Landed], Next, NoTree, Backing);
+        [.. Choked], Hooked, Winched, [.. Landed], Next, NoTree, Backing, Exhausted, [.. Roped]);
 
     internal static SkidderCrew Restore(SkidderCrewCheckpoint s, Predicate<int> validTile)
     {
@@ -81,11 +87,13 @@ internal sealed class SkidderCrew
         var crew = new SkidderCrew();
         if (s == null) return crew;
         CheckpointGuard.Require(Enum.IsDefined(s.Phase) && (s.Stand == -1 || validTile(s.Stand)) && s.Members?.Length == crew.Members.Length &&
-            s.Choked != null && s.Hooked >= 0 && s.Hooked <= s.Choked.Length && Array.TrueForAll(s.Choked, c => validTile(c.Tile)) && s.Landed != null &&
+            s.Choked != null && s.Hooked >= 0 && s.Hooked <= s.Choked.Length && Array.TrueForAll(s.Choked, c => validTile(c.Tile)) && s.Landed != null && s.Roped != null &&
             (s.Next == -1 || validTile(s.Next)), "skidder crew");
         CheckpointGuard.Require(s.Winched is >= 0 and <= 1, "winch");
-        (crew.Phase, crew.Stand, crew.Hooked, crew.Winched, crew.Next, crew.NoTree, crew.Backing) = (s.Phase, s.Stand, s.Hooked, s.Winched, s.Next, s.NoTree, s.Backing);
+        (crew.Phase, crew.Stand, crew.Hooked, crew.Winched, crew.Next, crew.NoTree, crew.Backing, crew.Exhausted) = (s.Phase, s.Stand, s.Hooked, s.Winched, s.Next, s.NoTree, s.Backing, s.Exhausted);
         crew.Choked.AddRange(s.Choked);
+        foreach (var rope in s.Roped) CheckpointGuard.Require(Place(rope.Butt) && Place(rope.Tip), "roped stem");
+        crew.Roped.AddRange(s.Roped);
         for (int i = 0; i < s.Members.Length; i++) {
             var m = s.Members[i];
             CheckpointGuard.Require(m != null && Enum.IsDefined(m.Task) && Place(m.At) && double.IsFinite(m.Yaw) && (m.Goal is not { } goal || Place(goal)) && m.Round >= 0 &&
@@ -107,4 +115,4 @@ internal sealed class SkidderCrew
 internal sealed record CrewMemberCheckpoint(CrewTask Task, PlanPoint At, double Yaw, double Time, PlanPoint? Goal, ulong Stem, int Tile, double Angle, int Side, int Round, double Blocked);
 
 internal sealed record SkidderCrewCheckpoint(SkidderPhase Phase, int Stand, CrewMemberCheckpoint[] Members, LyingStem[] Choked, int Hooked,
-    double Winched, LandedStem[] Landed, int Next, bool NoTree, bool Backing);
+    double Winched, LandedStem[] Landed, int Next, bool NoTree, bool Backing, bool Exhausted, RopedStem[] Roped);

@@ -7,7 +7,7 @@ namespace ForesTycoon;
 partial class ForestryLogistics
 {
     internal const double WalkSpeed = 1.4, SawWalkSpeed = 1.26, RopeWalkSpeed = .81;
-    private const double Arrived = .15, WalkPatience = 10, ShoulderRoom = .35, MachineRoom = 1.8, PersonRoom = .5;
+    private const double Arrived = .01, WalkPatience = 10, ShoulderRoom = .35, MachineRoom = 1.8, PersonRoom = .5;
     private readonly List<(PlanPoint A, PlanPoint B, double Room)> wayside = [];
 
     /// <summary>One step towards <paramref name="goal"/>; true once there. The task (walking, pulling the rope) is the caller's.</summary>
@@ -93,6 +93,7 @@ partial class ForestryLogistics
                 var front = rig.Units[0]; var rear = rig.Units[^1];
                 Add(front.Axle + PlanPoint.Forward(front.Yaw), rear.Axle, MachineRoom);
             }
+            if (other.Crew != null) foreach (var stem in other.Crew.Landed) Add(stem.Butt, stem.Tip, stem.Pieces[0].Diameter * .5 + ShoulderRoom);
             if (other.Crew != null) foreach (var person in other.Crew.Members)
                 if (person != man && person.Task != CrewTask.Aboard) Add(person.At, person.At, PersonRoom);
         }

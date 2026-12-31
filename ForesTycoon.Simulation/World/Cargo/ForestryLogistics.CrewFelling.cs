@@ -21,6 +21,7 @@ partial class ForestryLogistics
         // The rate of the hands; nobody walks faster for it.
         double hands = dt * Tuning[Tune.SkidderHandling] / OutdoorWorkTimeFactor(machine.Tile);
         foreach (int unit in UpdateFallerWork(machine, dt, hands)) yield return unit;
+        UpdateBucker(machine, dt, hands);
     }
 
     /// <summary>Felled and limbed stems the machine can take from where it stands, not in anybody's hands.</summary>

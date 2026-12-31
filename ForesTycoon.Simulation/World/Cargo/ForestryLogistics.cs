@@ -59,7 +59,9 @@ namespace ForesTycoon
         internal float DesignatedTimber(int tile) => SiteAt(tile) is { } site ? forest.AvailableTimber(tile, site.MarkedTrees) : 0;
 
         /// <summary>Timber not yet at a mill: standing in the sites, in stacks and on the machines, m³.</summary>
-        internal float Remaining {get {float sum=0;foreach(var site in Sites)sum+=Volume(site);foreach(var s in Stacks)sum+=s.Volume;foreach(var m in Machines)sum+=m.Cargo+m.LogTransferVolume;foreach(var t in Trucks)sum+=t.Vehicle?.CargoAmount??0;foreach(var train in Railways)sum+=train.Timber;return sum;}}
+        internal float Remaining {get {float sum=0;foreach(var site in Sites)sum+=Volume(site);foreach(var s in Stacks)sum+=s.Volume;foreach(var m in Machines)sum+=m.Cargo+m.LogTransferVolume+LandedVolume(m);foreach(var t in Trucks)sum+=t.Vehicle?.CargoAmount??0;foreach(var train in Railways)sum+=train.Timber;return sum;}}
+        /// <summary>Whole stems a skidder has put down and its bucker has not sawn yet, m³.</summary>
+        internal static float LandedVolume(ForestMachine machine) { float sum = 0; if (machine.Crew != null) foreach (var stem in machine.Crew.Landed) foreach (var piece in stem.Pieces) sum += piece.Volume; return sum; }
         /// <summary>Last complete inventory publication. Presentation reads this without traversing the world.</summary>
         private TimberInventory staging = new();
         internal TimberInventory Inventory { get; private set; } = new();
@@ -267,7 +269,7 @@ namespace ForesTycoon
                 inventory?.Pieces.Add(stack.Tile, stack.Pieces);
                 yield return 1;
             }
-            foreach (var machine in Machines) { sum += machine.Cargo + machine.LogTransferVolume; yield return 1; }
+            foreach (var machine in Machines) { sum += machine.Cargo + machine.LogTransferVolume + LandedVolume(machine); yield return 1; }
             foreach (var truck in Trucks) { sum += truck.Vehicle?.CargoAmount ?? 0; yield return 1; }
             foreach (var line in Railways) { sum += line.Timber; yield return 1; }
             result.Value = sum;

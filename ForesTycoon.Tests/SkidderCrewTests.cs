@@ -76,7 +76,8 @@ public sealed class SkidderCrewTests
         crew.Landed.Add(new(pieces, new(1, 2), new(3, 9)));
         foreach (var man in crew.Members)
             (man.Task, man.At, man.Yaw, man.Time, man.Goal, man.Stem, man.Tile, man.Angle, man.Side, man.Round, man.Blocked) = (CrewTask.Limb, new(5, 6), 1.5, 2.5, new(8, 9), 11, Tile(11, 12), .7, -1, 2, .5);
-        crew.NoTree = true;
+        (crew.NoTree, crew.Backing, crew.Exhausted) = (true, true, true);
+        crew.Roped.Add(new(7, new(1, 1), new(9, 9), true));
         string before = Saved(s);
         var copy = Build(trail: true);
         copy.Logistics.Restore(JsonSerializer.Deserialize<LogisticsCheckpoint>(before));
@@ -319,6 +320,7 @@ public sealed class SkidderCrewTests
     public void OutOfSeasonHeWaits()
     {
         var s = Build(trail: true, tuning: new() { ["SeasonalForestry"] = 1 });
+        while (new ForestWorkCalendar(s.Forest.ForestYear).Month != 7) s.Forest.Update(ForestSystem.DefaultSecondsPerYear / 48);
         Assert.False(s.Logistics.CampOpen(s.Site));
         Assert.True(Send(s, Stand[4]), s.Logistics.Status);
         Run(s, 200);
@@ -326,5 +328,170 @@ public sealed class SkidderCrewTests
         Assert.Equal(CrewTask.Idle, s.Crew.Faller.Task);
         Assert.True(s.Skidder.Working);
         Assert.Equal("Idényen kívül szünetel", s.Logistics.SkidderWait(s.Skidder));
+    }
+
+    private static double AllWood(Scene s) => s.Logistics.Sites.Sum(site => (double)s.Logistics.Volume(site)) + s.Skidder.Cargo
+        + ForestryLogistics.LandedVolume(s.Skidder) + s.Logistics.Stacks.Sum(x => x.StoredVolume);
+
+    private static string Where(Scene s) => $"{s.Crew.Phase}, {s.Skidder.State} on {s.Skidder.Tile} of {s.Crew.Stand}, {string.Join(", ", s.Crew.Members.Select(m => $"{m.Role} {m.Task} {m.Time:0.0}"))}, "
+        + $"cargo {s.Skidder.Cargo:0.0}, landed {s.Crew.Landed.Count}, stack {s.Logistics.Stacks.Sum(x => x.Volume):0.0}, left {(s.Logistics.Sites.Count > 0 ? s.Logistics.Volume(s.Site) : 0):0.0}, {s.Logistics.Status}";
+
+    [Fact]
+    public void AFullLoadOfWholeStemsLeavesForTheLanding()
+    {
+        var s = Build(trail: true);
+        Assert.True(Send(s, Stand[4]), s.Logistics.Status);
+        double wood = AllWood(s);
+        Assert.True(RunUntil(s, 900, () => s.Crew.Phase == SkidderPhase.Choke), Where(s));
+        var lengths = s.Crew.Choked.ToDictionary(c => c.Id, c => { Assert.True(s.Forest.IndividualTrees.TryGet(c.Tile, out var p)); return p.Logs.Single(l => l.Tree.Id == c.Id).RemainingMetres; });
+        var ready = s.Logistics.ReadyStems(s.Skidder, Timber(s)).ToList();
+        double chosen = ready.Where(t => lengths.ContainsKey(t.Id)).Sum(t => (double)t.Volume);
+        Assert.All(ready.Where(t => !lengths.ContainsKey(t.Id)), t => Assert.True(chosen + t.Volume > 7));
+        Assert.True(RunUntil(s, 400, () => s.Crew.Phase == SkidderPhase.Winch && s.Skidder.Cargo > 0), Where(s));
+        var from = ForestryLogistics.Fairlead(s.Skidder);
+        while (s.Crew.Phase == SkidderPhase.Winch && s.Crew.Winched < 1) {
+            foreach (var rope in s.Crew.Roped) {
+                var near = rope.TipFirst ? rope.Tip : rope.Butt; var line = near - from;
+                double t = Math.Clamp((s.Crew.Choker.At - from).Dot(line) / line.Dot(line), 0, 1);
+                Assert.True((s.Crew.Choker.At - (from + line * t)).Length >= 3, Where(s));
+            }
+            Step(s);
+        }
+        Assert.True(RunUntil(s, 120, () => s.Crew.Phase == SkidderPhase.ToLanding), Where(s));
+        Assert.True(s.Skidder.Cargo <= 7.001f || lengths.Count == 1);
+        foreach (var stem in ForestryLogistics.Stems(s.Skidder.Pieces))
+            Assert.InRange(stem.Sum(p => p.Length) - lengths[stem[0].TreeId], -.05, .05);
+        Assert.Equal(lengths.Count, ForestryLogistics.Stems(s.Skidder.Pieces).Count());
+        Assert.InRange(AllWood(s) - wood, -.01, .01);
+    }
+
+    [Fact]
+    public void AGiantStemIsHauledAlone()
+    {
+        var s = Build(trail: true, tuning: new() { ["SkidderCapacity"] = 1 });
+        Assert.True(Send(s, Stand[4]), s.Logistics.Status);
+        Assert.True(RunUntil(s, 900, () => s.Crew.Phase == SkidderPhase.ToLanding), Where(s));
+        Assert.Single(ForestryLogistics.Stems(s.Skidder.Pieces));
+        Assert.True(RunUntil(s, 300, () => s.Logistics.Stacks.Sum(x => x.Volume) > .1f), Where(s));
+    }
+
+    [Fact]
+    public void TheFallerWorksWhileTheMachineIsAway()
+    {
+        var s = Build(trail: true);
+        Assert.True(Send(s, Stand[4]), s.Logistics.Status);
+        bool worked = false;
+        RunUntil(s, 1500, () => worked |= s.Crew.Phase is SkidderPhase.ToLanding or SkidderPhase.Unhook && s.Crew.Faller.Task is CrewTask.Fell or CrewTask.Limb);
+        Assert.True(worked, Where(s));
+    }
+
+    [Theory]
+    [InlineData(true, 0)]
+    [InlineData(false, 0)]
+    [InlineData(true, 40)]
+    public void AMarkedStandEndsOnTheLanding(bool trail, int thinning)
+    {
+        var s = Build(trail, thinning);
+        double wood = AllWood(s);
+        Assert.True(Send(s, Stand[4]), s.Logistics.Status);
+        double lane = AllWood(s) - wood;   // unmarked trees of the opened lane come on top
+        for (int i = 0; i < 9000 * 30 && (s.Skidder.Working || !s.Skidder.AtHome); i++) {
+            Step(s);
+            if (i % 300 == 0) Assert.InRange(AllWood(s) - wood - lane, -.05, .05);
+        }
+        Assert.True(s.Skidder.AtHome, Where(s));
+        Assert.Equal(0, s.Logistics.Volume(s.Site), 2);
+        var landing = Assert.Single(s.Logistics.Stacks);
+        Assert.InRange(landing.StoredVolume - wood - lane, -.05, .05);
+        Assert.All(landing.Pieces, p => Assert.True(p.Length <= CutLog.Metres + .001f));
+        Assert.All(s.Crew.Members, m => Assert.Equal(CrewTask.Aboard, m.Task));
+        Assert.False(s.Skidder.Working);
+    }
+
+    [Fact]
+    public void AFullLandingStopsTheWorkAndEmptyingItGoesOn()
+    {
+        var s = Build(trail: true);
+        Assert.True(Send(s, Stand[4]), s.Logistics.Status);
+        var landing = s.Logistics.Stacks[0]; landing.Capacity = 5;
+        Assert.True(RunUntil(s, 3000, () => s.Logistics.SkidderWait(s.Skidder) != null), Where(s));
+        Assert.Equal("A rakodó megtelt, ürítésre vár", s.Logistics.SkidderWait(s.Skidder));
+        Run(s, 120);
+        Assert.InRange(landing.Volume, 3, 5.6);
+        double before = AllWood(s);
+        landing.Take(landing.Volume); landing.Pieces = []; landing.Capacity = 0;
+        Assert.True(RunUntil(s, 600, () => landing.Volume > 6), Where(s));
+        Assert.True(before > 5);
+    }
+
+    [Fact]
+    public void ARemovedTrailIsExplainedAndRepairable()
+    {
+        var s = Build(trail: true);
+        Assert.True(Send(s, Stand[4]), s.Logistics.Status);
+        Assert.True(RunUntil(s, 1200, () => s.Crew.Phase == SkidderPhase.ToLanding && s.Skidder.State == ForestMachineState.Driving), Where(s));
+        int gap = Tile(11, 7);
+        Assert.True(s.Map.RemoveSkidTrail(gap));
+        Assert.True(RunUntil(s, 300, () => s.Skidder.PathBlocked), Where(s));
+        s.Map.MarkSkidTrailPath(Tile(11, 6), Tile(11, 8));
+        Assert.True(RunUntil(s, 400, () => s.Logistics.Stacks.Sum(x => x.Volume) > 1), Where(s));
+    }
+
+    [Fact]
+    public void HomeRequestFinishesTheLoad()
+    {
+        var s = Build(trail: true);
+        double wood = AllWood(s);
+        Assert.True(Send(s, Stand[4]), s.Logistics.Status);
+        Assert.True(RunUntil(s, 1200, () => s.Crew.Phase == SkidderPhase.Winch && s.Skidder.Cargo > 0), Where(s));
+        s.Logistics.SendHome(s.Skidder);
+        Assert.True(RunUntil(s, 1200, () => s.Skidder.AtHome), Where(s));
+        Assert.True(s.Logistics.Stacks.Sum(x => x.Volume) > 1);
+        Assert.Equal(0, ForestryLogistics.LandedVolume(s.Skidder));
+        Assert.InRange(AllWood(s) - wood, -.05, .05);
+    }
+
+    [Fact]
+    public void ANewOrderWaitsForTheLoadInHand()
+    {
+        int[] two = [.. Stand, Tile(18, 11), Tile(18, 12)];
+        var s = Build(trail: true, stand: two, mark: false);
+        SimulationWork.Complete(s.Logistics.DesignateWork(Stand, new WorkResult<int>()));
+        SimulationWork.Complete(s.Logistics.DesignateWork([Tile(18, 11), Tile(18, 12)], new WorkResult<int>()));
+        Assert.True(Send(s, Stand[4]), s.Logistics.Status);
+        Assert.True(RunUntil(s, 1200, () => s.Crew.Phase == SkidderPhase.Winch && s.Skidder.Cargo > 0), Where(s));
+        Assert.True(Send(s, Tile(18, 11)), s.Logistics.Status);
+        Assert.True(RunUntil(s, 1500, () => s.Skidder.Site == s.Logistics.SiteAt(Tile(18, 11))), Where(s));
+        Assert.True(s.Logistics.Stacks.Sum(x => x.Volume) > 1);
+        Assert.Equal(0, s.Skidder.Cargo);
+    }
+
+    [Fact]
+    public void EverySaveContinuesTheSameWork()
+    {
+        var s = Build(trail: true);
+        Assert.True(Send(s, Stand[4]), s.Logistics.Status);
+        var seen = new HashSet<(SkidderPhase, CrewTask, CrewTask, CrewTask)>();
+        int saves = 0;
+        for (int i = 0; i < 2400 * 30; i++) {
+            Step(s);
+            var now = (s.Crew.Phase, s.Crew.Faller.Task, s.Crew.Choker.Task, s.Crew.Bucker.Task);
+            if (i % 40 != 0 || !seen.Add(now)) continue;
+            saves++;
+            // The road vehicles' own state is empty here, so the logistics and the ground are the whole world.
+            var copy = Build(trail: true);
+            copy.Forest.Restore(s.Forest.Capture());
+            copy.Map.RestoreSkidTrails(s.Map.CaptureSkidTrails());
+            copy.Logistics.Restore(JsonSerializer.Deserialize<LogisticsCheckpoint>(Saved(s)));
+            var twin = copy with { Skidder = copy.Logistics.Machines[0] };
+            var other = Build(trail: true);
+            other.Forest.Restore(s.Forest.Capture()); other.Map.RestoreSkidTrails(s.Map.CaptureSkidTrails());
+            other.Logistics.Restore(s.Logistics.Capture());
+            var reference = other with { Skidder = other.Logistics.Machines[0] };
+            for (int k = 0; k < 20 * 30; k++) { Step(twin); Step(reference); }
+            Assert.True(Saved(reference) == Saved(twin), $"{now}");
+        }
+        Assert.True(saves > 15, $"{saves} different moments");
+        Assert.Contains(seen, x => x.Item1 == SkidderPhase.Unhook);
     }
 }

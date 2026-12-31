@@ -160,11 +160,11 @@ namespace ForesTycoon
                 var rear = rig.Units[1];
                 var along = PlanPoint.Forward(rear.Yaw);
                 var centre = rear.Axle + along * (rig.Profile.FrontLength + rig.Profile.RearLength + ForwarderLoading.Slot(2, true).X);
-                double half = CutLog.Metres * .5;
-                if (Pieces.Length > 0 && CutLog.Legacy(Cargo, Pieces) <= 0) half = Pieces.Max(p => p.Length) * .5;
-                yield return centre + along * half;
-                yield return centre;
-                yield return centre - along * half;
+                // The stems trail behind their butts at the plate, however long they are.
+                double length = Pieces.Length > 0 ? ForestryLogistics.Stems(Pieces).Max(s => s.Sum(p => (double)p.Length)) : CutLog.Metres;
+                var butts = centre + along * (CutLog.Metres * .5);
+                for (double at = 0; at < length; at += 2.5) yield return butts - along * at;
+                yield return butts - along * length;
             }
         }
         internal bool InYard => AtHome || Home != null && State == ForestMachineState.Driving && PathPosition == 0 && Path[0] == Home.TileId;
@@ -555,7 +555,7 @@ namespace ForesTycoon
                         foreach (int unit in UpdateProcessorWork(machine, pace, access)) yield return unit;
                     }
                     else if (running && machine.Skidder && machine.Site != null) {
-                        foreach (int unit in UpdateSkidderWork(machine, pace)) yield return unit;
+                        foreach (int unit in UpdateSkidderWork(machine, dt, pace)) yield return unit;
                     }
                     else if (running && machine.Working) {
                         foreach (int unit in UpdateForwarderWork(machine, pace, supply)) yield return unit;

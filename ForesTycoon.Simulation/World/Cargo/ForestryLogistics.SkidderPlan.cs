@@ -210,7 +210,7 @@ partial class ForestryLogistics
         foreach (int unit in PlanSkidderWork(machine, tile, plan)) yield return unit;
         if (plan.Value.Problem != null) { Status = plan.Value.Problem; yield break; }
         // Out at work the people come back first; a load in tow is put down before anything else.
-        if (machine.Crew.Phase != SkidderPhase.ToStand && machine.Working) {
+        if (machine.Site != null && (machine.Cargo > 0 || machine.Crew.Landed.Count > 0 || Array.Exists(machine.Crew.Members, m => m.Task != CrewTask.Aboard))) {
             machine.HomeRequested = false;
             machine.Crew.Next = tile;
             Status = $"{MachineName(machine)} befejezi, ami a kezében van, aztán átáll a kijelölt vágásra.";
@@ -253,7 +253,7 @@ partial class ForestryLogistics
     /// <summary>Why the skidder waits for something its crew cannot help, or null.</summary>
     internal string SkidderWait(ForestMachine machine)
     {
-        if (StackAt(machine.Destination) is { FreeSpace: <= 0 } && (machine.State == ForestMachineState.Unloading || machine.Crew.Phase == SkidderPhase.ToLanding || machine.Crew.Landed.Count > 0))
+        if (LandingFull(machine) && (machine.State == ForestMachineState.Unloading || machine.Crew.Phase == SkidderPhase.ToLanding || machine.Crew.Landed.Count > 0))
             return "A rakodó megtelt, ürítésre vár";
         if (machine.Crew is { Phase: SkidderPhase.AwaitStems, NoTree: true } && Tuning[Tune.SeasonalForestry] >= .5 && !CampOpen(machine.Site)) return "Idényen kívül szünetel";
         return null;
