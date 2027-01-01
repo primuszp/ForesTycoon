@@ -50,7 +50,11 @@ internal sealed class ComputerForester(SimulationWorld world)
         KeepRoads();
         ReopenTrail();
         Invest();
-        foreach (var mill in L.Mills.Where(m => m.Works != null).ToArray()) Supply(mill);
+        foreach (var mill in L.Mills.Where(m => m.Works != null).ToArray()) {
+            // A plant works as fast as its condition allows.
+            if (mill.Works is { Operational: true, Condition: < .7 } && world.Balance > Reserve) Do(() => world.QueuePlantRenovation(mill.TileId));
+            Supply(mill);
+        }
     }
 
     private void SendCrews()

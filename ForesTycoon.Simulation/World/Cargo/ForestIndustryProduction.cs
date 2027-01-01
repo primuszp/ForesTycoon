@@ -34,6 +34,8 @@ internal sealed partial class Sawmill
     internal int SourceStock => !Trades || Works is { Operational: false } ? 0 : (int)Math.Floor(Output - Shipped);
     internal bool TakesWood => Kind == ForestIndustry.EstateSawmill || Recipe.Wood > 0 || Works != null && Kind == ForestIndustry.PowerPlant && Recipe.Coal > 0;
     internal bool AcceptsWood => (Works?.Operational ?? true) && TakesWood;
+    /// <summary>An own plant worth bringing more wood to: people for more than lies in its yard, and for paper the additives without which the wood sells better.</summary>
+    internal bool WantsWood => Works is { Operational: true } && (Recipe.Labour == 0 || Labour / Recipe.Labour * Recipe.Wood > Stock) && (!Uses(IndustrySupply.Kaolin) || Kaolin + Chemicals > 0);
     internal bool Accepts(IndustrySupply cargo) => Works is { Operational: false } ? cargo == IndustrySupply.ConstructionMaterials && Works.MaterialNeeded > 0 : Kind != ForestIndustry.EstateSawmill && cargo switch {
         IndustrySupply.Labour => Recipe.Labour > 0,
         IndustrySupply.Kaolin => Recipe.Kaolin > 0,

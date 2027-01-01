@@ -118,7 +118,8 @@ namespace ForesTycoon
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool AwaitsLoad = false,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Craneless = false,
         // Written for the trucks without a trailer only: the other two are told apart by Craneless, as in older saves.
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] TruckKind Kind = TruckKind.Crane);
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] TruckKind Kind = TruckKind.Crane,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Dispatched = false);
     internal sealed record StackCheckpoint(int Id, int Tile, double Volume, double Value,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int Capacity = 0,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] TimberGrades Grades = default,

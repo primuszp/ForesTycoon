@@ -16,7 +16,7 @@ namespace ForesTycoon
             Depots.Select(d => new DepotCheckpoint(d.TileId, (int[])d.Footprint.Clone(), new(d.Position), d.Move, Depots.IndexOf(d.Hall) + 1, d.Front)).ToArray(),
             Trucks.Select(t => new TruckCheckpoint(t.Id, Depots.IndexOf(t.Home), t.Phase, t.Vehicle?.Id ?? -1, t.Source?.Id ?? -1, t.Destination,
                 t.HomeRequested, t.Target?.Id ?? -1, t.CargoValue, t.FuelCharged, Capture(t.Upkeep), t.RepeatHaul, t.Grades,
-                t.PlannedLoad, t.DeliveredOnOrder, t.YieldingBay, t.BayPriority, t.Ledger, t.AwaitsLoad, t.Kind == TruckKind.Semi, t.Rigid == null ? TruckKind.Crane : t.Kind)).ToArray(), nextTruckId,
+                t.PlannedLoad, t.DeliveredOnOrder, t.YieldingBay, t.BayPriority, t.Ledger, t.AwaitsLoad, t.Kind == TruckKind.Semi, t.Rigid == null ? TruckKind.Crane : t.Kind, t.Dispatched)).ToArray(), nextTruckId,
             Stacks.Select(s => new StackCheckpoint(s.Id, s.Tile, s.StoredVolume, s.Value, s.Capacity, s.Grades, s.Pieces.Length == 0 ? null : s.Pieces, s.Loader, (int[])s.Siding?.Clone())).ToArray(), nextStackId, Income, RunningCosts, Compartments.Count == 0 ? null : Compartments.Select(p => (int[])p.Corners.Clone()).ToArray(),
             FencedCompartments.Count == 0 ? null : FencedCompartments.Order().ToArray(), FenceWearClock,
             fenceServicedAt.Count == 0 ? null : new Dictionary<int, double>(fenceServicedAt),
@@ -156,7 +156,7 @@ namespace ForesTycoon
                 CheckpointGuard.NonNegative(t.BayPriority, "bay priority");
                 CheckpointGuard.Require(t.Ledger.Valid, "truck ledger");
                 var truck = new FleetTruck { Id = t.Id, Kind = t.Craneless ? TruckKind.Semi : t.Kind, Home = depots[t.Home], Phase = t.Phase, Source = Stack(t.Source), Destination = t.Destination,
-                    Target = Stack(t.Target), Grades = t.Grades, RepeatHaul = t.RepeatHaul, HomeRequested = t.HomeRequested, CargoValue = t.CargoValue, FuelCharged = t.FuelCharged,
+                    Target = Stack(t.Target), Grades = t.Grades, RepeatHaul = t.RepeatHaul, Dispatched = t.Dispatched, HomeRequested = t.HomeRequested, CargoValue = t.CargoValue, FuelCharged = t.FuelCharged,
                     PlannedLoad = t.PlannedLoad, DeliveredOnOrder = t.DeliveredOnOrder, YieldingBay = t.YieldingBay, AwaitsLoad = t.AwaitsLoad, BayPriority = t.BayPriority, Ledger = t.Ledger,
                     Upkeep = Restore(t.Upkeep, (uint)t.Id * 2246822519u + 1) };
                 if (t.Vehicle < 0) t.Grades.Validate(0, 0);

@@ -134,6 +134,8 @@ namespace ForesTycoon
         internal double BayPriority;
         internal bool OnHaul => Phase is TruckPhase.ToWork or TruckPhase.Working || YieldingBay;
         internal bool RepeatHaul;
+        /// <summary>A crew order sent it and chose the plant: with the wood at the landing that choice may change.</summary>
+        internal bool Dispatched;
         internal float PlannedLoad;
         internal double DeliveredOnOrder;
         /// <summary>Fuel already charged to the running costs, litres (the vehicle counts what it burns).</summary>
@@ -357,7 +359,7 @@ namespace ForesTycoon
 
         private IEnumerable<int> StartTruckOrderWork(FleetTruck truck, TimberStack source, int destination, bool mill, int[] route, int[] approach)
         {
-            truck.DeliveredOnOrder = 0;
+            truck.DeliveredOnOrder = 0; truck.Dispatched = false;
             truck.Source = source; truck.Destination = destination; truck.Target = mill ? null : StackAt(destination); truck.HomeRequested = false;
             if (truck.Target == null && !mill) { truck.Target = new TimberStack { Id = nextStackId++, Tile = destination }; Stacks.Add(truck.Target); InvalidateOrderPreviews(); }
             if (approach.Length >= 2) {
@@ -467,6 +469,7 @@ namespace ForesTycoon
                 }
                 if (v.SteeringBlockedReason != null) Status = v.SteeringBlockedReason;
                 truck.AwaitsLoad = false;
+                foreach (int unit in RedirectTruckWork(truck)) yield return unit;
                 float stock = StockFor(truck);
                 // Less room than a log pile needs stops the feeder, so what is there has to go.
                 if (truck.OnHaul && !truck.HomeRequested && v.CargoAmount <= .0001f && truck.Source.FreeSpace > FeederRoom) {
@@ -590,7 +593,7 @@ namespace ForesTycoon
             truck.Vehicle = null; truck.FuelCharged = 0; truck.Phase = TruckPhase.Parked;
             truck.BayPriority = 0;
             truck.YieldingBay = truck.AwaitsLoad = false;
-            truck.RepeatHaul = false; truck.Source = null; truck.Target = null; truck.Destination = -1; truck.HomeRequested = false;
+            truck.RepeatHaul = truck.Dispatched = false; truck.Source = null; truck.Target = null; truck.Destination = -1; truck.HomeRequested = false;
         }
 
         /// <summary>The harvest site a tile belongs to, or null.</summary>

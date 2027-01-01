@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace ForesTycoon;
 
-/// <summary>One order for a marked felling: the game picks a free processor or skidder, a landing, a free truck and the nearest mill.</summary>
+/// <summary>One order for a marked felling: the game picks a free processor or skidder, a landing, a free truck and the plant for the wood (<c>WoodTaker</c>).</summary>
 internal sealed record DispatchCrewCommand(int Tile) : IWorldCommand
 {
     public WorldCommandRecord ToRecord(ulong tick) => new(tick, WorldCommandKind.DispatchCrew, Tile, 0, 0, 0, false);
@@ -145,7 +145,7 @@ partial class ForestryLogistics
             double forwarder = HaulEconomics.Forwarder(Tuning, leg);
             total += forwarder; text += $" + forwarder {leg * TileMetres:0} m · {forwarder:0.#}";
         }
-        if (Mills.Where(TakesTimber).MinBy(m => TilesApart(landing.Tile, m.TileId)) is { } mill) {
+        if (WoodTaker(landing) is { } mill) {
             int leg = TilesApart(landing.Tile, mill.TileId);
             double truck = HaulEconomics.Truck(Tuning, leg, RoadSurface.Gravel);
             total += truck; text += $" + teherautó {leg * TileMetres:0} m · {truck:0.#}";
@@ -207,12 +207,39 @@ partial class ForestryLogistics
         result.Value = $"#{forwarder.Id} forwarder → {StackName(landing)} · {truck.Value}";
     }
 
+    /// <summary>The plant a landing's wood goes to. First one that takes most of what lies here, before the crew's first logs one that saws;
+    /// of those the estate's own while it wants wood, then a buyer; of those the nearest.</summary>
+    private Sawmill WoodTaker(TimberStack landing, List<Sawmill> except = null)
+    {
+        bool Takes(Sawmill mill) => landing.Volume < 1 ? mill.Kind is ForestIndustry.EstateSawmill or ForestIndustry.Sawmill : landing.Available(DestinationGrade(mill.TileId)) >= landing.Volume / 2;
+        Sawmill best = null;
+        (int Rank, int Away) key = default;
+        foreach (var mill in Mills) {
+            if (!TakesTimber(mill) || except?.Contains(mill) == true) continue;
+            var at = ((Takes(mill) ? 0 : 3) + (mill.WantsWood ? 0 : mill.Works == null ? 1 : 2), TilesApart(landing.Tile, mill.TileId));
+            if (best == null || at.CompareTo(key) < 0) (best, key) = (mill, at);
+        }
+        return best;
+    }
+
+    /// <summary>What lies at the landing changes while a crew works: an empty truck that the crew order sent goes with the next load where that one belongs.</summary>
+    private IEnumerable<int> RedirectTruckWork(FleetTruck truck)
+    {
+        var v = truck.Vehicle;
+        if (!truck.Dispatched || !truck.OnHaul || truck.HomeRequested || v.CargoAmount > .0001f || v.DetourCooldown > 0 || truck.Source.Volume < 1 ||
+            !v.Transit && v.TransportState is not (VehicleTransportState.Waiting or VehicleTransportState.Loading or VehicleTransportState.Returning) ||
+            WoodTaker(truck.Source) is not { } mill || mill.TileId == truck.Destination) yield break;
+        v.DetourCooldown = 10;
+        var plan = new WorkResult<TruckJourney>();
+        foreach (int unit in TruckJourneyWork(truck, truck.Source.Tile, mill.TileId, plan, v.Transit ? -1 : v.Route[0])) yield return unit;
+        if (plan.Value.Route == null) yield break;
+        truck.Destination = mill.TileId;
+        if (!v.Transit) v.SawmillTileId = mill.TileId;
+    }
+
     internal IEnumerable<int> SendCrewTruckWork(TimberStack landing, WorkResult<string> result)
     {
-        double Distance(Sawmill mill) => terrain.TryGetTileCenter(landing.Tile, out var a) && terrain.TryGetTileCenter(mill.TileId, out var b) ? (b - a).Length : double.MaxValue;
-        // The nearest plant that takes most of what lies here; before the crew's first logs, one that saws.
-        bool Takes(Sawmill mill) => landing.Volume < 1 ? mill.Kind is ForestIndustry.EstateSawmill or ForestIndustry.Sawmill : landing.Available(DestinationGrade(mill.TileId)) >= landing.Volume / 2;
-        var mill = Mills.Where(TakesTimber).OrderByDescending(Takes).ThenBy(Distance).FirstOrDefault();
+        var mill = WoodTaker(landing);
         var truck = FreeTruck(landing);
         result.Value = mill == null ? "nincs fát fogadó üzem, a fa a sarangon marad"
             : !NeedsTruck(landing) ? "a sarangot már hordják"
@@ -220,7 +247,13 @@ partial class ForestryLogistics
                 ? $"a teherautódon nincs daru: ide rakodógép kell ({LoaderPrice:N0} eFt, Gépek · Rakodók)"
             : truck == null ? "nincs szabad teherautó: amint egy hazaér, küldd ki (Termel · Kitermelés · Teherautó küldése)" : null;
         if (result.Value != null) yield break;
-        foreach (int unit in AssignTimberHaulWork(new(0, landing.Id, mill.TileId, -1, FleetVehicleType.Truck, truck.Id))) yield return unit;
+        // One no road leads to is left out, and the next best gets the wood.
+        for (var cutOff = new List<Sawmill>(); ; mill = WoodTaker(landing, cutOff)) {
+            foreach (int unit in AssignTimberHaulWork(new(0, landing.Id, mill.TileId, -1, FleetVehicleType.Truck, truck.Id))) yield return unit;
+            cutOff.Add(mill);
+            if (LastTimberHaul.Accepted || WoodTaker(landing, cutOff) == null) break;
+        }
+        truck.Dispatched = LastTimberHaul.Accepted;
         result.Value = LastTimberHaul.Accepted ? $"a #{truck.Id} teherautó a {mill.Kind.Label()} felé hordja" : "a teherautó nem indult: " + Status;
     }
 }

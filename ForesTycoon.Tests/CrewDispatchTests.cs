@@ -219,6 +219,57 @@ public sealed class CrewDispatchTests
         Assert.Equal(l.Mills[sawlog].TileId, l.Trucks[0].Destination);
     }
 
+    // A buyer close by, a sawmill of the estate's own further on, one truck and a landing with saw logs.
+    private static GameWorld OwnSawmill(int labour, out ForestryLogistics l)
+    {
+        var world = new GameWorld(new TerrainMap(TerrainSettings.Default.WithNodeSize(33, 42), (_, _) => 4));
+        int At(int u, int v) => u * 32 + v;
+        world.Forest.Clear();
+        world.QueueRoadPath(At(4, 2), At(4, 28), false);
+        world.QueuePlaceDepot(At(5, 4));
+        world.QueuePlaceIndustry(At(6, 13), ForestIndustry.EstateSawmill); world.QueuePlaceIndustry(At(6, 22), ForestIndustry.Sawmill);
+        world.ExecutePendingCommands();
+        l = world.Logistics;
+        l.Mills[1].Works = new();
+        l.Mills[1].Labour = labour;
+        Assert.True(l.PlaceStack(At(3, 10)), l.Status);
+        l.Stacks[0].Add(30, 3000, new(new(30, 3000), default, default));
+        l.Trucks.Clear();
+        l.AddFleetVehicle(l.Depots[0], FleetVehicleType.Truck);
+        return world;
+    }
+
+    [Theory]
+    [InlineData(24, 1)]
+    [InlineData(0, 0)]   // nobody works there: the wood would lie in its yard unpaid
+    public void TheEstatesOwnSawmillComesBeforeANearerBuyer(int labour, int mill)
+    {
+        using var world = OwnSawmill(labour, out var l);
+        SimulationWork.Complete(l.SendCrewTruckWork(l.Stacks[0], new WorkResult<string>()));
+        Assert.True(l.Trucks[0].OnHaul, l.Status);
+        Assert.Equal(l.Mills[mill].TileId, l.Trucks[0].Destination);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]   // the player chose the sawmill: the truck waits for saw logs as told
+    public void ACrewsTruckTakesTheOtherWoodWhereItBelongs(bool crew)
+    {
+        using var world = OwnSawmill(60, out var l);
+        var truck = l.Trucks[0];
+        var (buyer, own, landing) = (l.Mills[0], l.Mills[1], l.Stacks[0]);
+        if (crew) SimulationWork.Complete(l.SendCrewTruckWork(landing, new WorkResult<string>()));
+        else Assert.True(l.AssignTruck(truck, landing, own.TileId), l.Status);
+        truck.RepeatHaul = true;   // the crew goes on working
+        for (int i = 0; i < 30 * 900 && own.Received < 30 - .01; i++) world.Update(1d / 30);
+        Assert.InRange(own.Received, 29.9, 30.1);
+        landing.Add(30, 1500, new(default, new(30, 1500), default));
+        using var save = new MemoryStream();
+        world.Save(save); save.Position = 0; world.Load(save);
+        for (int i = 0; i < 30 * 900 && world.Logistics.Mills[0].Received < 29.9; i++) world.Update(1d / 30);
+        Assert.Equal(crew ? 30 : 0, world.Logistics.Mills[0].Received, 1d);
+    }
+
     [Fact]
     public void WoodLeftAtALandingWaitsForATruckButAMarkedFellingComesFirst()
     {
