@@ -178,6 +178,7 @@ internal sealed partial class ForestryLogistics
             Status = "A kijelölés érint egy meglévő erdőrészletet.";
             return false;
         }
+        if (!Array.TrueForAll(tiles, OwnLand)) { Status = "Erdőrészletet csak a saját földeden jelölhetsz ki."; return false; }
         if (replacing != null && BoundaryChangeProblem(replacing, tiles) is {} problem) { Status = problem; return false; }
         var parcel = new ForestCompartment(replacing?.Number ?? Compartments.Count + 1, (int[])corners.Clone(), tiles, ForestBoundary.Outline(tiles, terrain.Settings.TileRows).ToArray());
         if (replacing == null) Compartments.Add(parcel);

@@ -835,6 +835,7 @@ namespace ForesTycoon
             }
             sceneInput.Up(interaction, e.Button, (int)Math.Round(MousePosition.X), (int)Math.Round(MousePosition.Y), nodeHovered, UiCapturesPointer);
             if (terrainClick && interaction.ActiveTool == TerrainEditTool.Inspect && (MousePosition - inspectDown).LengthSquared < 16) {
+                if (showLand && world.HoveredTileId >= 0) landPick = world.Logistics.Land.ParcelOf(world.HoveredTileId);
                 if (showInfo) pinnedTile = world.HoveredTileId;
                 if (showManagement && world.HoveredTileId >= 0) management.SelectTile(world.HoveredTileId);
             }
@@ -857,7 +858,7 @@ namespace ForesTycoon
                 return;
             }
             if (!SceneInputEnabled || imgui != null && ImGui.GetIO().WantTextInput) return;
-            if (e.Key == Keys.Escape && !e.IsRepeat && (showDevelopment || showVehicles)) { if (showDevelopment) showDevelopment = false; else showVehicles = false; return; }
+            if (e.Key == Keys.Escape && !e.IsRepeat && (showDevelopment || showVehicles || showLand)) { if (showDevelopment) showDevelopment = false; else if (showVehicles) showVehicles = false; else showLand = false; return; }
             if (e.Key == Keys.Escape && followCar != null) { followCar = null; return; }
             if (interaction.Pending != null && !management.Selection.Drawing && !management.Selection.EditingStems &&
                 e.Key is Keys.Enter or Keys.KeyPadEnter or Keys.Escape) {

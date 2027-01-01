@@ -406,6 +406,7 @@ sealed partial class Viewport
         var plates = world.CompartmentPlates;
         if (plates == null) return;
         plates.Clear();
+        if (AddLandPlates(plates)) return;
         if (world.Logistics == null || !ShowCompartmentPlates && !CompartmentLayerShown) return;
         var hovered = HoveredCompartment;
         if (CompartmentLayerShown) {

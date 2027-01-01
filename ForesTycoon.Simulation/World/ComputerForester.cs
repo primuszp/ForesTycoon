@@ -27,7 +27,7 @@ internal sealed class ComputerForester(SimulationWorld world, int estate = 0)
     private readonly HashSet<ForestMachine> mended = new();
     private readonly HashSet<TimberStack> lostPiles = new();
     private readonly HashSet<ForestIndustry> noPlace = new();
-    private bool noParking;
+    private bool noParking, outOfWood;
     private int month = -1;
 
     private ForestryLogistics L => world.Logistics;
@@ -164,7 +164,7 @@ internal sealed class ComputerForester(SimulationWorld world, int estate = 0)
             for (int v = 2; v < Rows - CutSide - 2; v += 2) {
                 double volume = 0;
                 foreach (int tile in Square(u, v)) {
-                    if (cut.Contains(tile) || L.SiteAt(tile) != null || world.Map.HasDynamicWater(world.Map.Tiles[tile])) { volume = 0; break; }
+                    if (!L.OwnLand(tile) || cut.Contains(tile) || L.SiteAt(tile) != null || world.Map.HasDynamicWater(world.Map.Tiles[tile])) { volume = 0; break; }
                     volume += world.Forest.AvailableTimber(tile);
                 }
                 if (volume < CutVolume) continue;
@@ -172,7 +172,8 @@ internal sealed class ComputerForester(SimulationWorld world, int estate = 0)
                 double score = volume / (6 + away);
                 if (away <= CutReach && score > best.Score) best = (score, u, v, road);
             }
-        if (best.Score == 0) return;
+        outOfWood = best.Score == 0;
+        if (outOfWood) return;
         int middle = (best.U + CutSide / 2) * Rows + best.V + CutSide / 2;
         if (!world.Map.IsNetworkTile(middle)) DrawTrail(best.Road, middle);
         Do(() => world.QueueHarvestForestArea(best.U * Rows + best.V, (best.U + CutSide - 1) * Rows + best.V + CutSide - 1));
@@ -198,7 +199,7 @@ internal sealed class ComputerForester(SimulationWorld world, int estate = 0)
     {
         int planted = 0;
         for (int tile = 0; tile < world.Map.Tiles.Count && planted < 40 && world.Balance > Reserve; tile++) {
-            if (!world.Forest.IndividualTrees.TryGet(tile, out var patch) || patch.Count > 0 || patch.Stumps is not { Count: > 0 } ||
+            if (!world.Forest.IndividualTrees.TryGet(tile, out var patch) || patch.Count > 0 || patch.Stumps is not { Count: > 0 } || !L.OwnLand(tile) ||
                 world.Map.IsNetworkTile(tile) || L.SiteAt(tile) != null || world.Forest.AvailableTimber(tile) > 0) continue;
             double before = world.Expenses;
             Do(() => world.QueuePlantForest(tile, ForestSpecies.Spruce));
@@ -211,13 +212,25 @@ internal sealed class ComputerForester(SimulationWorld world, int estate = 0)
     private void Invest()
     {
         double free = world.Balance - Reserve;
+        // With nothing left to fell, land comes before machines; otherwise it is bought from what they leave over.
+        if (outOfWood) BuyLand();
         if (WantedMachine() is { } type && Spend(L.PurchasePrice(type))) Buy(type);
         // One building site at a time, and the next only when the last one works.
         if (Plants.All(m => m.Works.Operational) && Founding.Where(k => !noPlace.Contains(k) && !Plants.Any(m => m.Kind == k)).Cast<ForestIndustry?>().FirstOrDefault() is { } plant &&
             world.Opened(DevelopmentTree.For(plant)) && Spend(L.PlantPrice(plant))) Found(plant);
         foreach (var node in DevelopmentTree.Nodes.Where(n => world.StateOf(n) == DevelopmentState.Ready).OrderBy(n => n.Fee))
             if (Spend(node.Fee)) { Do(() => world.QueueOpenDevelopment(node.Id)); Say("OPEN " + node.Name); }
+        if (!outOfWood) BuyLand();
 
+        void BuyLand()
+        {
+            if (L.Land is not { } land) return;
+            // Every parcel costs what its wood is worth: the best one has the most of it nearest to a road or trail.
+            var parcel = Enumerable.Range(0, land.Owners.Length).Where(p => land.Owners[p] == LandRegister.State && land.Touches(p, estate))
+                .Select(p => (Number: p, Price: world.LandPrice(p), Away: land.Tiles(p).Min(t => NearestNetwork(t).Away))).Where(p => p.Price > 800 && p.Away <= CutReach)
+                .OrderByDescending(p => p.Price / (6 + p.Away)).FirstOrDefault();
+            if (parcel.Price > 0 && Spend(parcel.Price)) { Do(() => world.QueueBuyLand(parcel.Number)); Say($"LAND {parcel.Number}: {L.Status}"); }
+        }
         bool Spend(double price) { free -= price; return free >= 0; }
     }
 
@@ -250,7 +263,7 @@ internal sealed class ComputerForester(SimulationWorld world, int estate = 0)
     private void Park(Depot depot)
     {
         int lots = L.Lots(depot);
-        foreach (int tile in Enumerable.Range(0, world.Map.Tiles.Count).Where(t => Math.Abs(t / Rows - depot.TileId / Rows) <= 4 && Math.Abs(t % Rows - depot.TileId % Rows) <= 4)) {
+        foreach (int tile in Enumerable.Range(0, world.Map.Tiles.Count).Where(t => L.OwnLand(t) && Math.Abs(t / Rows - depot.TileId / Rows) <= 4 && Math.Abs(t % Rows - depot.TileId % Rows) <= 4)) {
             Do(() => world.QueuePlaceParking(tile));
             if (L.Lots(depot) == lots && L.Status.Contains("buldózer")) {
                 Do(() => world.QueueBulldoze(tile, tile + Rows + 1, BulldozeFilter.Trees));
@@ -270,6 +283,7 @@ internal sealed class ComputerForester(SimulationWorld world, int estate = 0)
             if (!world.Map.TryGetBuildingFootprint(tile, side, out var plot, out _) || Array.Exists(plot, t => L.StackAt(t) != null || L.SiteAt(t) != null) ||
                 world.Map.FindLane(plot, t => L.StackAt(t) == null) is not { } lane) continue;
             int[] site = [.. plot, .. lane.Tiles];
+            if (!Array.TrueForAll(site, L.OwnLand)) continue;
             if (Array.Exists(site, world.Forest.HasPhysicalObjects))
                 Do(() => world.QueueBulldoze(site.Min(t => t / Rows) * Rows + site.Min(t => t % Rows), site.Max(t => t / Rows) * Rows + site.Max(t => t % Rows), BulldozeFilter.Trees));
             Do(() => world.QueuePlantInvestment(tile, kind));

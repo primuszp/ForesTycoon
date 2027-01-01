@@ -317,7 +317,7 @@ namespace ForesTycoon
         }
 
         internal (int[] Tiles, int From, int To, int Side)? FindLane(int[] footprint, int front = 0) =>
-            terrain.FindLane(footprint, id => StackAt(id) == null && !forest.HasPhysicalObjects(id), front);
+            terrain.FindLane(footprint, id => OpenLand(id) && StackAt(id) == null && !forest.HasPhysicalObjects(id), front);
 
         internal Vector2? Pedestal(Sawmill plant) => TimberFrames.Pedestal(terrain, plant);
 

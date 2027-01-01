@@ -627,6 +627,9 @@ public sealed class CareerStart
     public List<int> Landings { get; set; } = new();
     /// <summary>Spruce that waits on each of these landings on the first day, m³.</summary>
     public double Timber { get; set; }
+    /// <summary>The parcels of 8×8 tiles the estate begins with, numbered as tiles are; the rest is the state's, for sale. Null: the whole map is the estate's.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public List<int> Land { get; set; }
 }
 
 /// <summary>
@@ -807,6 +810,7 @@ public sealed class WorldScenario
         if (string.IsNullOrWhiteSpace(Name))
             throw new InvalidDataException("A pályának nevet kell adni.");
         if (Size is < MinimumSize or > MaximumSize) throw new InvalidDataException($"A pálya mérete {MinimumSize}–{MaximumSize} csempe lehet.");
+        if (Career?.Land is { } land && land.Exists(p => p < 0 || p >= (Size + 7) / 8 * ((Size + 7) / 8))) throw new InvalidDataException("A kiinduló birtok egyik földrészlete a pályán kívül van.");
         if (MaxHeight is < MinimumRelief or > MaximumRelief) throw new InvalidDataException($"A domborzat magassága {MinimumRelief}–{MaximumRelief} szint lehet.");
         if (InitialState != null && (!InitialState.StartsWith("world-gzip-v1:", StringComparison.Ordinal) || InitialState.Length > 32 * 1024 * 1024))
             throw new InvalidDataException("Ismeretlen vagy túl nagy kiinduló jelenet.");

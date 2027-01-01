@@ -191,6 +191,8 @@ sealed partial class Viewport
         string summary = ForestSummary(start, end);
         var tint = tool == TerrainEditTool.HarvestForest ? SelectionStyle.Clay : SelectionStyle.Sand;
         fieldShown = true; fieldTint = tint;
-        PlaceWorldLabel(end, $"{work} · {summary}", tint, out _);
+        int beyond = fieldTiles.Count(t => !world.Logistics.OwnLand(t));
+        PlaceWorldLabel(end, $"{work} · {summary}" + (beyond == 0 ? "" : beyond == fieldTiles.Length ? "\nnem a te földed" : $"\n{beyond} csempe nem a te földed, kimarad"),
+            beyond == fieldTiles.Length ? SelectionStyle.Clay : tint, out _);
     }
 }

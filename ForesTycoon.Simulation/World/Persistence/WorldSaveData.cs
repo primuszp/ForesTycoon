@@ -54,7 +54,8 @@ namespace ForesTycoon
         BuildLandingLoader,
         BuildLandingSiding,
         PlaceGameFixture,
-        OpenDevelopment
+        OpenDevelopment,
+        BuyLand
     }
 
     readonly record struct WorldCommandRecord(

@@ -132,7 +132,9 @@ partial class ForestryLogistics
                 foreach (var (a, b) in new[] { (start, target.Tile), (target.Tile, start) }) {
                     foreach (int unit in terrain.CheckSkidTrailPathWork(a, b, check)) yield return unit;
                     if (!check.Value.Connected) continue;
-                    result.Value = terrain.RoadPlanSteps(terrain.Tiles[a], terrain.Tiles[b]).Select(s => s.TileId).ToArray();
+                    int[] stroke = terrain.RoadPlanSteps(terrain.Tiles[a], terrain.Tiles[b]).Select(s => s.TileId).ToArray();
+                    if (!Array.TrueForAll(stroke, OpenLand)) continue;
+                    result.Value = stroke;
                     yield break;
                 }
     }
@@ -187,7 +189,7 @@ partial class ForestryLogistics
     }
 
     // As CanPlaceStack, for a place whose trees may go.
-    private bool CanOpenLanding(int tile) => !terrain.IsNetworkTile(tile) && !terrain.IsBuildingTile(tile) && !terrain.HasMobileObject(tile) && terrain.CanCarrySkidTrail(tile) && terrain.HasNetworkDock(tile);
+    private bool CanOpenLanding(int tile) => OwnLand(tile) && !terrain.IsNetworkTile(tile) && !terrain.IsBuildingTile(tile) && !terrain.HasMobileObject(tile) && terrain.CanCarrySkidTrail(tile) && terrain.HasNetworkDock(tile);
 
     /// <summary>Where a skidder sent to <paramref name="tile"/> would work and put its wood. It changes nothing.</summary>
     internal IEnumerable<int> PlanSkidderWork(ForestMachine machine, int tile, WorkResult<SkidderPlan> result)

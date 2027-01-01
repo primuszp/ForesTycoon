@@ -62,7 +62,7 @@ partial class SimulationWorld
             yield break;
         }
         var record = command.ToRecord(worldTick);
-        if (ForeignOrder(command, record) is { } refusal) { Logistics.Status = refusal; yield break; }
+        if ((ForeignOrder(command, record) ?? LandRefusal(command, record)) is { } refusal) { Logistics.Status = refusal; yield break; }
         ForestCompartment parcel = null;
         TreatmentPlan issuing = null;
         if (command is TimberHaulOrder haul) {
@@ -187,12 +187,18 @@ partial class SimulationWorld
         if (planting || tending || marking) {
             workTiles = parcel?.Tiles ?? (record.Kind is WorldCommandKind.PlantForest or WorldCommandKind.HarvestForest
                 ? new[] { record.A } : AreaTiles(record.A, record.B));
+            // What lies beyond the border was not asked for.
+            if (Logistics?.Land != null) workTiles = Array.FindAll(workTiles, t => !map.IsValidTileId(t) || Logistics.OwnLand(t));
             requested = workTiles.Length;
             bool guided = Tuning[Tune.ForestWorkReach] > 0;
             bool seasonal = Tuning[Tune.SeasonalForestry] >= .5;
             bool thin = record.Kind == WorldCommandKind.ThinForestArea;
             string season = tending ? "forest.careSeason" : planting ? "forest.plantSeason" : Logistics.FellingSeason(thin);
-            if ((tending || seasonal && (planting || guided)) && !new ForestWorkCalendar(forest.ForestYear).Allows(forest.Gameplay, season)) {
+            if (requested == 0 && Logistics?.Land != null) {
+                lastForestryAction = ForestryActionResult.NotOwnLand;
+                Logistics.Status = StateLand;
+                denied = true;
+            } else if ((tending || seasonal && (planting || guided)) && !new ForestWorkCalendar(forest.ForestYear).Allows(forest.Gameplay, season)) {
                 lastForestryAction = ForestryActionResult.OutOfSeason;
                 Logistics.Status = planting ? "A projekt idényrendje ebben a hónapban nem enged telepítést."
                     : tending ? "Az ápolási idény zárva."
@@ -542,6 +548,7 @@ partial class SimulationWorld
             case WorldCommandKind.RepeatHaul: ExecuteRepeatHaul(record.A, record.Flag, record.B == 1); yield return 1; break;
             case WorldCommandKind.DispatchCrew: foreach (int unit in Logistics.DispatchCrewWork(record.A)) yield return unit; break;
             case WorldCommandKind.SetLandingCapacity: ExecuteLandingCapacity(record.A, record.B); yield return 1; break;
+            case WorldCommandKind.BuyLand: ExecuteBuyLand(record.A); yield return 1; break;
             case WorldCommandKind.OpenDevelopment: ExecuteOpenDevelopment(record.A); yield return 1; break;
             case WorldCommandKind.BuildLandingLoader: ExecuteLandingLoader(record.A); yield return 1; break;
             case WorldCommandKind.BuyFleetVehicle: ExecuteBuyFleetVehicle(record.A, (FleetVehicleType)record.B); yield return 1; break;
@@ -655,7 +662,7 @@ partial class SimulationWorld
             var cleared = new WorkResult<ForestClearance[]>();
             foreach (int unit in forest.ClearForConstructionWork(unavailable.ToArray(), cleared)) yield return unit;
             float recovered = 0;
-            foreach (var wood in cleared.Value) { Logistics.StoreConstructionTimber(landing.Value, wood); recovered += wood.Volume; yield return 1; }
+            foreach (var wood in cleared.Value) { recovered += Logistics.StoreConstructionTimber(landing.Value, wood); yield return 1; }
             if (recovered > 0) Logistics.Status = $"Útépítés: {recovered:F1} m³ faanyag a #{landing.Value} sarangon.";
         } else foreach (int unit in forest.ClearTerrainTilesWork(unavailable.ToArray())) yield return unit;
         foreach (int unit in vehicles.RemoveInvalidRoutesWork(map.IsNetworkTile)) yield return unit;
@@ -719,7 +726,7 @@ partial class SimulationWorld
             wood.AddRange(cleared.Value);
         }
         float recovered = 0;
-        foreach (var piece in wood) { Logistics.StoreConstructionTimber(landing.Value, piece); recovered += piece.Volume; yield return 1; }
+        foreach (var piece in wood) { recovered += Logistics.StoreConstructionTimber(landing.Value, piece); yield return 1; }
         if (recovered > 0) Logistics.Status = $"Közelítő nyom: {recovered:F1} m³ faanyag a #{landing.Value} sarangon.";
     }
 

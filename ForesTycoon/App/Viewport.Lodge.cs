@@ -235,7 +235,7 @@ namespace ForesTycoon
             ImGui.SameLine(0, gap);
             HealthRing(forest.StandCount > 0 ? forest.AverageHealth : 0);
             const float Small = 30f;
-            int toggles = world.Career == null ? 8 : 9;
+            int toggles = 8 + (world.Career == null ? 0 : 1) + (world.Logistics?.Land == null ? 0 : 1);
             float buttons = ImGui.GetWindowWidth() - 14 - toggles * Small - (toggles - 1) * ImGui.GetStyle().ItemSpacing.X;
             if (world.Tuning[Tune.ForestWorkReach] > 0 && Width >= 980) {
                 if (ImGui.GetItemRectMax().X + 330 < buttons) ImGui.SameLine(0, 24);
@@ -245,6 +245,10 @@ namespace ForesTycoon
             if (world.Career != null) {
                 if (HudTheme.IconButton("development", GameIcon.Development, Small, showDevelopment, "Fejlődés", "J", "Mi után mi nyitható meg, milyen feltétellel és mennyiért."))
                     if (showDevelopment) showDevelopment = false; else OpenDevelopment();
+                ImGui.SameLine();
+            }
+            if (world.Logistics?.Land != null) {
+                WindowToggle("land", GameIcon.Land, ref showLand, Small, "Birtokok", "N", "Kié a föld, mennyi fa áll rajta, és mennyiért vehető meg.");
                 ImGui.SameLine();
             }
             WindowToggle("vehicles", GameIcon.Vehicles, ref showVehicles, Small, "Gépek", "V", "Gépvásárlás, saját gépek és rakodók.");

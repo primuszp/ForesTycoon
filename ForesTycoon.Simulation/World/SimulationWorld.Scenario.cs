@@ -149,6 +149,10 @@ namespace ForesTycoon
                 foreach (int unit in forest.FellForEditorWork(scenario.ForestFelling)) yield return unit;
                 foreach (int unit in BuildSceneStructuresWork(scenario)) yield return unit;
                 if (scenario.Career != null) StartCareer(scenario.Career.Funds);
+                if (scenario.Career?.Land != null) {
+                    Logistics.Land = new(map.Settings.TileColumns, map.Settings.TileRows);
+                    foreach (int parcel in scenario.Career.Land) Logistics.Land.Owners[parcel] = 0;
+                }
             }
             var command = Task.Run(() => new SetRuleProjectCommand(project));
             while (SimulationWork.TaskPending(command)) yield return SimulationWork.Wait();

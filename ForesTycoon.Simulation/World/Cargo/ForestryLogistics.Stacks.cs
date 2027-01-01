@@ -132,7 +132,7 @@ namespace ForesTycoon
             : IsForestPile(stack) ? $"erdei rakás #{stack.Id}" : $"sarang #{stack.Id}";
         internal bool CanPlaceStack(int tile, bool railAccess)
         {
-            if (!terrain.IsValidTileId(tile) || terrain.IsNetworkTile(tile) || terrain.IsBuildingTile(tile) || forest.HasPhysicalObjects(tile) || terrain.HasMobileObject(tile)) return false;
+            if (!terrain.IsValidTileId(tile) || !OpenLand(tile) || terrain.IsNetworkTile(tile) || terrain.IsBuildingTile(tile) || forest.HasPhysicalObjects(tile) || terrain.HasMobileObject(tile)) return false;
             // A rail station's adjacent track end stands in for the road or trail.
             return terrain.CanCarrySkidTrail(tile) && (railAccess || terrain.HasNetworkDock(tile));
         }

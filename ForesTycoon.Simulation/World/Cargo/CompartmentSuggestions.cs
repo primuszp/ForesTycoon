@@ -39,7 +39,7 @@ internal static class CompartmentSuggester
         var siteOf = new int[count];
         Span<int> counts = stackalloc int[256];   // one buffer: a stackalloc per tile overflows the stack on large maps
         for (int id = 0; id < count; id++) {
-            if (l.CompartmentAt(id) != null || world.IsRoadTile(id) || world.IsWaterTile(id) || l.IsRail(id) ||
+            if (!l.OwnLand(id) || l.CompartmentAt(id) != null || world.IsRoadTile(id) || world.IsWaterTile(id) || l.IsRail(id) ||
                 world.Map.IsBuildingTile(id) || !habitat.CanSupportForest(id)) continue;
             float fertility = habitat.GetSoilProperties(id).Fertility, moisture = habitat.GetMoisture(id);
             int site = siteOf[id] = (fertility < .35f ? 0 : fertility < .65f ? 1 : 2) * 3 + (moisture < .3f ? 0 : moisture < .6f ? 1 : 2);

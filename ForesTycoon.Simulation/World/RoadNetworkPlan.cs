@@ -83,7 +83,7 @@ internal sealed class RoadNetworkPlan
         var map = world.Map;
         var changes = steps.Where(s => map.ChangesRoad(s, paving)).ToArray();
         int rebuilt = changes.Count(s => map.IsRoadTile(s.TileId));
-        double timber = changes.Sum(s => (double)world.Forest.AvailableTimber(s.TileId));
+        double timber = changes.Where(s => world.Logistics.OwnLand(s.TileId)).Sum(s => (double)world.Forest.AvailableTimber(s.TileId));
         bool storage = true;
         if (timber > 0 || changes.Any(s => world.Forest.IndividualTrees.TryGet(s.TileId, out var patch) && patch.DeadTrees?.Count > 0)) {
             var landing = new WorkResult<int>();

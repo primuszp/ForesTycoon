@@ -41,7 +41,7 @@ A szerkesztő **Szabályok** lapján az **Üzemi receptek és kihozatal**, **Üz
 
 ## Játszható demó
 
-Kapcsoló nélkül indítva a játék **főmenüvel** nyit: Folytatás, Új játék, Betöltés, Beállítások, Névjegy, Kilépés. Az Új játék hat pályát kínál rövid leírással; az ajánlott kezdés a **Pályafutás**. A bemutató pálya az **Erdőév**, ahol a bal alsó **Első lépések** kártya hat lépésben végigvezet az első úton, telepítésen, gyérítésen, fuvaron és mentésen. Játék közben az **Esc** a szünetmenüt nyitja. Kapcsolóval (`--scene-project`, `--smoke-test` és társai) a játék menü nélkül, a korábbi módon indul.
+Kapcsoló nélkül indítva a játék **főmenüvel** nyit: Folytatás, Új játék, Betöltés, Beállítások, Névjegy, Kilépés. Az Új játék hét pályát kínál rövid leírással; az ajánlott kezdés a **Pályafutás**. A bemutató pálya az **Erdőév**, ahol a bal alsó **Első lépések** kártya hat lépésben végigvezet az első úton, telepítésen, gyérítésen, fuvaron és mentésen. Játék közben az **Esc** a szünetmenüt nyitja. Kapcsolóval (`--scene-project`, `--smoke-test` és társai) a játék menü nélkül, a korábbi módon indul.
 
 - **Mentés:** három névvel ellátható hely, a gyorsmentés (Ctrl+S, Ctrl+L) és egy havonkénti automatikus mentés, a `%LOCALAPPDATA%\ForesTycoon` mappában. Minden mentés mellett egy `.session.json` leírófájl tartja a pálya nevét, az évzárások és az első lépések állását; e nélkül a mentés szabad játékként töltődik be.
 - **Évzárás:** a tétre menő pályákon minden erdőév végén értékelő kártya mutatja a pénzügyi eredményt, a leszállított fát, az élőfakészlet változását és a teljesített célokat. Ha az egyenleg a hitelkeret aljára ér, a birtok felszólítást kap; ha a következő évzáráskor is ott áll, csődbe megy. Innen betölthető egy mentés, újrakezdhető a pálya, vagy tét nélkül folytatható. Minden birtokcél teljesítése után a játék szabadon folytatódik.
@@ -67,7 +67,17 @@ Egy csörlős vonszoló brigáddal, egy régi teherautóval, egy rakodógépes r
 - **Brigád indítása (Termel · Kitermelés):** a kijelölt vágásba vonszolót vagy processzort küld. Ha nincs brigádra váró vágás, a szabad teherautót küldi a rakodón váró fáért.
 - **Ugrás az idényig:** a naptár gomb a következő munkaidényig szalad előre, aztán visszaáll 1×-re. Június és július a döntés szünete.
 
-A fa küszöbei és díjai a `ForesTycoon.Simulation/World/Development.cs` fájlban vannak, a tervük a [jatekhurok-fejlodes-design.md](docs/superpowers/specs/2027-01-01-jatekhurok-fejlodes-design.md) leírásban. A tempót a gépi erdész (`ComputerForester`) méri: `ForesTycoon.Diagnostics --play-career <pálya> <óra>`. Ugyanazokat a parancsokat adja ki, mint a játékos: kijelöl, brigádot küld, gépet vesz, utat tart fenn, üzemet alapít. Egyelőre csak az egyetlen birtokot tudja vezetni; a vetélytárshoz a gépeknek, a pénznek és a földnek gazda kell.
+A fa küszöbei és díjai a `ForesTycoon.Simulation/World/Development.cs` fájlban vannak, a tervük a [jatekhurok-fejlodes-design.md](docs/superpowers/specs/2027-01-01-jatekhurok-fejlodes-design.md) leírásban. A tempót a gépi erdész (`ComputerForester`) méri: `ForesTycoon.Diagnostics --play-career <pálya> <óra>`. Ugyanazokat a parancsokat adja ki, mint a játékos: kijelöl, brigádot küld, gépet vesz, utat tart fenn, üzemet alapít. Földet is vesz, ha a sajátja elfogyott.
+
+### Verseny – a Kettős-gerinc
+
+Ugyanaz a pályafutás, de a térkép 8×8 csempés földrészletekből áll, és csak négy a tiéd; a többi az államé. A saját birtok határát vékony sárga vonal mutatja. A **Birtokok** nézetben (N) látszik, kié a föld, mennyi fa áll rajta, és mennyibe kerül.
+
+- **Megvehető** az a földrészlet, amely oldalával a birtokodhoz ér. Az ára a rajta álló fa értéke nyers rönkként, legalább 500 eFt.
+- **Saját földön** lehet fát kitermelni, ültetni, ápolni, építeni és bontani. A határon átlógó kijelölésből csak a saját rész készül el.
+- **Állami földre** út, közelítőnyom, kitérő és rakodó kerülhet. A nyomvonalán kivágott fa az államé marad.
+
+A rivális erdészet még nincs a pályán; a terve a [konkurens-erdeszet-design.md](docs/superpowers/specs/2027-01-01-konkurens-erdeszet-design.md) leírásban van. A kiinduló föld a pályafájl `career.land` mezője.
 
 ### Erdőév – a hegyaljai birtok
 

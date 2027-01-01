@@ -29,7 +29,7 @@ namespace ForesTycoon
                 r.Running, r.Returning, r.Position, r.Cargo, r.Value, r.Grades, r.Delivered, r.Dwell, !r.Complete, r.Supply, r.Motion.Speed, r.Ledger)).ToArray(),
             CaptureOffices(), Surveys.Count == 0 ? null : Surveys.ToDictionary(p => p.Key, p => p.Value.ToArray()),
             SurveyedYear == int.MinValue ? null : SurveyedYear, CaptureBarriers(), GameFixtures.Count == 0 ? null : new(GameFixtures),
-            Estates.Count == 1 ? null : [.. Estates.Skip(1).Select(e => new EstateCheckpoint(e.Name, e.Income, e.RunningCosts, e.Expenses, e.Delivered, e.Status, CareerCheckpoint.Of(e.Career)))]);
+            Estates.Count == 1 ? null : [.. Estates.Skip(1).Select(e => new EstateCheckpoint(e.Name, e.Income, e.RunningCosts, e.Expenses, e.Delivered, e.Status, CareerCheckpoint.Of(e.Career)))], (int[])Land?.Owners.Clone());
 
         private Dictionary<int, float> CaptureBarriers()
         {
@@ -304,6 +304,13 @@ namespace ForesTycoon
             foreach (var machine in machines) if (machine.Site?.Tiles.Length == 0) machine.Site = null;   // the plant took the whole felling
             Sites.Clear(); Sites.AddRange(sites.Where(site => site.Tiles.Length > 0)); Mills.Clear(); Mills.AddRange(mills);
             Estates.Clear(); Estates.AddRange(estates); Act(0);
+            Land = null;
+            if (s.Land != null) {
+                var land = new LandRegister(terrain.Settings.TileColumns, terrain.Settings.TileRows);
+                CheckpointGuard.Require(s.Land.Length == land.Owners.Length && Array.TrueForAll(s.Land, o => o >= LandRegister.State && o < estates.Count), "land register");
+                s.Land.CopyTo(land.Owners, 0);
+                Land = land;
+            }
             Status = s.Status;
             Machines.Clear(); Machines.AddRange(machines); nextMachineId = s.NextMachineId;
             if (outdated.Count > 0) Status = $"{MachineName(outdated[0])} új munkarendet kapott: leteszi, ami nála van, és hazamegy. Ezután jelölt vágásba küldhető.";

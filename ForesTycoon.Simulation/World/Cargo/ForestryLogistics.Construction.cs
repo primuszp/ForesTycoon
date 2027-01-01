@@ -26,13 +26,14 @@ partial class ForestryLogistics
         }
         foreach (int tile in candidates) {
             yield return 1;
-            if (reserved?.Contains(tile) != true && StackAt(tile) == null && !terrain.IsNetworkTile(tile) && terrain.CanCarrySkidTrail(tile)) { result.Value = tile; yield break; }
+            if (reserved?.Contains(tile) != true && OpenLand(tile) && StackAt(tile) == null && !terrain.IsNetworkTile(tile) && terrain.CanCarrySkidTrail(tile)) { result.Value = tile; yield break; }
         }
     }
 
-    internal void StoreConstructionTimber(int tile, ForestClearance item)
+    /// <summary>What it kept, m³: trees on the state's land remain the state's.</summary>
+    internal float StoreConstructionTimber(int tile, ForestClearance item)
     {
-        if (item.Volume <= 0) return;
+        if (item.Volume <= 0 || !OwnLand(item.TileId)) return 0;
         var stack = StackAt(tile);
         if (stack == null) {
             if (terrain.IsNetworkTile(tile) || !terrain.CanCarrySkidTrail(tile) || forest.HasPhysicalObjects(tile))
@@ -41,5 +42,6 @@ partial class ForestryLogistics
         }
         double price = TimberPrice(item.Species);
         stack.Add(item.Volume, item.Volume * price, Classify(item.Diameter, item.Volume, price));
+        return item.Volume;
     }
 }
