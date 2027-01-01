@@ -203,7 +203,7 @@ namespace ForesTycoon
                         DrawRuts(tiles[step.TileId], step.Edges, Color.FromArgb(220, canalValid ? CanalPreviewWater : SelectionStyle.Clay), 0.08f);
                         continue;
                     }
-                    bool ok = !previewRemove && map.CanCarrySkidTrail(step.TileId);
+                    bool ok = !previewRemove && map.CanMarkSkidTrail(step.TileId);
                     if (previewRemove && !map.IsSkidTrail(step.TileId)) continue;
                     if (!ok && !previewRemove && roads.Has(step.TileId)) continue; // crossing a road is fine, nothing to draw
                     var colour = Color.FromArgb(200, SelectionStyle.Plan(ok, previewRemove));

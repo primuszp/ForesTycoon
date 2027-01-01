@@ -383,7 +383,7 @@ partial class SimulationWorld
                     if (!record.Flag && map.IsValidTileId(record.A) && map.IsValidTileId(record.B)) {
                         int fresh = 0;
                         foreach (var step in map.RoadPlanSteps(map.Tiles[record.A], map.Tiles[record.B])) {
-                            if (map.CanCarrySkidTrail(step.TileId)) {
+                            if (map.CanMarkSkidTrail(step.TileId)) {
                                 if (map.JoinsOccupiedPassingPlace(step, false, BlocksPassingPlaceEdit)) {
                                     TrailRefusal = Logistics.Status = "A kitérő foglalt.";
                                     yield break;

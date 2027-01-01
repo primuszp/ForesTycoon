@@ -207,10 +207,12 @@ partial class ForestryLogistics
         result.Value = $"#{forwarder.Id} forwarder → {StackName(landing)} · {truck.Value}";
     }
 
-    private IEnumerable<int> SendCrewTruckWork(TimberStack landing, WorkResult<string> result)
+    internal IEnumerable<int> SendCrewTruckWork(TimberStack landing, WorkResult<string> result)
     {
         double Distance(Sawmill mill) => terrain.TryGetTileCenter(landing.Tile, out var a) && terrain.TryGetTileCenter(mill.TileId, out var b) ? (b - a).Length : double.MaxValue;
-        var mill = Mills.Where(TakesTimber).MinBy(Distance);
+        // The nearest plant that takes most of what lies here; before the crew's first logs, one that saws.
+        bool Takes(Sawmill mill) => landing.Volume < 1 ? mill.Kind is ForestIndustry.EstateSawmill or ForestIndustry.Sawmill : landing.Available(DestinationGrade(mill.TileId)) >= landing.Volume / 2;
+        var mill = Mills.Where(TakesTimber).OrderByDescending(Takes).ThenBy(Distance).FirstOrDefault();
         var truck = FreeTruck(landing);
         result.Value = mill == null ? "nincs fát fogadó üzem, a fa a sarangon marad"
             : !NeedsTruck(landing) ? "a sarangot már hordják"

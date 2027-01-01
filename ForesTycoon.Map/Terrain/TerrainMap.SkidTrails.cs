@@ -63,11 +63,10 @@ namespace ForesTycoon.Map
         }
 
         /// <summary>Forest floor a machine can drive on: no road, building or open water.</summary>
-        public bool CanCarrySkidTrail(int tileId)
-        {
-            if (!IsValidTileId(tileId) || roads.Has(tileId) || IsBuildingTile(tileId) || HasGroundReservation(tileId) || HasMobileObject(tileId)) return false;
-            return IsDryForestFloor(tileId);
-        }
+        public bool CanCarrySkidTrail(int tileId) => CanMarkSkidTrail(tileId) && !HasMobileObject(tileId);
+
+        /// <summary>A trail is only wheel marks: it can be drawn under a machine too, which could not leave a trail that has grown over under it.</summary>
+        internal bool CanMarkSkidTrail(int tileId) => IsValidTileId(tileId) && !roads.Has(tileId) && !IsBuildingTile(tileId) && !HasGroundReservation(tileId) && IsDryForestFloor(tileId);
 
         internal bool IsDryForestFloor(int tileId)
         {
@@ -85,7 +84,7 @@ namespace ForesTycoon.Map
             foreach (RoadPlanStep step in RoadPlanSteps(tiles[startTileId], tiles[endTileId]))
             {
                 yield return 1;
-                if (!CanCarrySkidTrail(step.TileId)) continue;
+                if (!CanMarkSkidTrail(step.TileId)) continue;
                 skidTrails.TryGetValue(step.TileId, out var trail);
                 bool isNew = trail.Edges == RoadEdge.None;
                 RoadEdge merged = GetNetworkEdges(step.TileId) | step.Edges;
@@ -117,7 +116,7 @@ namespace ForesTycoon.Map
             var frontier = new Queue<int>(); var seen = new HashSet<int>(); var planned = new Dictionary<int, RoadEdge>();
             foreach (var step in RoadPlanSteps(tiles[start], tiles[end])) {
                 yield return 1;
-                if (!IsRoadTile(step.TileId) && !CanCarrySkidTrail(step.TileId)) { result.Value = (step.TileId, false); yield break; }
+                if (!IsRoadTile(step.TileId) && !CanMarkSkidTrail(step.TileId)) { result.Value = (step.TileId, false); yield break; }
                 planned[step.TileId] = step.Edges | GetNetworkEdges(step.TileId);
                 if (seen.Add(step.TileId)) frontier.Enqueue(step.TileId);
             }

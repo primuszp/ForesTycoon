@@ -466,6 +466,23 @@ public sealed class SkidderCrewTests
         Assert.True(RunUntil(s, 400, () => s.Logistics.Stacks.Sum(x => x.Volume) > 1), Where(s));
     }
 
+    // A trail grows over under a machine that stands on it for years: a new one goes up to the machine itself.
+    [Fact]
+    public void ATrailCanBeDrawnUnderAStandingMachine()
+    {
+        var s = Build(trail: true);
+        Assert.True(Send(s, Stand[4]), s.Logistics.Status);
+        Assert.True(RunUntil(s, 1200, () => s.Crew.Phase == SkidderPhase.Winch), Where(s));
+        int stand = s.Crew.Stand;
+        foreach (int tile in s.Map.SkidTrailTiles.ToArray()) Assert.True(s.Map.RemoveSkidTrail(tile));
+        Assert.True(RunUntil(s, 600, () => s.Skidder.PathBlocked), Where(s));
+        Assert.Equal(stand, s.Skidder.Tile);
+        var drawn = new WorkResult<int[]>();
+        SimulationWork.Complete(s.Map.MarkConnectedSkidTrailPathWork(Tile(11, Road), stand, drawn));
+        Assert.Contains(stand, drawn.Value);
+        Assert.True(RunUntil(s, 400, () => s.Logistics.Stacks.Sum(x => x.Volume) > 1), Where(s));
+    }
+
     [Fact]
     public void HomeRequestFinishesTheLoad()
     {
@@ -719,6 +736,11 @@ public sealed class SkidderCrewTests
         Assert.True(RunUntil(s, 200, () => s.Map.IsRoadTile(s.Skidder.Tile)), Where(s));
         Assert.True(s.Map.RemoveSkidTrail(Tile(11, 7)));
         Assert.True(RunUntil(s, 200, () => s.Skidder.PathBlocked), Where(s));
+        for (int i = 0; i < 400; i++) { Step(s); Assert.True(s.Skidder.WorkTime >= 0); }   // below it the saved game would not load
+        s.Skidder.WorkTime = -.03;   // as older versions saved it
+        s.Logistics.Restore(s.Logistics.Capture());
+        s = s with { Skidder = s.Logistics.Machines[0] };
+        Assert.Equal(0, s.Skidder.WorkTime);
         s.Logistics.SendHome(s.Skidder);
         Assert.True(RunUntil(s, 300, () => s.Skidder.AtHome), Where(s));
     }

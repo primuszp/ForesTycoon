@@ -193,6 +193,32 @@ public sealed class CrewDispatchTests
         Assert.False(l.LandingAwaitsTruck);
     }
 
+    // The power plant next door burns fuel wood only: a truck sent there with saw logs would wait at the landing for good.
+    [Theory]
+    [InlineData(20, 1)]
+    [InlineData(0, 1)]   // the crew's first logs are still to come
+    [InlineData(20, 0)]
+    public void TheTruckGoesToTheNearestPlantThatTakesTheWood(int volume, int sawlog)
+    {
+        using var world = new GameWorld(new TerrainMap(TerrainSettings.Default.WithNodeSize(33, 42), (_, _) => 4));
+        int At(int u, int v) => u * 32 + v;
+        world.Forest.Clear();
+        world.QueueRoadPath(At(4, 2), At(4, 28), false);
+        world.QueuePlaceDepot(At(5, 4));
+        world.QueuePlaceIndustry(At(6, 10), ForestIndustry.PowerPlant); world.QueuePlaceIndustry(At(6, 22), ForestIndustry.EstateSawmill);
+        world.ExecutePendingCommands();
+        var l = world.Logistics;
+        Assert.Equal(2, l.Mills.Count);
+        l.Mills[0].Works = new();
+        Assert.True(l.PlaceStack(At(3, 10)), l.Status);
+        var lot = new TimberLot(volume, volume * 100);
+        if (volume > 0) l.Stacks[0].Add(volume, volume * 100, sawlog > 0 ? new(lot, default, default) : new(default, default, lot));
+        if (l.Trucks.Count == 0) l.AddFleetVehicle(l.Depots[0], FleetVehicleType.Truck);
+        SimulationWork.Complete(l.SendCrewTruckWork(l.Stacks[0], new WorkResult<string>()));
+        Assert.True(l.Trucks[0].OnHaul, l.Status);
+        Assert.Equal(l.Mills[sawlog].TileId, l.Trucks[0].Destination);
+    }
+
     [Fact]
     public void WoodLeftAtALandingWaitsForATruckButAMarkedFellingComesFirst()
     {

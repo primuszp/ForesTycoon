@@ -172,7 +172,7 @@ namespace ForesTycoon
                     m.Path != null && m.Path.Length > 0 && Array.TrueForAll(m.Path, terrain.IsValidTileId), "forest machine");
                 CheckpointGuard.Require(double.IsFinite(m.Position) && m.Position >= 0 && m.Position <= m.Path.Length - 1 &&
                     double.IsFinite(m.PreviousPosition) && m.PreviousPosition >= 0 && m.PreviousPosition <= m.Path.Length - 1, "forest machine position");
-                CheckpointGuard.NonNegative(m.Cargo, "forest machine cargo"); CheckpointGuard.NonNegative(m.WorkTime, "forest machine work time");
+                CheckpointGuard.NonNegative(m.Cargo, "forest machine cargo"); CheckpointGuard.Require(double.IsFinite(m.WorkTime) && m.WorkTime > -1, "forest machine work time");   // the wait for a trail once ended a step below zero
                 CheckpointGuard.NonNegative(m.LogTransferVolume, "grapple volume"); CheckpointGuard.NonNegative(m.LogTransferValue, "grapple value"); CheckpointGuard.NonNegative(m.LogCycleDuration, "log cycle duration");
                 CheckpointGuard.Require(double.IsFinite(m.LogGripPhase) && double.IsFinite(m.LogReleasePhase) && m.LogGripPhase >= .01 &&
                     m.LogReleasePhase > m.LogGripPhase && m.LogReleasePhase <= .99, "grapple timing");
@@ -223,7 +223,7 @@ namespace ForesTycoon
                     Home = m.Home < 0 ? null : depots[m.Home], HomeRequested = m.HomeRequested, Source = Stack(m.Source), Target = Stack(m.Target),
                     Destination = m.Destination, PathPosition = m.Position, PreviousPathPosition = m.PreviousPosition, State = m.State, Goal = m.Goal,
                     Pieces = CutLog.Restore(m.Pieces, m.Cargo, m.CargoValue), GrapplePiece = m.GrapplePiece, PickIndex = m.PickPosition - 1, Bundle = m.Bundle, Passing = m.Passing,
-                    Grades = m.Grades, GrappleGrades = m.GrappleGrades, Ledger = m.Ledger, LegacyDiameters = (float[])(m.PieceDiameters ?? []).Clone(), EnteredRut = m.EnteredRut, LastLoadedRoute = m.LastLoadedRoute, LastHaulActual = m.LastHaulActual, WorkDeparture = m.WorkDeparture, ProcessorStem = m.ProcessorStem, FollowedTreeInLoad = m.FollowedTreeInLoad, StemWait = m.StemWait, StemWaitStem = m.StemWaitStem, Cargo = m.Cargo, CargoValue = m.CargoValue, WorkTime = m.WorkTime, FuelUsed = m.FuelUsed, UnitPrice = Math.Max(0, m.UnitPrice),
+                    Grades = m.Grades, GrappleGrades = m.GrappleGrades, Ledger = m.Ledger, LegacyDiameters = (float[])(m.PieceDiameters ?? []).Clone(), EnteredRut = m.EnteredRut, LastLoadedRoute = m.LastLoadedRoute, LastHaulActual = m.LastHaulActual, WorkDeparture = m.WorkDeparture, ProcessorStem = m.ProcessorStem, FollowedTreeInLoad = m.FollowedTreeInLoad, StemWait = m.StemWait, StemWaitStem = m.StemWaitStem, Cargo = m.Cargo, CargoValue = m.CargoValue, WorkTime = Math.Max(0, m.WorkTime), FuelUsed = m.FuelUsed, UnitPrice = Math.Max(0, m.UnitPrice),
                     Upkeep = Restore(m.Upkeep, (uint)m.Id * 2654435761u), HasWork = m.HasWork, LogTransferVolume = m.LogTransferVolume, LogTransferValue = m.LogTransferValue, LogCycleDuration = m.LogCycleDuration,
                     LogGripPhase = m.LogGripPhase, LogReleasePhase = m.LogReleasePhase,
                     SteeringDriver = m.Rig == null ? null : new RigPathFollower(VehicleKinematics.Restore(m.Rig), m.Rig.DriveGear, m.Rig.DriveLeg, m.Rig.AppliedSpeed) });

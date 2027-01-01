@@ -318,7 +318,7 @@ partial class ForestryLogistics
     private IEnumerable<int> GoToStandWork(ForestMachine machine, double dt)
     {
         var crew = machine.Crew; var path = new WorkResult<int[]>();
-        if (AwaitsTrail(machine) && (machine.WorkTime -= dt) > 0) yield break;
+        if (AwaitsTrail(machine) && (machine.WorkTime = Math.Max(0, machine.WorkTime - dt)) > 0) yield break;
         bool aboard = crew.Faller.Task == CrewTask.Aboard && crew.Choker.Task == CrewTask.Aboard;
         // A road was built over the stand: the people come back and it looks for another.
         if (terrain.IsRoadTile(crew.Stand)) { crew.Phase = SkidderPhase.Finished; yield break; }

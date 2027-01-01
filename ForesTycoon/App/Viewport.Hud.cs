@@ -400,7 +400,7 @@ namespace ForesTycoon
             if (waiting == null && !world.Logistics.LandingAwaitsTruck && !world.Logistics.PileAwaitsForwarder) return;
             string label = waiting != null ? "Brigád indítása" : world.Logistics.PileAwaitsForwarder ? "Kihordó küldése" : "Teherautó küldése";
             if (HudTheme.PrimaryButton(label)) { crewAsked = CrewBusy(); world.QueueDispatchCrew(waiting?.Tiles[0] ?? -1); }
-            if (ImGui.IsItemHovered()) ImGui.SetTooltip("A kijelölt vágáshoz szabad processzort (vagy ha az nincs, vonszolót a brigádjával), út menti sarangot és teherautót küld. A fa a legközelebbi fát fogadó üzembe megy. Ha nincs brigádra váró vágás, a szabad kihordót vagy teherautót küldi a várakozó fáért.");
+            if (ImGui.IsItemHovered()) ImGui.SetTooltip("A kijelölt vágáshoz szabad processzort (vagy ha az nincs, vonszolót a brigádjával), út menti sarangot és teherautót küld. A fa a legközelebbi olyan üzembe megy, amely ezt a választékot fogadja. Ha nincs brigádra váró vágás, a szabad kihordót vagy teherautót küldi a várakozó fáért.");
         }
 
         /// <summary>What a forestry click or drag would take, read before the click.</summary>

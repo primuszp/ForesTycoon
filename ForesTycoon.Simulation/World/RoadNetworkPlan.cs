@@ -122,7 +122,7 @@ internal sealed class RoadNetworkPlan
     {
         if (check.Blocked >= 0) return Blocked(check.Blocked);
         if (!check.Connected) return new(-1, "A közelítőnyom nem ér el utat. Úthoz vagy úthoz kötött nyomhoz csatlakoztasd.");
-        return map.BuildRoadPlan(map.Tiles[from], map.Tiles[to]).Any(step => map.CanCarrySkidTrail(step.TileId)
+        return map.BuildRoadPlan(map.Tiles[from], map.Tiles[to]).Any(step => map.CanMarkSkidTrail(step.TileId)
             && (map.GetNetworkEdges(step.TileId) | step.Edges) != map.GetSkidTrailEdges(step.TileId))
             ? null : new(-1, "Itt már végig út vagy közelítőnyom van.");
     }

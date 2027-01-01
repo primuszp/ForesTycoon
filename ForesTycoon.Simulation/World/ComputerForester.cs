@@ -63,7 +63,7 @@ internal sealed class ComputerForester(SimulationWorld world)
             if (!Sent(site)) {
                 // Its trail has grown over, or the nearest one lies too far: a new one goes to its middle.
                 int middle = site.Tiles[site.Tiles.Length / 2];
-                if (NearestNetwork(middle) is { Away: <= CutReach } from) Do(() => world.QueueSkidTrailPath(from.Tile, middle, false));
+                if (NearestNetwork(middle) is { Away: <= CutReach } from) DrawTrail(from.Tile, middle);
                 if (!Sent(site)) cutOff.Add(site);
             }
             if (!cutOff.Contains(site)) crews--;
@@ -75,7 +75,7 @@ internal sealed class ComputerForester(SimulationWorld world)
             Do(() => world.QueueDispatchCrew(-1));
             // The fullest pile's trail has grown over: without a way out it would keep the forwarder from the others too.
             if (L.WoodLeftBehind && L.Stacks.Where(s => L.IsForestPile(s) && !L.Machines.Exists(m => m.Source == s)).MaxBy(s => s.Volume) is { } pile &&
-                NearestNetwork(pile.Tile, road: true) is { Away: <= CutReach } from) Do(() => world.QueueSkidTrailPath(from.Tile, pile.Tile, false));
+                NearestNetwork(pile.Tile, road: true) is { Away: <= CutReach } from) DrawTrail(from.Tile, pile.Tile);
         }
 
         bool Sent(HarvestSite site)
@@ -91,13 +91,21 @@ internal sealed class ComputerForester(SimulationWorld world)
     {
         mended.RemoveWhere(m => !m.PathBlocked);
         foreach (var m in L.Machines.FindAll(m => m is { Skidder: true, PathBlocked: true, Crew.Stand: >= 0 })) {
-            int stand = m.Crew.Stand;
+            // Cut off where it stands, or from the place it works at.
+            int stand = world.Map.IsNetworkTile(m.Tile) && !m.HomeRequested ? m.Crew.Stand : m.Tile;
             // Without money for it the trail comes later: the people out there wait for the machine.
-            if (!world.Map.IsNetworkTile(stand) || mended.Add(m)) Do(() => world.QueueSkidTrailPath(NearestNetwork(stand, road: true).Tile, stand, false));
+            if (!world.Map.IsNetworkTile(stand) || mended.Add(m)) DrawTrail(NearestNetwork(stand, road: true).Tile, stand);
             else if (!m.HomeRequested) Do(() => world.QueueSendHome(m.Id, truck: false));
             else continue;
             Say($"skidder {m.Id} cut off from {stand / Rows},{stand % Rows}: {(m.HomeRequested ? "home" : "new trail")}, {world.TrailRefusal}, {L.Status}");
         }
+    }
+
+    /// <summary>The trail turns once. When something stands in its way, the other turn may be free.</summary>
+    private void DrawTrail(int from, int to)
+    {
+        Do(() => world.QueueSkidTrailPath(from, to, false));
+        if (world.TrailRefusal != null) Do(() => world.QueueSkidTrailPath(to, from, false));
     }
 
     /// <summary>A truck that waits at an empty landing while wood lies at another is called home: from there the next order sends it on.</summary>
@@ -105,7 +113,7 @@ internal sealed class ComputerForester(SimulationWorld world)
     {
         var left = L.Stacks.FindAll(s => s.Volume >= 12 && L.IsRoadLanding(s.Tile) && !L.Trucks.Exists(t => t.Source == s));
         if (left.Count == 0 || L.Trucks.Exists(t => t.Phase == TruckPhase.Parked && !t.Upkeep.Broken && !t.Craneless)) return;
-        if (L.Trucks.Find(t => t is { HomeRequested: false, Vehicle.CargoAmount: 0, Source.Volume: < WorthATrip } && (t.YieldingBay || t is { Phase: TruckPhase.Working, Vehicle.TransportState: VehicleTransportState.Waiting }) &&
+        if (L.Trucks.Find(t => t is { HomeRequested: false, Vehicle.CargoAmount: 0, Source: not null } && L.AvailableFor(t) < WorthATrip && (t.YieldingBay || t is { Phase: TruckPhase.Working, Vehicle.TransportState: VehicleTransportState.Waiting }) &&
             (!t.Craneless || left.Exists(s => s.Loader))) is { } idle) Do(() => world.QueueSendHome(idle.Id, truck: true));
     }
 
@@ -127,7 +135,7 @@ internal sealed class ComputerForester(SimulationWorld world)
     {
         if (world.Balance <= 0 || L.Stacks.Where(s => s.Volume >= 6 && !Reached(s) && !lostPiles.Contains(s) && !L.Machines.Exists(m => m.Source == s)).MaxBy(s => s.Volume) is not { } lost) return;
         var from = NearestNetwork(lost.Tile);
-        if (from.Away <= 2 * CutReach) Do(() => world.QueueSkidTrailPath(from.Tile, lost.Tile, false));
+        if (from.Away <= 2 * CutReach) DrawTrail(from.Tile, lost.Tile);
         if (!Reached(lost)) lostPiles.Add(lost);
         Say($"trail to {lost.Volume:0} m3 at {lost.Tile / Rows},{lost.Tile % Rows}: {L.Status}");
     }
@@ -150,7 +158,7 @@ internal sealed class ComputerForester(SimulationWorld world)
             }
         if (best.Score == 0) return;
         int middle = (best.U + CutSide / 2) * Rows + best.V + CutSide / 2;
-        if (!world.Map.IsNetworkTile(middle)) Do(() => world.QueueSkidTrailPath(best.Road, middle, false));
+        if (!world.Map.IsNetworkTile(middle)) DrawTrail(best.Road, middle);
         Do(() => world.QueueHarvestForestArea(best.U * Rows + best.V, (best.U + CutSide - 1) * Rows + best.V + CutSide - 1));
         cut.UnionWith(Square(best.U, best.V));
     }
