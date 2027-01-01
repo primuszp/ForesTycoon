@@ -40,4 +40,3 @@ A lista 2027. január 1-jén frissült. Ide kerül minden feltárt, de még ki n
 ## Tároló
 
 - A GitHubon lévő `engine-slim` ág nincs beolvasztva a fő ágba.
-- Két régi félretett mentés (stash) van helyben: „Safety backup before GitHub sync 2026-11-14” és „user local changes before worktree merge”.
