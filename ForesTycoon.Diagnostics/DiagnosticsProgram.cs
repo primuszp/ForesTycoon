@@ -86,6 +86,11 @@ namespace ForesTycoon
                 return;
             }
             if (args.Length >= 3 && args[0] == "--measure-estate-year") { EstateYearProbe.Run(args[1], args[2], args[3..]); return; }
+            if (args.Length >= 3 && args[0] == "--play-career") { CareerProbe.Run(args[1], double.Parse(args[2], System.Globalization.CultureInfo.InvariantCulture), args[3..]); return; }
+            // A scene edited by hand or script takes the form the editor saves.
+            if (args.Length == 2 && args[0] == "--tidy-scene") {
+                System.IO.File.WriteAllText(args[1], RuleProject.FromProjectJson(System.IO.File.ReadAllText(args[1])).ToSceneJson()); return;
+            }
             if (args.Length is 2 or 3 && args[0] == "--play-oak-rotation") { OakPlayerRotation.Run(args[1], args.Length == 3 ? args[2] : OakHaulScenario.PlantingScenePath); return; }
             if (args.Length is 1 or 2 && args[0] == "--verify-oak-lifetimes") { OakLifetimeProbe.Run(args.Length == 2 ? args[1] : null); return; }
             if (args.Length == 2 && args[0] == "--export-traffic-track") { RoadTrafficTrack.Export(args[1]); return; }
