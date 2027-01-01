@@ -49,6 +49,38 @@ internal static class DepotPanel
         }
     }
 
+    internal static void DrawLandings(SimulationWorld world)
+    {
+        var fleet = world.Logistics;
+        foreach (var stack in fleet.Stacks) {
+            int capacity = stack.Capacity;
+            ImGui.PushID(stack.Id);
+            ImGui.SeparatorText($"{fleet.StackName(stack)} · {stack.Volume:0.#} m³ készlet");
+            if (stack.Grades.Total.Volume > 0)
+                ImGui.TextUnformatted($"Fűrészrönk {stack.Grades.Sawlog.Volume:0.#} · papírfa {stack.Grades.Pulp.Volume:0.#} · energetikai fa {stack.Grades.Fuel.Volume:0.#} m³ · értéke {stack.Value:N0} eFt");
+            if (stack.Loader) ImGui.TextUnformatted("Rakodógép dolgozik itt: daru nélküli kocsi is rakodhat.");
+            else if (fleet.IsRoadLanding(stack.Tile)) {
+                ImGui.BeginDisabled(!world.CanAfford(fleet.LoaderPrice));
+                if (ImGui.Button($"Rakodógép vásárlása · {fleet.LoaderPrice:N0} eFt")) world.QueueLandingLoader(stack.Tile);
+                ImGui.EndDisabled();
+                ImGui.SameLine();
+            }
+            if (stack.Siding != null) ImGui.TextUnformatted("Kitérős rakodó: a kocsik nem a közúton rakodnak.");
+            else if (world.SidingPrice(stack.Tile) is { } price) {
+                string closed = world.Locked(DevelopmentTree.Yard);
+                ImGui.BeginDisabled(closed != null || !world.CanAfford(price));
+                if (ImGui.Button($"Kitérő építése · {price:N0} eFt")) world.QueueLandingSiding(stack.Tile);
+                ImGui.EndDisabled();
+                if (closed != null && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) PlainText.Tooltip(closed);
+            } else ImGui.NewLine();
+            ImGui.SetNextItemWidth(130);
+            ImGui.InputInt("Üzemi keret (m³, 0 = korlátlan)", ref capacity, 1, 10);
+            if (ImGui.IsItemDeactivatedAfterEdit())
+                world.QueueLandingCapacity(stack.Tile, capacity);
+            ImGui.PopID();
+        }
+    }
+
     internal static void Draw(SimulationWorld world, bool editOrders = false, Action<FleetTruck> select = null)
     {
         var disasters = world.Disasters;
@@ -83,12 +115,12 @@ internal static class DepotPanel
         foreach (var depot in world.Logistics.Depots) {
             if (depot.Hall != null) continue;
             int used = fleet.Occupied(depot), places = fleet.Places(depot);
-            if (!ImGui.TreeNode($"Gépbeszerzés és szerviz · telephely #{depot.TileId} · {used} / {places} hely###depot{depot.TileId}")) continue;
+            if (!ImGui.TreeNode($"{(editOrders ? "Gépbeszerzés és szerviz" : "Szerviz")} · telephely #{depot.TileId} · {used} / {places} hely###depot{depot.TileId}")) continue;
             ImGui.TextWrapped("Minden jármű egy férőhelyet foglal, munka közben is. A tűzoltóautó a csarnokban áll.");
             bool full = fleet.FreeYard(depot) == null;
-            if (full) PlainText.Wrapped(fleet.FullSite(depot));
+            if (full && editOrders) PlainText.Wrapped(fleet.FullSite(depot));
             ImGui.BeginDisabled(full);
-            foreach (var (type, name) in new[] { (FleetVehicleType.Processor, "Processzor"), (FleetVehicleType.Forwarder, "Forwarder"), (FleetVehicleType.Skidder, "Vonszoló (Timberjack)"), (FleetVehicleType.Truck, "Darus rönkszállító"), (FleetVehicleType.Semi, "Nyerges szerelvény (daru nélkül)"), (FleetVehicleType.FireTruck, "Tűzoltóautó") })
+            if (editOrders) foreach (var (type, name) in new[] { (FleetVehicleType.Processor, "Processzor"), (FleetVehicleType.Forwarder, "Forwarder"), (FleetVehicleType.Skidder, "Vonszoló (Timberjack)"), (FleetVehicleType.Truck, "Darus rönkszállító"), (FleetVehicleType.Semi, "Nyerges szerelvény (daru nélkül)"), (FleetVehicleType.CraneRear, "Hátsódarus kocsi"), (FleetVehicleType.OldTruck, "Régi teherautó"), (FleetVehicleType.FireTruck, "Tűzoltóautó") })
                 if (ImGui.SmallButton($"{name} vásárlása · {world.Logistics.PurchasePrice(type):N0} eFt"))
                     world.QueuePurchase(depot.TileId, type);
             ImGui.EndDisabled();
@@ -136,21 +168,8 @@ internal static class DepotPanel
             ImGui.TreePop();
         }
 
-        if (world.Logistics.Stacks.Count > 0 && ImGui.TreeNode("Rakodók · befogadóképesség és rakodógép")) {
-            foreach (var stack in world.Logistics.Stacks) {
-                int capacity = stack.Capacity;
-                ImGui.TextUnformatted($"#{stack.Tile} · {stack.Volume:F1} m³ készlet");
-                if (stack.Grades.Total.Volume > 0)
-                    ImGui.TextUnformatted($"Fűrészrönk {stack.Grades.Sawlog.Volume:F2} · papírfa {stack.Grades.Pulp.Volume:F2} · energetikai fa {stack.Grades.Fuel.Volume:F2} m³");
-                if (ImGui.InputInt($"Üzemi keret (m³, 0 = korlátlan)##{stack.Id}", ref capacity, 1, 10, ImGuiInputTextFlags.EnterReturnsTrue))
-                    world.QueueLandingCapacity(stack.Tile, capacity);
-                if (stack.Loader) ImGui.TextUnformatted("Rakodógép dolgozik itt: daru nélküli szerelvény is rakodhat.");
-                else if (fleet.IsRoadLanding(stack.Tile) && ImGui.SmallButton($"Rakodógép építése · {fleet.LoaderPrice:N0} eFt##loader{stack.Id}"))
-                    world.QueueLandingLoader(stack.Tile);
-                if (stack.Siding != null) ImGui.TextUnformatted("Kitérős rakodó: a kocsik nem a közúton rakodnak.");
-                else if (world.SidingPrice(stack.Tile) is { } price && ImGui.SmallButton($"Kitérő építése · {price:N0} eFt##siding{stack.Id}"))
-                    world.QueueLandingSiding(stack.Tile);
-            }
+        if (editOrders && world.Logistics.Stacks.Count > 0 && ImGui.TreeNode("Rakodók · befogadóképesség és rakodógép")) {
+            DrawLandings(world);
             ImGui.TreePop();
         }
 

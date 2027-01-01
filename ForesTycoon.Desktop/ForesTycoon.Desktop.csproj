@@ -22,6 +22,7 @@
   <ItemGroup>
     <Using Include="ForesTycoon.Rules" />
     <EmbeddedResource Include="../ForesTycoon/Assets/UI/forest-icons-transport.png" LogicalName="ForesTycoon.ForestIconsTransport.png" />
+    <EmbeddedResource Include="../ForesTycoon/Assets/UI/portraits.png" LogicalName="ForesTycoon.Portraits.png" />
     <Using Include="ForesTycoon.Engine" />
     <Using Include="ForesTycoon.Ecology" />
     <Using Include="ForesTycoon.TreeModels" />

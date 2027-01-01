@@ -10,7 +10,7 @@ sealed partial class Viewport
 {
     private bool savedByPlayer;
 
-    private bool FirstStepsEstate => plainLaunch && session.Scene == Scenarios.All[0].Title && world?.Logistics != null;
+    private bool FirstStepsEstate => plainLaunch && session.Scene == Scenarios.ForestYear.Title && world?.Logistics != null;
 
     /// <summary>Every frame, card open or closed: a step done while the card is closed still counts.</summary>
     private void TrackFirstSteps()
@@ -29,7 +29,8 @@ sealed partial class Viewport
         if (!FirstStepsEstate || session.FirstStepsClosed || menuPage != MenuPage.Closed || yearReview != null) return;
         int done = session.FirstStepsDone;
 
-        BeginPanel("##first-steps", new NVec2(Edge, Height - Edge - 76), new NVec2(0, 1), 330);
+        // Above the tool panel, whose left edge reaches this far.
+        BeginPanel("##first-steps", new NVec2(Edge, Math.Min(Height - Edge - 76, toolsTop - 8)), new NVec2(0, 1), 330);
         PlainText.Colored(HudTheme.AmberAccent, $"ELSŐ LÉPÉSEK   {done}/{FirstSteps.Count}");
         ImGui.SameLine(ImGui.GetContentRegionAvail().X - 8);
         if (ImGui.SmallButton("×##close-first-steps")) session = session with { FirstStepsClosed = true };

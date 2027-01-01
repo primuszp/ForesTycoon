@@ -179,14 +179,14 @@ namespace ForesTycoon
             ImGui.PopStyleVar();
         }
 
-        internal static bool PrimaryButton(string label)
+        internal static bool PrimaryButton(string label, NVec2 size = default)
         {
             ImGui.PushStyleColor(ImGuiCol.Button, AmberAccent);
             ImGui.PushStyleColor(ImGuiCol.ButtonHovered, new NVec4(1, .85f, .56f, 1));
             ImGui.PushStyleColor(ImGuiCol.ButtonActive, new NVec4(.88f, .64f, .25f, 1));
             ImGui.PushStyleColor(ImGuiCol.Text, Panel);
             ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, new NVec2(15, 8));
-            bool clicked = ImGui.Button(label);
+            bool clicked = ImGui.Button(label, size);
             ImGui.PopStyleVar();
             ImGui.PopStyleColor(4);
             return clicked;

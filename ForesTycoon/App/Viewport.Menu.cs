@@ -91,7 +91,7 @@ sealed partial class Viewport
             menuPage = step < 7 ? MenuPage.Main + step : MenuPage.Closed;
             if (step >= 11) {
                 yearReview = null;
-                session = session with { Scene = Scenarios.All[0].Title, FirstStepsClosed = false, FirstStepsDone = new[] { 0, 3, 6 }[step % 3] };
+                session = session with { Scene = Scenarios.ForestYear.Title, FirstStepsClosed = false, FirstStepsDone = new[] { 0, 3, 6 }[step % 3] };
             }
             else if (step >= 7) yearReview = new(3, 5200, 6100, -30400, 42.5, 0.27, -180, step % 4 == 3 ? 5 : 2, 5, (YearOutcome)(step % 4 % 3), step % 4 == 3,
                 EstateStakes.Verdict(step % 4 == 3 ? 5 : 2, 5, -900, (YearOutcome)(step % 4 % 3)), 30000);
@@ -192,7 +192,7 @@ sealed partial class Viewport
             ImGui.PopTextWrapPos();
             ImGui.EndGroup();
             ImGui.SameLine(ImGui.GetContentRegionAvail().X - 104);
-            if (scenario.Recommended ? HudTheme.PrimaryButton("Indítás") : ImGui.Button("Indítás", new NVec2(96, 34))) StartScenario(scenario);
+            if (scenario.Recommended ? HudTheme.PrimaryButton("Indítás", new NVec2(96, 34)) : ImGui.Button("Indítás", new NVec2(96, 34))) StartScenario(scenario);
             ImGui.Separator();
             ImGui.PopID();
         }

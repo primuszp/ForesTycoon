@@ -5,7 +5,7 @@ using OpenTK.Graphics.OpenGL;
 using OpenTK.Mathematics;
 namespace ForesTycoon.Platform.OpenGl
 {
-    public sealed class OpenGlImGuiRenderer(UiImageSheet sheet = null) : IUiRenderBackend
+    public sealed class OpenGlImGuiRenderer(params UiImageSheet[] sheets) : IUiRenderBackend
     {
         private readonly RenderResourceOwner owner = new();
         private bool disposed;
@@ -13,7 +13,7 @@ namespace ForesTycoon.Platform.OpenGl
         private int shader;
         private int projLoc, texLoc;
         private int fontTexture;
-        private int iconTexture;
+        private readonly int[] imageTextures = new int[sheets.Length];
         private IntPtr iconContext;
         private static readonly int VertSize = Unsafe.SizeOf<ImDrawVert>();
         public void Initialize(ImGuiIOPtr io)
@@ -41,18 +41,17 @@ namespace ForesTycoon.Platform.OpenGl
             GL.BindVertexArray(0);
 
             RecreateFontDeviceTexture(io);
-            CreateIconTexture();
+            for (int i = 0; i < sheets.Length; i++) imageTextures[i] = CreateImageTexture(sheets[i]);
         }
 
-        private void CreateIconTexture()
+        private int CreateImageTexture(UiImageSheet sheet)
         {
-            if (sheet == null) return;
             var image = sheet.Load();
-            iconTexture = GL.GenTexture();
+            int texture = GL.GenTexture();
             GL.GetInteger(GetPName.TextureBinding2D, out int previousTexture);
             try
             {
-                GL.BindTexture(TextureTarget.Texture2D, iconTexture);
+                GL.BindTexture(TextureTarget.Texture2D, texture);
                 GL.TexImage2D(TextureTarget.Texture2D, 0, PixelInternalFormat.Rgba, image.Width, image.Height, 0,
                     PixelFormat.Rgba, PixelType.UnsignedByte, image.Pixels);
                 GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMinFilter, (int)TextureMinFilter.LinearMipmapLinear);
@@ -61,7 +60,8 @@ namespace ForesTycoon.Platform.OpenGl
                 GL.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureWrapT, (int)TextureWrapMode.ClampToEdge);
                 GL.GenerateMipmap(GenerateMipmapTarget.Texture2D);
                 iconContext = ImGui.GetCurrentContext();
-                sheet.Attach(iconContext, (IntPtr)iconTexture);
+                sheet.Attach(iconContext, (IntPtr)texture);
+                return texture;
             }
             finally { GL.BindTexture(TextureTarget.Texture2D, previousTexture); }
         }
@@ -187,14 +187,14 @@ void main()
         public void Dispose()
         {
             if (disposed) return; owner.CheckIfBound(); disposed = true;
-            sheet?.Detach(iconContext);
-            GL.DeleteTexture(iconTexture);
+            foreach (var sheet in sheets) sheet.Detach(iconContext);
+            foreach (int texture in imageTextures) GL.DeleteTexture(texture);
             GL.DeleteVertexArray(vao);
             GL.DeleteBuffer(vbo);
             GL.DeleteBuffer(ebo);
             GL.DeleteTexture(fontTexture);
             if (shader != 0) GlProgram.Delete(shader);
-            iconTexture = vao = vbo = ebo = fontTexture = shader = 0; iconContext = IntPtr.Zero;
+            vao = vbo = ebo = fontTexture = shader = 0; iconContext = IntPtr.Zero;
         }
 
         private sealed class ImGuiRenderStateScope : IDisposable

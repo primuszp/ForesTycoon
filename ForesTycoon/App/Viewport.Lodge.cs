@@ -228,19 +228,26 @@ namespace ForesTycoon
             Chip(GameIcon.Truck, "Leszállítva", HudTheme.Timber(world.DeliveredTimber), 1);
             ImGui.SameLine(0, gap);
             var balanceAt = ImGui.GetCursorScreenPos();
-            Chip(GameIcon.Timber, session.Warned ? "Egyenleg · felszólítás" : "Egyenleg", $"{world.Balance:N0} eFt", 2);
+            double credit = world.Tuning[Tune.CreditLimit];
+            Chip(GameIcon.Timber, session.Warned ? "Pénz · felszólítás" : credit > 0 ? $"Pénz · hitel még {Math.Clamp(credit + Math.Min(0, world.Balance), 0, credit):N0}" : "Pénz", $"{world.Balance:N0} eFt", 2);
             if (ImGui.IsItemHovered())
                 PlainText.Tooltip($"Bevétel a malmokból: {world.Income:N3} eFt\nÉpítés és beszerzés: {world.Expenses:N0} eFt\nÜzemanyag, javítás, szerződéses fuvardíj: {world.Logistics?.RunningCosts ?? 0:N0} eFt");
             ImGui.SameLine(0, gap);
             HealthRing(forest.StandCount > 0 ? forest.AverageHealth : 0);
             const float Small = 30f;
-            float buttons = ImGui.GetWindowWidth() - 14 - 8 * Small - 7 * ImGui.GetStyle().ItemSpacing.X;
+            int toggles = world.Career == null ? 8 : 9;
+            float buttons = ImGui.GetWindowWidth() - 14 - toggles * Small - (toggles - 1) * ImGui.GetStyle().ItemSpacing.X;
             if (world.Tuning[Tune.ForestWorkReach] > 0 && Width >= 980) {
                 if (ImGui.GetItemRectMax().X + 330 < buttons) ImGui.SameLine(0, 24);
                 DrawFinanceSummary();
             }
             if (ImGui.GetItemRectMax().X < buttons) ImGui.SameLine(buttons);
-            WindowToggle("vehicles", GameIcon.Vehicles, ref showVehicles, Small, "Járművek", "V", "Gépbeszerzés, parkolóhelyek, megbízások és rakomány.");
+            if (world.Career != null) {
+                if (HudTheme.IconButton("development", GameIcon.Development, Small, showDevelopment, "Fejlődés", "J", "Mi után mi nyitható meg, milyen feltétellel és mennyiért."))
+                    if (showDevelopment) showDevelopment = false; else OpenDevelopment();
+                ImGui.SameLine();
+            }
+            WindowToggle("vehicles", GameIcon.Vehicles, ref showVehicles, Small, "Gépek", "V", "Gépvásárlás, saját gépek és rakodók.");
             ImGui.SameLine();
             WindowToggle("forestry", GameIcon.Forestry, ref showForestry, Small, "Erdészet", "F", "Erdőállomány, kitermelés, fűrészmalmok és faanyagmérleg.");
             ImGui.SameLine();
@@ -421,7 +428,7 @@ namespace ForesTycoon
             var goal = RuntimeHud.Objective(annualProgress, missionProgress);
             BeginPanel("##journal", new NVec2(Width - Edge, toolbarBottom + 10), new NVec2(1, 0), 348);
             ImGui.AlignTextToFramePadding();
-            PlainText.Colored(HudTheme.Muted, !journalOpen && goal.HasValue ? "AKTÍV CÉL" : "ERDŐNAPLÓ");
+            PlainText.Colored(HudTheme.Muted, journalOpen ? "ERDŐNAPLÓ" : goal.HasValue ? "AKTÍV CÉL" : world.Career != null ? "KÖVETKEZŐ FEJLESZTÉS" : "ERDŐNAPLÓ");
             ImGui.SameLine(ImGui.GetWindowWidth() - 153);
             if (ImGui.Button(journalOpen ? "Összecsukás" : $"Erdőnapló  ·  {journal.Count}", new NVec2(139, 0))) journalOpen = !journalOpen;
             if (!journalOpen) {
@@ -434,6 +441,7 @@ namespace ForesTycoon
                     if (current.Error == null && current.Goal.Comparison == ">=")
                         ImGui.ProgressBar(EstateGoals.Fraction(current.State, current.Goal.Comparison, current.Value, current.Goal.Target), new(-1, 7), "");
                 }
+                DrawNextDevelopment();
                 // Free play has no goal, and still needs the next step.
                 if (CurrentLoadStep() is { } nextStep) {
                     ImGui.PushTextWrapPos(0);
@@ -506,6 +514,8 @@ namespace ForesTycoon
             SpeedButton("speed4", GameIcon.Fast, 4, Size, "Gyorsabb tempó");
             ImGui.SameLine();
             DrawFastSpeedButton(Size);
+            ImGui.SameLine();
+            DrawSeasonJump(Size);
             ImGui.SameLine(0, 14);
             var (_, season, part, _) = Calendar();
             ImGui.BeginGroup();
@@ -521,6 +531,21 @@ namespace ForesTycoon
             ImGui.EndGroup();
             tempoRight = ImGui.GetWindowPos().X + ImGui.GetWindowSize().X;
             EndPanel();
+        }
+
+        private readonly SeasonJump seasonJump = new();
+
+        private void DrawSeasonJump(float size)
+        {
+            var next = SeasonJump.Next(ForestYearSurvey.Seasons(world), new ForestWorkCalendar(world.Forest.ForestYear).Month);
+            ImGui.BeginDisabled(next == null && !seasonJump.Active);
+            bool clicked = HudTheme.IconButton("season-jump", GameIcon.Calendar, size, seasonJump.Active, "Ugrás az idényig", null,
+                seasonJump.Active ? "A naptár előreszalad. Kattintásra megáll itt."
+                : next is { } at ? $"A naptár előreszalad {WorkSeasons.MonthNames[at.Month - 1]} elejéig, akkor nyílik: {at.Work}. Utána visszaáll 1×-re. A gépek közben a megszokott tempójukban dolgoznak." : "Most minden munka idénye nyitva van.");
+            ImGui.EndDisabled();
+            if (!clicked) return;
+            if (seasonJump.Active) { seasonJump.Cancel(); GameSpeed = 1; }
+            else { simulationClock.IsPaused = false; seasonJump.Start(world); }
         }
 
         // ── Verb dock ────────────────────────────────────────────────────────
@@ -650,10 +675,10 @@ namespace ForesTycoon
                 ImGui.SameLine(panelWidth - 160);
                 if (ImGui.Button("Járatok áttekintése")) OpenTransportOverview();
             }
-            if (tool == TerrainEditTool.Road) {
-                if (panelWidth > 540) ImGui.SameLine();
+            if (verb == Verb.Build) DrawBuildTabs(tool, panelWidth);
+            if (tool == TerrainEditTool.Road && buildTab == BuildTab.Roads) {
                 void Button(RoadPaving paving, GameIcon icon, string label, string text) =>
-                    SurfaceButton(paving, icon, label, $"{RoadCosts.Name(paving)} · {RoadCosts.Build(paving, world.Tuning):0} eFt/csempe\n{text}");
+                    SurfaceButton(paving, icon, $"{label} · {RoadCosts.Build(paving, world.Tuning):0} eFt", $"{RoadCosts.Name(paving)} · {RoadCosts.Build(paving, world.Tuning):0} eFt/csempe\n{text}");
                 const string narrow = "Egy sáv, széles padkával: a szembejövők a padkára húzódva, lassan férnek el. ";
                 Button(RoadPaving.Dirt, GameIcon.DirtRoad, "II. földút", "Egy sáv, egyszerre egy irányból járható; szembejövőnek kitérő kell. Esőben a talaj korlátozza.");
                 ImGui.SameLine();
@@ -666,14 +691,13 @@ namespace ForesTycoon
                 Button(RoadPaving.Public, GameIcon.Road, "Közút", "Két széles sáv közép- és szélvonallal, a legszélesebb padkával.");
             }
 
-            int count = verb switch { Verb.Build => 12, Verb.Produce => 5, Verb.Observe => 3, _ => 4 };
+            int count = verb switch { Verb.Build => buildTab == BuildTab.Terrain ? 4 : 6, Verb.Produce => 5, Verb.Observe => 3, _ => 4 };
             float space = ImGui.GetContentRegionAvail().X;
             float gap = ImGui.GetStyle().ItemSpacing.X;
-            int columns = Math.Min(count, Math.Max(1, (int)((space + gap) / ((verb == Verb.Build ? 82 : 130) + gap))));
-            if (verb == Verb.Build && columns < count) columns = Math.Min(columns, 6);
+            int columns = Math.Min(count, Math.Max(1, (int)((space + gap) / (130 + gap))));
             var tile = new NVec2(MathF.Floor((space + gap) / columns - gap), 59);
             int index = 0;
-            bool ActionTile(GameIcon? icon, string label, bool active, string tip, string shortcut = null)
+            bool ActionTile(GameIcon? icon, string label, bool active, string tip, string shortcut = null, string closed = null)
             {
                 if (index++ % columns != 0) ImGui.SameLine();
                 var p = ImGui.GetCursorScreenPos();
@@ -686,14 +710,16 @@ namespace ForesTycoon
                 else RailIcon(pos, 28);
                 dl.AddText(p + new NVec2((tile.X - ImGui.CalcTextSize(label).X) * .5f, 36),
                     GameIcons.Color(active ? HudTheme.AmberAccent : HudTheme.Parchment), label);
-                if (hover) HudTheme.Tooltip(label, shortcut, tip);
+                if (closed != null) dl.AddRectFilled(p, p + tile, 0x960d1a17, 7);
+                if (hover) HudTheme.Tooltip(label, shortcut, closed == null ? tip : closed + "\n" + tip);
                 return click;
             }
 
-            void ToolIcon(GameIcon icon, TerrainEditTool which, string title, string key, string tip)
+            void ToolIcon(GameIcon icon, TerrainEditTool which, string title, string key, string tip, string node = null)
             {
                 if (tool == which) activeToolName = title;
-                if (ActionTile(icon, title, tool == which, tip, key)) SelectTool(which);
+                if (!ActionTile(icon, title, tool == which, tip, key, world.Locked(node))) return;
+                if (world.Opened(node)) SelectTool(which); else OpenDevelopment(node);
             }
 
             void CompartmentToolButton()
@@ -721,7 +747,7 @@ namespace ForesTycoon
                     CompartmentToolButton();
                     break;
                 case Verb.Produce:
-                    ToolIcon(GameIcon.Harvest, TerrainEditTool.HarvestForest, "Kitermelés", "7", "Kattintással a teljes erdőrészletet, húzással téglalapot jelölsz ki. A processzor kivágja és a legközelebbi rakásra hordja a fát. Nyom mellől forwarder viszi ki az út melletti felső rakodóra, onnan teherautó az üzembe.");
+                    ToolIcon(GameIcon.Harvest, TerrainEditTool.HarvestForest, "Kitermelés", "7", "Kattintással a teljes erdőrészletet, húzással téglalapot jelölsz ki. A csörlős vonszoló brigádja kidönti a fát és az út melletti rakodóra vonszolja; a processzor rakásra darabolja, nyom mellől a kihordó viszi az útig. A rakodóról teherautó hordja az üzembe.");
                     ToolIcon(GameIcon.SkidTrail, TerrainEditTool.SkidTrail, "Közelítő nyom", "0",
                         "Húzással jelöld ki a nyomot az úttól a vágásig: ezen jár a processzor és a forwarder. Csak keréknyom: használat nélkül benő.");
                     ToolIcon(GameIcon.SkidTrailRemove, TerrainEditTool.SkidTrailRemove, "Nyom törlése", "", "Húzással megszünteti a közelítő nyomot.");
@@ -729,29 +755,26 @@ namespace ForesTycoon
                         "Jelölj ki sarangot nyom vagy út mellett. Kitérővel is építhető, akkor a kocsik nem a közúton rakodnak. A Fuvar részletről eszközzel ide irányíthatod a részlet kitermelt fáját.");
                     ToolIcon(GameIcon.TimberRemove, TerrainEditTool.RemoveStack, "Sarang törlése", "", "Üres sarang helyének törlése.");
                     break;
-                case Verb.Build:
+                case Verb.Build when buildTab == BuildTab.Roads:
                     ToolIcon(GameIcon.Road, TerrainEditTool.Road, "Útépítés", "4",
                         "Az erdei út minden munkát szolgál: ültetést, ápolást, kitermelést és szállítást.");
-                    ToolIcon(GameIcon.Macadam, TerrainEditTool.PassingPlace, "Kitérő", "", "Húzd végig egyenes földúton vagy makadámon. A szélesítés külön bontható.");
+                    ToolIcon(GameIcon.Macadam, TerrainEditTool.PassingPlace, "Kitérő", "", "Húzd végig egyenes földúton vagy makadámon. A szélesítés külön bontható.", DevelopmentTree.Yard);
                     ToolIcon(GameIcon.RoadRemove, TerrainEditTool.RoadRemove, "Útbontás", "5", "Húzd végig a bontandó szakaszon, majd hagyd jóvá a bontást.");
                     ToolIcon(GameIcon.RoadRepair, TerrainEditTool.RoadRepair, "Útjavítás", "9",
                         "Húzással jelöld ki a kopott szakaszt: a hibás csempék újjá válnak. A makadám gyorsabban romlik.");
                     ToolIcon(GameIcon.Calendar, TerrainEditTool.RoadMaintenance, "Fenntartás", "", "Automatikus útfenntartás. Jelöld ki a fenntartandó fuvarút két végpontját.");
-                    if (ActionTile(null, "Vasút", tool is TerrainEditTool.RailTrack or TerrainEditTool.RailStation, "Húzd meg a sínpályát, majd építs állomásokat a két végére.")) OpenRailway(true);
-                    ToolIcon(GameIcon.Sawmill, TerrainEditTool.PlaceSawmill, "Ipari üzem", "8", "Válassz üzemtípust, majd kattints sík, száraz csempére. Tab: forgatás 90°-kal. A nagy üzemek 3×3, az erőmű 4×4 csempét foglal.");
-                    ToolIcon(GameIcon.Depot, TerrainEditTool.PlaceDepot, "Telephely", "",
-                        "Csarnok négy férőhellyel, 3×3 csempén, út mellett. Innen indulnak a járművek, és ide térnek haza.");
-                    ToolIcon(GameIcon.Depot, TerrainEditTool.PlaceParking, "Parkoló", "",
-                        "Négy újabb férőhely 2×2 csempén, a csarnok és egy út mellett. Egy csarnokhoz legfeljebb két parkoló építhető.");
-                    ToolIcon(GameIcon.Bulldoze, TerrainEditTool.Bulldoze, "Buldózer", "B",
-                        "Húzással jelölj ki területet: azonnal lebontja a fákat (sarangra), utakat, nyomokat, üres sarangokat és erdészetet. A szűrővel választhatsz.");
-                    ToolIcon(GameIcon.Office, TerrainEditTool.PlaceForestryOffice, "Erdészet", "",
-                        "Erdészház 2×2 csempén, út mellett. Az erdészek terepjáróval, úton jutnak ki a részletekhez; munka csak bekötött részletre adható.");
-                    ToolIcon(GameIcon.Deer, TerrainEditTool.PlaceGameFixture, "Vadgazdálkodás", "",
-                        "Magasles, vadetető és sózó fátlan csempére. Az etető és a sózó magához szoktatja a szarvast: ültetéstől távol tedd, vagy kerítsd be a fiatalost.");
+                    if (ActionTile(null, "Vasút", tool is TerrainEditTool.RailTrack or TerrainEditTool.RailStation, "Húzd meg a sínpályát, majd építs állomásokat a két végére.", closed: world.Locked(DevelopmentTree.Railway)))
+                        if (world.Opened(DevelopmentTree.Railway)) OpenRailway(true); else OpenDevelopment(DevelopmentTree.Railway);
+                    break;
+                case Verb.Build when buildTab == BuildTab.Terrain:
                     ToolIcon(GameIcon.Raise, TerrainEditTool.Raise, "Emelés", "2", "Kattintással emeli a terepet.");
                     ToolIcon(GameIcon.Lower, TerrainEditTool.Lower, "Süllyesztés", "3", "Kattintással süllyeszti a terepet.");
                     ToolIcon(GameIcon.Canal, TerrainEditTool.Canal, "Csatorna", "", "Húzd a víztől oda, ahová a vizet vezetnéd. A meder végig lejt, így a tócsa leereszthető, a mélyebb terület feltölthető.");
+                    ToolIcon(GameIcon.Bulldoze, TerrainEditTool.Bulldoze, "Buldózer", "B",
+                        "Húzással jelölj ki területet: azonnal lebontja a fákat (sarangra), utakat, nyomokat, üres sarangokat és erdészetet. A szűrővel választhatsz.");
+                    break;
+                case Verb.Build:
+                    DrawBuildCards(tool);
                     break;
                 case Verb.Transport:
                     bool drafting = interaction.ActiveTool == TerrainEditTool.TimberHaul;

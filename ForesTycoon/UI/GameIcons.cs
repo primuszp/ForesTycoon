@@ -14,7 +14,7 @@ namespace ForesTycoon
         Spruce, Birch, Oak, Beech,
         Sun, Cloud, Rain, Storm, Thermometer, Calendar, Timber, Lightning, Speedometer,
         RoadRepair, Macadam, SkidTrail, SkidTrailRemove, Depot, Forwarder, TimberRemove, Canal, Thin, Tend,
-        Office, Bulldoze, DirtRoad, Info, Compartments
+        Office, Bulldoze, DirtRoad, Info, Compartments, Development
     }
 
     /// <summary>
@@ -105,6 +105,12 @@ namespace ForesTycoon
                     c.Line(0.62f, 0.33f, 0.32f, 0.52f, Amber, 1.4f); c.Line(0.32f, 0.52f, 0.20f, 0.44f, Amber, 1.4f);
                     c.Line(0.68f, 0.37f, 0.80f, 0.44f, Water, 1.4f); c.Line(0.80f, 0.44f, 0.50f, 0.63f, Water, 1.4f);
                     c.Line(0.50f, 0.63f, 0.38f, 0.56f, Water, 1.4f); c.Line(0.38f, 0.56f, 0.68f, 0.37f, Water, 1.4f);
+                    break;
+                case GameIcon.Development:
+                    // One element, and the two it opens.
+                    c.Line(0.34f, 0.50f, 0.52f, 0.50f, Amber, 1.6f); c.Line(0.52f, 0.22f, 0.52f, 0.78f, Amber, 1.6f);
+                    c.Line(0.52f, 0.22f, 0.66f, 0.22f, Amber, 1.6f); c.Line(0.52f, 0.78f, 0.66f, 0.78f, Amber, 1.6f);
+                    c.RectFilled(0.06f, 0.36f, 0.34f, 0.64f, Leaf); c.RectFilled(0.66f, 0.08f, 0.94f, 0.36f, Leaf); c.RectFilled(0.66f, 0.64f, 0.94f, 0.92f, DarkLeaf);
                     break;
                 case GameIcon.Info:
                     c.Circle(0.50f, 0.50f, 0.36f, ink, 1.1f);
