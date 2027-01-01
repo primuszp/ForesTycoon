@@ -6,7 +6,7 @@ namespace ForesTycoon;
 sealed partial class VehicleSystem
 {
     // Requests refer to route indices. Locks refer to physical tiles shared by all routes.
-    private readonly record struct Request(Vehicle Truck, int First, int Last, double Gap, bool Inside, bool Dock);
+    private readonly record struct Request(Vehicle Truck, int First, int Last, double Gap, bool Inside, bool Dock, double Line = BayLine);
     private readonly List<Request> requests = new();
     private readonly Dictionary<int, Vehicle> reservations = new();
     private readonly Dictionary<int, Vehicle> loadingApproach = new();
@@ -127,8 +127,9 @@ sealed partial class VehicleSystem
                     yield return 1 + Math.Abs(tail - first);
                     double gap = (first - at) * sign;
                     // A fresh departure one tile before the line has not entered the section.
-                    bool inside = gap <= 0 || at != start && gap < StopLine - .01;
-                    requests.Add(new(v, first, tail, gap, inside, false));
+                    double line = NarrowLine(v, v.Route, first, sign);
+                    bool inside = gap <= 0 || at != start && gap < line - .01;
+                    requests.Add(new(v, first, tail, gap, inside, false, line));
                     break;
                 }
                 first += sign;
@@ -140,7 +141,7 @@ sealed partial class VehicleSystem
             (!r.Inside, r.Inside ? 0 : BayOrder(r.Truck, r.Gap).Wait,
                 !r.Inside && !r.Dock && r.Truck.CargoAmount <= 0, r.Gap, r.Truck.FleetOwner?.Id ?? r.Truck.Id, r.Truck.Id);
         foreach (var request in requests) {
-            var (v, first, last, gap, inside, dock) = request;
+            var (v, first, last, gap, inside, dock, line) = request;
             int low = Math.Min(first, last), high = Math.Max(first, last);
             int tile = v.Route[first];
             Vehicle blocker = null;
@@ -153,7 +154,7 @@ sealed partial class VehicleSystem
             bool convoy = blocker != null && !dock && !inside && CanJoinConvoy(request, blocker);
             if (convoy) continue; // Keep the leader's claim. Following and clearance still cap this truck.
             if (!dock && !inside && v.TrafficLimit < v.RoutePosition + gap + Math.Abs(last - first) + Tail(v)) {
-                Limit(v, gap - StopLine, "A szűkület kijárata foglalt", tile);
+                Limit(v, gap - line, "A szűkület kijárata foglalt", tile);
                 continue;
             }
             if (!dock && first != last && (inside || blocker == null)) {
@@ -165,7 +166,7 @@ sealed partial class VehicleSystem
             if (blocker != null || noSpace || machine) {
                 // Old saves may already have opposing traffic inside. Let those rigs clear on their original lanes.
                 if (!dock && inside) continue;
-                Limit(v, gap - (dock ? BayLine : StopLine), noSpace ? "A fogadó sarang megtelt" :
+                Limit(v, gap - line, noSpace ? "A fogadó sarang megtelt" :
                     dock ? "Rakodóra vár" : "Kitér a szűkület előtt", tile, blocker);
                 if (dock && gap == 0 && v.LocalCargo) v.DockQueued = true;
                 continue;

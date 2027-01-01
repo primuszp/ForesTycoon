@@ -139,6 +139,7 @@ namespace ForesTycoon
         internal bool Standing;
         /// <summary>The truck it lets through, or -1.</summary>
         internal int YieldsTo = -1;
+        internal double Blocked, SqueezeUntil;   // seconds without room ahead, and how far it then drives past what blocks it
         // Stay in the passing lane until the rear clears, even after a repair or reload.
         internal PassingMove Passing;
         private float cargoAtTickStart;
@@ -626,9 +627,17 @@ namespace ForesTycoon
         // Where a machine waits for its bay: a forwarder on the last edge. A skidder waits before it pulls over to the pile,
         // or the long stems behind it would lie across the road and keep the truck in the bay from leaving.
         // Past this point the bay is its own: asking again further on would let it and a truck wait for each other.
-        private static int BayWait(ForestMachine m) => m.Skidder ? Math.Max(0, m.Path.Length - 4) : m.Path.Length - 2;
+        // Where the trail has only just joined the road it waits on the trail: in the junction it would stand in that truck's way out.
+        private int BayWait(ForestMachine m)
+        {
+            if (!m.Skidder) return m.Path.Length - 2;
+            int wait = Math.Max(0, m.Path.Length - 4);
+            for (int i = wait; i > 0 && i >= wait - 1; i--)
+                if (terrain.IsSkidTrail(m.Path[i - 1]) && !terrain.IsSkidTrail(m.Path[i])) return i - 1;
+            return wait;
+        }
         // Claim the run to the bay as soon as the machine enters it, before its centre changes tile.
-        private static bool UsesBay(ForestMachine m, int tile) => m.Kind == ForestMachineKind.Forwarder &&
+        private bool UsesBay(ForestMachine m, int tile) => m.Kind == ForestMachineKind.Forwarder &&
             (m.State == ForestMachineState.Driving
                 ? m.Tile == tile || m.Path[^1] == tile && m.PathPosition > BayWait(m)
                 : m.State is ForestMachineState.Loading or ForestMachineState.Unloading && m.Tile == tile);
@@ -682,6 +691,7 @@ namespace ForesTycoon
             }
             double aside = 0;
             double clearRoad = !machine.Arrived && speed > 0 ? ClearRoad(machine, out aside) : double.PositiveInfinity;
+            machine.Blocked = clearRoad <= 1e-6 ? machine.Blocked + dt : 0;
             if (clearRoad <= 1e-6) {
                 machine.Standing = true; machine.WorkTime += dt;
                 if (machine.WorkTime > 30 && machine.YieldsTo < 0 && !terrain.IsRoadTile(machine.Tile))

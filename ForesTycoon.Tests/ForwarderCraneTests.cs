@@ -21,6 +21,28 @@ public class ForwarderCraneTests
         Assert.Equal(end.X + 2.5f, TimberHandlingPose.DragSeat(end, 1).X + .5f, 4);
     }
 
+    // Whatever stands in the swing for good must not hold the crane for good.
+    [Fact]
+    public void ACraneThatIsHeldUpForTwoMinutesGoesOnWithItsLog()
+    {
+        using var rules = new MotionRules(RuleProject.CreateDefault());
+        using var trial = new MotionTrial(MotionTrial.Forwarder, TrialMotion.Loading, rules);
+        var logistics = trial.World.Logistics;
+        var machine = logistics.Machines.Single(m => m.Kind == ForestMachineKind.Forwarder);
+        while (machine.LogCycleDuration <= 0) trial.Advance(MotionTrial.Step);
+        trial.World.Map.TryGetTileCenter(machine.Source.Tile, out var pile);
+        var at = new PlanPoint(pile.X / WorldScale.MetresToWorld, pile.Y / WorldScale.MetresToWorld);
+        logistics.Machines.Add(new ForestMachine { Id = 99, Kind = ForestMachineKind.Harvester, Path = [machine.Source.Tile], State = ForestMachineState.Parked,
+            TuningSource = logistics, SteeringDriver = new(new VehicleKinematics(VehicleGeometryProfiles.Machine(machine.Tuning, ForestMachineKind.Harvester), at, 0)) });
+        machine.WorkTime = 0;
+        double held = 0;
+        while (held < 600 && logistics.CanMoveTimber(machine, .5) is var moves && !(moves && held > 0)) {
+            if (moves) { machine.WorkTime += .5; Assert.True(machine.WorkTime < machine.LogCycleDuration, "nothing held it up"); }
+            else held += .5;
+        }
+        Assert.InRange(held, VehicleSystem.KnotSeconds, VehicleSystem.KnotSeconds + 1);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

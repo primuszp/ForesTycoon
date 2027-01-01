@@ -86,6 +86,14 @@ sealed partial class VehicleSystem
         return true;
     }
 
+    /// <summary>
+    /// Working seconds (two minutes of play) after which a truck and a machine that stand in each other's way on a road drive on as if the other were not there.
+    /// shortcut: for these few metres they can overlap; replace it when drivers can back out of a knot.
+    /// </summary>
+    internal const double KnotSeconds = 480, KnotTiles = 3;
+    // A new route starts from 0 again: a mark left over from the last one does not count.
+    internal static bool Squeezes(double position, double until) => position < until && position > until - KnotTiles - 1e-6;
+
     private IEnumerable<int> MeetMachines()
     {
         foreach (var truck in vehicles) truck.Aside = null;
@@ -113,6 +121,10 @@ sealed partial class VehicleSystem
                 if (double.IsNaN(contact)) continue;
                 bool driving = machine.State == ForestMachineState.Driving && !machine.Standing && machine.YieldsTo < 0;
                 if (!driving && TryAside(truck, nearest)) continue;
+                if (machine.State is ForestMachineState.Driving or ForestMachineState.Parked && !machine.Upkeep.Broken && contact > 0) {
+                    if (truck.TrafficWait > KnotSeconds) truck.SqueezeUntil = truck.RoutePosition + KnotTiles;
+                    if (Squeezes(truck.RoutePosition, truck.SqueezeUntil)) continue;
+                }
                 // A parked machine or a queue on the carriageway still occupies space.
                 // At a shared landing the rig itself may be needed to empty a full stack.
                 if (contact > 0 && (machine.State is ForestMachineState.Driving or ForestMachineState.Parked ||

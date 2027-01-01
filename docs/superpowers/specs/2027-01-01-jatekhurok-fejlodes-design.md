@@ -28,26 +28,26 @@ A cél a teljes kör: **vágás → eladás → új gép → több fa → saját
 | Ág | Elem | Előző | Teljesítmény | Díj (eFt) | Megnyit |
 |---|---|---|---|---|---|
 | Kitermelés | Csörlős vonszoló | – | induló | – | vonszoló 3 000 |
-| | Processzor | vonszoló | 60 m³ átadott fa | 1 500 | 10 000 |
-| | Kihordó | processzor | 150 m³ | 1 000 | 7 000 |
+| | Processzor | vonszoló | 50 m³ átadott fa | 1 500 | 10 000 |
+| | Kihordó | processzor | 120 m³ | 1 000 | 7 000 |
 | Szállítás | Régi teherautó | – | induló | – | 1 500, rakodógép 2 000 |
-| | Hátsódarus kocsi | régi teherautó | 40 m³ | 500 | 2 800 |
-| | Darus pótkocsis | hátsódarus | 120 m³ | 1 000 | 4 000 |
-| | Nyerges szerelvény | pótkocsis | 300 m³ | 1 000 | 3 000 |
-| | Erdei kisvasút | nyerges | 500 m³ | 3 000 | pálya, állomás |
+| | Hátsódarus kocsi | régi teherautó | 20 m³ | 500 | 2 800 |
+| | Darus pótkocsis | hátsódarus | 100 m³ | 1 000 | 4 000 |
+| | Nyerges szerelvény | pótkocsis | 250 m³ | 1 000 | 3 000 |
+| | Erdei kisvasút | nyerges | 400 m³ | 2 000 | pálya, állomás |
 | Telephely | Telephely, földút | – | induló | – | földút, nyom, sarang |
-| | Makadám, kitérő, parkoló | telephely | 40 m³ | 300 | parkoló 1 500 |
-| | Aszfaltút | makadám | 200 m³ | 500 | aszfalt, közút |
-| | 2. telephely, tűzoltó | makadám | 300 m³ | 500 | 4 000, tűzoltóautó 6 000 |
+| | Makadám, kitérő, parkoló | telephely | 25 m³ | 300 | parkoló 1 500 |
+| | Aszfaltút | makadám | 150 m³ | 500 | aszfalt, közút |
+| | 2. telephely, tűzoltó | makadám | 250 m³ | 500 | 4 000, tűzoltóautó 6 000 |
 | Erdő | Ültetés, ápolás | – | induló | – | |
 | | Erdészház | ültetés | 0,5 ha ültetés | 500 | 4 000 |
 | | Vadgazdálkodás | erdészház | 2 ha ültetés | 300 | les, etető, sózó |
 | Feldolgozás | Eladás idegen malomnak | – | induló | – | |
-| | Saját fűrészüzem | eladás | 250 m³ | 2 000 | 20 000 |
-| | Fatelep | fűrészüzem | 40 egység fűrészáru eladva | 1 000 | 8 000 |
-| | Hőerőmű, szénbánya | fűrészüzem | 500 m³ | 3 000 | 35 000; 15 000 |
-| | Papírgyár | hőerőmű | 800 m³ | 5 000 | 60 000 |
-| | Nyomda, segédüzemek | papírgyár | 20 egység papír eladva | 2 000 | 25 000; 15 000 |
+| | Saját fűrészüzem | eladás | 180 m³ | 1 500 | 10 000 |
+| | Fatelep | fűrészüzem | 40 egység fűrészáru eladva | 1 000 | 4 000 |
+| | Hőerőmű, szénbánya | fűrészüzem | 350 m³ | 2 000 | 17 500; 7 500 |
+| | Papírgyár | hőerőmű | 550 m³ | 3 000 | 30 000 |
+| | Nyomda, segédüzemek | papírgyár | 20 egység papír eladva | 1 500 | 12 500; 7 500 |
 
 A küszöbök és díjak kiinduló értékek; a próbajáték mérése után módosulhatnak, hogy a teljes fa nagyjából 4–6 óra legyen 1×-en.
 
@@ -55,7 +55,7 @@ A küszöbök és díjak kiinduló értékek; a próbajáték mérése után mó
 
 - Termék: fűrészáru 260, papír 400, áram 150 eFt egységenként. Vevőnél +25%.
 - Beszerzés a telephelyről: munkaerő 10, építőanyag 40, kaolin 60, vegyszer 80, szén 70, élelem 1 eFt egységenként. A térképi forrásból továbbra is csak a fuvar kerül pénzbe.
-- Üzemek ára a szabály alapárának (20 000) szorzata: fűrészüzem 1; erőmű 1,75; papírgyár 3; bányák és vegyiüzem 0,75; fatelep 0,4; nyomda 1,25.
+- Üzemek ára a szabály alapárának (20 000, a Pályafutás pályán 10 000) szorzata: fűrészüzem 1; erőmű 1,75; papírgyár 3; bányák és vegyiüzem 0,75; fatelep 0,4; nyomda 1,25.
 
 ## Nem cél
 

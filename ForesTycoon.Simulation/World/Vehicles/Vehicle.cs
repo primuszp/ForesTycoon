@@ -90,6 +90,7 @@ namespace ForesTycoon
         internal bool RouteBlocked;
         internal double TrafficLimit = double.PositiveInfinity;
         internal double TrafficWait;
+        internal double SqueezeUntil;   // route position up to which it drives past machines that block it
         internal double DetourCooldown;
         internal int RouteChanges;
         internal PassingMove Passing;

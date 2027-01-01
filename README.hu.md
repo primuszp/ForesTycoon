@@ -41,7 +41,7 @@ A szerkesztő **Szabályok** lapján az **Üzemi receptek és kihozatal**, **Üz
 
 ## Játszható demó
 
-Kapcsoló nélkül indítva a játék **főmenüvel** nyit: Folytatás, Új játék, Betöltés, Beállítások, Névjegy, Kilépés. Az Új játék öt pályát kínál rövid leírással; az ajánlott kezdés az **Erdőév**, ahol a bal alsó **Első lépések** kártya hat lépésben végigvezet az első úton, telepítésen, gyérítésen, fuvaron és mentésen. Játék közben az **Esc** a szünetmenüt nyitja. Kapcsolóval (`--scene-project`, `--smoke-test` és társai) a játék menü nélkül, a korábbi módon indul.
+Kapcsoló nélkül indítva a játék **főmenüvel** nyit: Folytatás, Új játék, Betöltés, Beállítások, Névjegy, Kilépés. Az Új játék hat pályát kínál rövid leírással; az ajánlott kezdés a **Pályafutás**. A bemutató pálya az **Erdőév**, ahol a bal alsó **Első lépések** kártya hat lépésben végigvezet az első úton, telepítésen, gyérítésen, fuvaron és mentésen. Játék közben az **Esc** a szünetmenüt nyitja. Kapcsolóval (`--scene-project`, `--smoke-test` és társai) a játék menü nélkül, a korábbi módon indul.
 
 - **Mentés:** három névvel ellátható hely, a gyorsmentés (Ctrl+S, Ctrl+L) és egy havonkénti automatikus mentés, a `%LOCALAPPDATA%\ForesTycoon` mappában. Minden mentés mellett egy `.session.json` leírófájl tartja a pálya nevét, az évzárások és az első lépések állását; e nélkül a mentés szabad játékként töltődik be.
 - **Évzárás:** a tétre menő pályákon minden erdőév végén értékelő kártya mutatja a pénzügyi eredményt, a leszállított fát, az élőfakészlet változását és a teljesített célokat. Ha az egyenleg a hitelkeret aljára ér, a birtok felszólítást kap; ha a következő évzáráskor is ott áll, csődbe megy. Innen betölthető egy mentés, újrakezdhető a pálya, vagy tét nélkül folytatható. Minden birtokcél teljesítése után a játék szabadon folytatódik.
@@ -57,6 +57,17 @@ dotnet run --project ForesTycoon -c Release
 ```
 
 A solution Visual Studióban is megnyitható. A zöld indítógomb **ForesTycoon** profilja a nyitópályát nyitja meg. A gomb melletti listában a **ForesTycoon – Kettős-gerinc** profil a hegyvidéki pályát indítja.
+
+### Pályafutás – a Kettős-gerinc
+
+Egy csörlős vonszoló brigáddal, egy régi teherautóval, egy rakodógépes rakodóval és 3 000 eFt-tal indulsz. Az átadott fa, az ültetett terület és az eladott áru nyitja meg a többit a **Fejlődés** ablakban (J): a hátsódarus kocsit, a processzort, a kihordót, a nagyobb teherautókat, a parkolót és a szilárd utat, az erdészházat, végül a saját üzemeket. Minden elemnek teljesítménye és díja van, az ablak mindkettőt mutatja.
+
+- **Gépek (V):** vásárlás képekkel és árral, a saját gépek és a rakodók.
+- **Építés (R):** négy fül képes kártyákkal. A zárt elem a fa megfelelő helyére visz.
+- **Brigád indítása (Termel · Kitermelés):** a kijelölt vágásba vonszolót vagy processzort küld. Ha nincs brigádra váró vágás, a szabad teherautót küldi a rakodón váró fáért.
+- **Ugrás az idényig:** a naptár gomb a következő munkaidényig szalad előre, aztán visszaáll 1×-re. Június és július a döntés szünete.
+
+A fa küszöbei és díjai a `ForesTycoon.Simulation/World/Development.cs` fájlban vannak, a tervük a [jatekhurok-fejlodes-design.md](docs/superpowers/specs/2027-01-01-jatekhurok-fejlodes-design.md) leírásban. A tempót egy próbajátékos méri: `ForesTycoon.Diagnostics --play-career <pálya> <óra>`.
 
 ### Erdőév – a hegyaljai birtok
 

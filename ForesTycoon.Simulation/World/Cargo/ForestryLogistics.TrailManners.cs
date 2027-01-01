@@ -32,7 +32,7 @@ internal sealed partial class ForestryLogistics
         var points = new List<PlanPoint>();
         foreach (var other in Machines) {
             if (other == machine || other.Kinematics == null || other.InYard) continue;
-            bool follows = PlanPoint.Forward(other.Kinematics.Units[0].Yaw).Dot(forward) > .5;
+            bool follows = Heading(other).Dot(forward) > .5;
             bool driving = other.State == ForestMachineState.Driving;
             // Two that move towards each other have their turns on the narrow section already.
             if (driving && !other.Standing && !follows) continue;

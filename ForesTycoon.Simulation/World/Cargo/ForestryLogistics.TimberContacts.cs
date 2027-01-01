@@ -209,7 +209,17 @@ partial class ForestryLogistics
             new(centre, centre, radius)) || WaitForStem(m, stem.Id);
     }
 
+    // A log held up for ten seconds goes past the wood in the way, and after as long as any other knot past a machine too:
+    // a stem nobody fetches, or two that wait for each other, would hold the crane for good.
     internal bool CanMoveTimber(ForestMachine m, double dt)
+    {
+        if (m.WorkTime <= 0) m.Blocked = 0;
+        if (m.Blocked > VehicleSystem.KnotSeconds || TimberMoves(m, dt)) return true;
+        m.Blocked += dt;
+        return false;
+    }
+
+    private bool TimberMoves(ForestMachine m, double dt)
     {
         var work = WorkAnimationSample.Capture(m, this);
         bool unloading = work.State == ForestMachineState.Unloading;
@@ -231,7 +241,7 @@ partial class ForestryLogistics
         // The pile a machine is adding to never stops its own next log: on a slope the tilted pile and the machine's
         // frame drift a few centimetres apart, and the second log then touched the first for good.
         // A winch drags its stem over the other wood: only another machine in the way stops it.
-        if (m.Skidder) { contacts.Clear(); GatherMachines(m, ownBody: false, otherMachinesOnly: true); }
+        if (m.Skidder || m.Blocked > StemPatienceSeconds) { contacts.Clear(); GatherMachines(m, ownBody: false, otherMachinesOnly: true); }
         else GatherTimber(m, lying: m.Kind != ForestMachineKind.Harvester, ownPile: unloading ? work.StackTile : -1);
         var frames = TimberFrames.For(terrain, m, work);
         TimberBody At(float phase) {

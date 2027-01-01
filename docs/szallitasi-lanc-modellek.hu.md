@@ -34,10 +34,12 @@ A fatelepen (`timber-yard`) az épület saját bakdaruja rakodik.
 
 ## Kinek kell rakodógép
 
-A játékban két rönkszállító vehető:
+A játékban négy rönkszállító vehető:
 
 | Jármű | Ár | Hol rakodhat |
 |---|---|---|
+| Régi kék teherautó, 6 m³ (`OldTruck`, `truck-old`) | 37,5%-a | csak ahol rakodógép áll |
+| Hátsódarus kocsi, 12 m³ (`CraneRear`, `truck-crane-rear`) | 70%-a | bármelyik rakodón, a saját darujával |
 | Darus rönkszállító (`FleetVehicleType.Truck`) | a projekt kamionára | bármelyik rakodón, a saját darujával |
 | Nyerges szerelvény, daru nélkül (`Semi`) | ennek 75%-a | csak ahol rakodógép áll; az üzemben a telep gépe szedi le |
 

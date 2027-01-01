@@ -34,9 +34,15 @@ sealed partial class VehicleSystem
         }
     }
 
+    // Where a narrow road begins in the truck's own turn, or right behind it, the truck waits before the turn:
+    // closer it would stand where the one coming out has to swing round.
+    private double NarrowLine(Vehicle truck, int[] path, int i, int sign) =>
+        truck.RoadRoute == null ? StopLine : MachineGuide.Corner(path, i) ? TurnLine(truck) :
+        (uint)(i - sign) < path.Length && !Narrow(path[i - sign]) && MachineGuide.Corner(path, i - sign) ? 1 + TurnLine(truck) : StopLine;
+
     private const string ServiceCarWait = "Szolgálati autóra vár";
 
-    private double EntryLine(object driver, bool wide, bool bend) => !wide ? StopLine : driver switch {
+    private double EntryLine(object driver, bool bend) => driver switch {
         Forester when Terrain != null => CarLine(Terrain.TileWidth / WorldScale.MetresToWorld),
         Vehicle { RoadRoute: not null } v => bend ? TurnLine(v) : JunctionLine(v),
         _ => StopLine
@@ -129,16 +135,17 @@ sealed partial class VehicleSystem
             int start = sign > 0 ? 0 : path.Length - 1;
             double rear = driver is Vehicle truck ? Tail(truck) : RearClearance;
             int first = Math.Clamp((int)Math.Ceiling(sign * at - Math.Max(rear, BendClearance)) * sign, 0, path.Length - 1);
-            for (int i = first; (uint)i < path.Length && (i - at) * sign < 6; i += sign) {
+            for (int i = first; (uint)i < path.Length && (i - at) * sign < 7; i += sign) {
                 bool wide = !Narrow(path[i]);
                 double gap = (i - at) * sign;
-                if (!wide && (gap >= 4 || gap < -rear)) continue;
+                double line = !wide && driver is Vehicle waiting ? NarrowLine(waiting, path, i, sign) : StopLine;
+                if (wide ? gap >= 6 : gap >= 4 + line - StopLine || gap < -rear) continue;
                 bool bend = wide && driver is Vehicle && MachineGuide.Corner(path, i);
                 // Once the last body clears the crossing, a queue on the next
                 // approach must not keep the previous junction locked.
                 if (gap < -(bend ? Math.Max(CrossingRear, rear + .5) : rear)) continue;
-                double line = EntryLine(driver, wide, bend);
                 if (wide) {
+                    line = EntryLine(driver, bend);
                     if (driver is ForestMachine || driver is Vehicle && !carJunctions.Contains(path[i]) ||
                         // On a two-link hairpin the tractor also swings across
                         // the opposing lane, even without a third road.
@@ -211,7 +218,7 @@ sealed partial class VehicleSystem
             double at = VehicleRoadRoute.Directed(truck.RoutePosition, truck.Route.Length - 1, out int sign);
             for (int i = (int)(sign * Math.Floor(sign * at)) + sign; (uint)i < truck.Route.Length && (i - at) * sign < 4; i += sign)
                 if (Narrow(truck.Route[i])) {
-                    Limit(truck, (i - at) * sign - StopLine, "Szűkület előtti egyeztetés", truck.Route[i]);
+                    Limit(truck, (i - at) * sign - NarrowLine(truck, truck.Route, i, sign), "Szűkület előtti egyeztetés", truck.Route[i]);
                     break;
                 }
             yield return 1;

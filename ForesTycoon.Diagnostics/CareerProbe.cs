@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -75,9 +75,9 @@ internal sealed class CareerProbePlayer(SimulationWorld world)
             told = true; still[who] = (at, step + (long)StepsPerHour);
             Say($"STUCK {who} tile {L.TileMetres:0.0} m");
             Machines();
-            foreach (var m in L.Machines) Console.WriteLine(FormattableString.Invariant($"      {m.Name} {m.Id} {m.State}>{m.Goal} phase {m.Crew?.Phase} at {m.PathPosition:0.00} of [{string.Join(' ', (m.Path ?? []).Select(t => $"{t / Rows},{t % Rows}"))}] yields {m.YieldsTo} pass {m.Passing} blocked {m.PathBlocked} cargo {m.Cargo:0.0} dest {m.Destination} touches {string.Join(' ', (m.Kinematics == null ? [] : m.RoadContacts().Cast<PlanPoint?>()).Select(c => $"{c.Value.X / L.TileMetres + Columns / 2d:0.00},{c.Value.Y / L.TileMetres + Rows / 2d:0.00}"))}"));
+            foreach (var m in L.Machines) Console.WriteLine(FormattableString.Invariant($"      {m.Name} {m.Id} {m.State}>{m.Goal} phase {m.Crew?.Phase} at {m.PathPosition:0.00} of [{string.Join(' ', (m.Path ?? []).Select(t => $"{t / Rows},{t % Rows}"))}] broken {m.Upkeep.Broken} yields {m.YieldsTo} pass {m.Passing} blocked {m.PathBlocked} cargo {m.Cargo:0.0} dest {m.Destination} touches {string.Join(' ', (m.Kinematics == null ? [] : m.RoadContacts().Cast<PlanPoint?>()).Select(c => $"{c.Value.X / L.TileMetres + Columns / 2d:0.00},{c.Value.Y / L.TileMetres + Rows / 2d:0.00}"))}"));
             foreach (var m in L.Machines.Where(m => m.PathBlocked)) { int next = m.Path[Math.Min(m.Path.Length - 1, (int)m.PathPosition + 1)]; Console.WriteLine($"      BLOCKED at {next / Rows},{next % Rows}: trail {world.Map.IsSkidTrail(next)} network {world.Map.IsNetworkTile(next)} water {world.Map.HasDynamicWater(world.Map.Tiles[next])} dry {world.Map.IsDryForestFloor(next)} joined {world.Map.AreNetworkNeighbours(m.Tile, next)} {L.Status}"); }
-            foreach (var v in world.Vehicles) Console.WriteLine(FormattableString.Invariant($"      vehicle {v.Id} {v.TransportState} transit {v.Transit} blocked {v.RouteBlocked} broken {v.Broken} head {v.BodySample(0).X / L.TileMetres + Columns / 2d:0.00},{v.BodySample(0).Y / L.TileMetres + Rows / 2d:0.00} tail {v.BodySample(1).X / L.TileMetres + Columns / 2d:0.00},{v.BodySample(1).Y / L.TileMetres + Rows / 2d:0.00} way [{string.Join(' ', (v.Route ?? []).Select(t => $"{t / Rows},{t % Rows}"))}]"));
+            foreach (var v in world.Vehicles) Console.WriteLine(FormattableString.Invariant($"      vehicle {v.Id} speed {v.CurrentSpeed:0.0000} at {v.RoutePosition:0.00} {v.TransportState} transit {v.Transit} blocked {v.RouteBlocked} broken {v.Broken} head {v.BodySample(0).X / L.TileMetres + Columns / 2d:0.00},{v.BodySample(0).Y / L.TileMetres + Rows / 2d:0.00} tail {v.BodySample(1).X / L.TileMetres + Columns / 2d:0.00},{v.BodySample(1).Y / L.TileMetres + Rows / 2d:0.00} way [{string.Join(' ', (v.Route ?? []).Select(t => $"{t / Rows},{t % Rows}"))}]"));
         }
         foreach (var m in L.Machines) if (m.Kinematics != null) Watch(m, m.Kinematics.Units[0].Axle, m.State == ForestMachineState.Driving && !m.Upkeep.Broken);
         foreach (var t in L.Trucks) if (t.Vehicle?.RoadRoute != null) Watch(t, t.Vehicle.BodySample(.5), t.Phase is TruckPhase.ToHome or TruckPhase.ToWork && !t.Upkeep.Broken);
@@ -85,6 +85,7 @@ internal sealed class CareerProbePlayer(SimulationWorld world)
 
     private void Machines()
     {
+        Console.WriteLine("        stacks " + string.Join(' ', L.Stacks.Where(s => s.Volume > 1).Select(s => FormattableString.Invariant($"#{s.Id}@{s.Tile / Rows},{s.Tile % Rows}:{s.Volume:0}{(L.IsRoadLanding(s.Tile) ? "" : "p")}{(s.Loader ? "L" : "")}<{string.Join('+', L.Trucks.Where(t => t.Source == s).Select(t => t.Id))}"))) + $" await {L.LandingAwaitsTruck} {L.PileAwaitsForwarder}");
         foreach (var m in L.Machines) Console.WriteLine(FormattableString.Invariant($"        {m.Name} {m.Id} {m.State} {m.Crew?.Phase} people {string.Join('/', m.Crew?.Members.Select(c => c.Task.ToString()) ?? [])} next {m.Crew?.Next} notree {m.Crew?.NoTree} exhausted {m.Crew?.Exhausted} landed {m.Crew?.Landed.Count} cargo {m.Cargo:0.0} home {m.HomeRequested}/{m.AtHome} site {(m.Site == null ? "-" : $"{m.Site.Tiles.Sum(L.DesignatedTimber):0.0} m3")} season {L.WaitsForSeason(m)}"));
         foreach (var t in L.Trucks) Console.WriteLine(FormattableString.Invariant($"        {t.Name} {t.Id} {t.Phase} moving {t.Manoeuvring} {t.Vehicle?.TransportState} cargo {t.Vehicle?.CargoAmount:0.0} arrived {t.Vehicle?.TransitArrived} reason {t.Vehicle?.TrafficReason} wait {t.Vehicle?.TrafficWait:0} depot move {t.Home.Move}"));
     }
@@ -99,6 +100,15 @@ internal sealed class CareerProbePlayer(SimulationWorld world)
     {
         if (Follow is { } f && Hours >= f.From && Hours <= f.To && step % 8 == 0 && L.Machines.Find(m => m.Id == f.Id) is { Kinematics: { } rig } seen)
             Console.WriteLine(FormattableString.Invariant($"   {Hours:0.0000} {seen.State} {seen.PathPosition:0.00} front {rig.Units[0].Axle.X / L.TileMetres + Columns / 2d:0.00},{rig.Units[0].Axle.Y / L.TileMetres + Rows / 2d:0.00} yaw {rig.Units[0].Yaw * 57.3:0} rear {rig.Units[1].Yaw * 57.3:0} standing {seen.Standing} yields {seen.YieldsTo} pass {seen.Passing} trucks {string.Join(" ", world.Vehicles.Select(v => FormattableString.Invariant($"{v.Id}:{v.BodySample(0).X / L.TileMetres + Columns / 2d:0.0}-{v.BodySample(1).X / L.TileMetres + Columns / 2d:0.0} {v.TransportState} {v.RoutePosition:0.0}")))}"));
+        // A number over 99 follows a truck: every new reason to wait, with the machines around it.
+        if (Follow is { Id: > 99 } g && Hours >= g.From && Hours <= g.To && world.Vehicles.FirstOrDefault(v => v.Id == g.Id) is { } rigid) {
+            string state = $"{rigid.TransportState} {rigid.TrafficReason} {(int)(rigid.RoutePosition * 2)}";
+            if (last.GetValueOrDefault(-1) != state) {
+                last[-1] = state;
+                Console.WriteLine(FormattableString.Invariant($"   {Hours:0.0000} {state} at {rigid.RoutePosition:0.00} of {rigid.Route.Length} [{rigid.Route[0]}..{rigid.Route[^1]}] wait {rigid.TrafficWait:0} ") +
+                    string.Join(" | ", L.Machines.Select(m => FormattableString.Invariant($"{m.Id} {m.State} {m.PathPosition:0.00}/{m.Path.Length} tile {m.Tile / Rows},{m.Tile % Rows} yields {m.YieldsTo}"))));
+            }
+        }
         void Add(string what) => spent[what] = spent.GetValueOrDefault(what) + 1;
         if (Trace) foreach (var m in L.Machines.Where(m => m.Crew != null)) {
             string now = $"{m.Crew.Phase} {string.Join('/', m.Crew.Members.Select(c => c.Task))}{(L.WaitsForSeason(m) ? " season" : "")}";
@@ -159,11 +169,13 @@ internal sealed class CareerProbePlayer(SimulationWorld world)
 
     private void Monthly(ForestWorkCalendar date)
     {
-        foreach (var node in DevelopmentTree.Nodes)
+        // With the forest's own machines bought, an open plant is what it saves for.
+        bool saves = bought >= 5 && founded < Plants.Length && world.Opened(DevelopmentTree.For(Plants[founded]));
+        if (!saves) foreach (var node in DevelopmentTree.Nodes)
             if (world.StateOf(node) == DevelopmentState.Ready && world.Balance - node.Fee > 600) { Do(() => world.QueueOpenDevelopment(node.Id)); Say("OPEN " + node.Name); }
         if (date.Month is 3 or 9) Replant();
         var depot = L.Depots[0];
-        if (bought < Wishes.Length && world.Opened(DevelopmentTree.For(Wishes[bought]))) {
+        if (!saves && bought < Wishes.Length && world.Opened(DevelopmentTree.For(Wishes[bought]))) {
             if (L.FreeYard(depot) == null) { if (world.Opened(DevelopmentTree.Yard) && world.Balance > 2500) Park(depot); }
             else if (world.Balance - L.PurchasePrice(Wishes[bought]) > 800) { var type = Wishes[bought++]; Do(() => world.QueuePurchase(depot.TileId, type)); Say($"BUY {type}: {L.Status}"); }
         }

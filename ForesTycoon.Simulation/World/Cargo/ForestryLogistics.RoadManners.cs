@@ -7,6 +7,7 @@ namespace ForesTycoon;
 internal sealed partial class ForestryLogistics
 {
     private const double MachineLookAhead = .9;
+    private const double BodyPass = 2.75;   // metres between the centre lines of a machine and a truck side by side
     private double RoadLane => WorldScale.LaneOffset / terrain.TileWidth;
     internal double TileMetres => terrain.TileWidth / Engine.WorldScale.MetresToWorld;
 
@@ -54,6 +55,15 @@ internal sealed partial class ForestryLogistics
         return point - PlanPoint.Left(yaw) * (LaneOffset(machine, position, aside) * TileMetres);
     }
 
+    /// <summary>The way the machine goes, which for one that backs up is not where its nose points.</summary>
+    private PlanPoint Heading(ForestMachine machine)
+    {
+        var rig = machine.Kinematics;
+        if (machine.State != ForestMachineState.Driving || machine.Arrived || rig.Turning) return PlanPoint.Forward(rig.Units[0].Yaw);
+        var way = LanePoint(machine, Math.Min(machine.Path.Length - 1, machine.PathPosition + .05), 0) - LanePoint(machine, Math.Max(0, machine.PathPosition - .05), 0);
+        return way.Length < 1e-9 ? PlanPoint.Forward(rig.Units[0].Yaw) : way * (1 / way.Length);
+    }
+
     // A truck that may stand for long: broken down, cut off, or working in its bay.
     private static bool Stands(Vehicle v) => v.Broken || v.RouteBlocked || v.TransitArrived ||
         !v.Transit && v.TransportState is not (VehicleTransportState.Hauling or VehicleTransportState.Returning);
@@ -66,6 +76,8 @@ internal sealed partial class ForestryLogistics
         int last = machine.Path.Length - 1, segment = Math.Clamp((int)Math.Floor(machine.PathPosition), 0, last - 1);
         if (machine.Kinematics == null) return free;
         if (!terrain.IsRoadTile(machine.Path[segment]) && !terrain.IsRoadTile(machine.Path[segment + 1])) return machine.InYard ? free : ClearTrail(machine, free, ref aside);
+        if (machine.Blocked > VehicleSystem.KnotSeconds) machine.SqueezeUntil = machine.PathPosition + VehicleSystem.KnotTiles;
+        bool squeezes = VehicleSystem.Squeezes(machine.PathPosition, machine.SqueezeUntil);
         double swingNow = 0, tile = TileMetres, touch = VehicleSystem.MachineWidth;
         var here = machine.Kinematics.Units[0].Axle;
         var forward = LanePoint(machine, Math.Min(last, machine.PathPosition + .05), 0) - LanePoint(machine, Math.Max(0, machine.PathPosition - .05), 0);
@@ -103,7 +115,7 @@ internal sealed partial class ForestryLogistics
             }
             swingNow = aside;
             foreach (var truck in Vehicles.Vehicles) {
-                if (truck.RoadRoute == null || truck.AtDepotGate || truck.DockQueued || Stands(truck) ||
+                if (squeezes || truck.RoadRoute == null || truck.AtDepotGate || truck.DockQueued || Stands(truck) ||
                     machine.Passing?.Obstacle == truck.Id || !Near(truck)) continue;
                 // Follow the tail of a moving trailer, including just after a repair.
                 var tail = truck.BodySample(1);
@@ -113,8 +125,10 @@ internal sealed partial class ForestryLogistics
                     free = Math.Min(free, gap - ForestMachine.FollowingGap * tile);
                     continue;
                 }
-                if (Touches(truck, machine.PathPosition) || !Touches(truck, machine.PathPosition + .3) &&
-                    !Touches(truck, machine.PathPosition + .6) && !Touches(truck, machine.PathPosition + MachineLookAhead)) continue;
+                // Past a truck that stands it only has to keep the bodies apart: both would wait for each other otherwise.
+                double reach = truck.CurrentSpeed > .001 ? touch : BodyPass;
+                if (Touches(truck, machine.PathPosition, touch) || !Touches(truck, machine.PathPosition + .3, reach) &&
+                    !Touches(truck, machine.PathPosition + .6, reach) && !Touches(truck, machine.PathPosition + MachineLookAhead, reach)) continue;
                 machine.YieldsTo = truck.Id;
                 return 0;
             }
@@ -126,6 +140,7 @@ internal sealed partial class ForestryLogistics
             var way = pose.Axle - here;
             double along = way.Dot(forward);
             bool works = other.State is not (ForestMachineState.Parked or ForestMachineState.Driving);
+            if (squeezes && !works && !other.Upkeep.Broken) continue;
             if (works || other.State == ForestMachineState.Parked || other.Upkeep.Broken) {
                 double ahead = along / tile;
                 // BayUnavailable shares out the work place itself.
@@ -141,7 +156,7 @@ internal sealed partial class ForestryLogistics
                 continue;
             }
             if (other.State != ForestMachineState.Driving || along <= .8 * way.Length) continue;
-            double alignment = PlanPoint.Forward(pose.Yaw).Dot(forward);
+            double alignment = Heading(other).Dot(forward);
             if (alignment > .5)
                 free = Math.Min(free, along - ForestMachine.FollowingGap * tile);
             else if (alignment < -.5 && other.Passing is { } pass && Math.Abs(way.Dot(left)) < .6 * tile)
@@ -150,12 +165,12 @@ internal sealed partial class ForestryLogistics
         return free;
 
         bool Near(Vehicle truck) => (truck.BodySample(.5) - here).Length < 5 * tile;
-        bool Touches(Vehicle truck, double position)
+        bool Touches(Vehicle truck, double position, double reach)
         {
             if (position > last) return false;
             var at = position == machine.PathPosition ? here : LanePoint(machine, position, swingNow);
             for (int i = 0; i <= 8; i++)
-                if ((truck.BodySample(i / 8d) - at).Length < touch) return true;
+                if ((truck.BodySample(i / 8d) - at).Length < reach) return true;
             return false;
         }
     }
@@ -180,8 +195,7 @@ internal sealed partial class ForestryLogistics
         }
         foreach (var other in Machines) {
             if (other == machine || other == obstacle || other.Kinematics == null || other.InYard) continue;
-            var pose = other.Kinematics.Units[0];
-            if (PlanPoint.Forward(pose.Yaw).Dot(forward) > .5 && other.State == ForestMachineState.Driving) continue;
+            if (Heading(other).Dot(forward) > .5 && other.State == ForestMachineState.Driving) continue;
             foreach (var point in other.RoadContacts())
                 if (OccupiesLane(point)) return false;
         }

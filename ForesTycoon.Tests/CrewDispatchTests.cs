@@ -309,6 +309,21 @@ public sealed class CrewDispatchTests
         Assert.False(l.PileAwaitsForwarder);
     }
 
+    [Fact]
+    public void APileLeftBesideATrailIsOfferedToTheFreeForwarder()
+    {
+        using var world = Mountain();
+        var l = world.Logistics;
+        MarkFellingOnATrail(world);
+        l.Sites.Clear();   // the processor has finished there and moved on
+        int tile = Enumerable.Range(0, world.Map.Tiles.Count).Last(t => l.CanPlaceStack(t) && !l.IsRoadLanding(t));
+        Assert.True(l.PlaceStack(tile), l.Status);
+        l.StackAt(tile).Add(10, 1000);
+        Assert.True(l.PileAwaitsForwarder);
+        world.QueueDispatchCrew(-1); world.ExecutePendingCommands();
+        Assert.True(l.Machines.Single(m => m.Kind == ForestMachineKind.Forwarder) is { Working: true } forwarder && forwarder.Source.Tile == tile, l.Status);
+    }
+
     // The game steers, it does not forbid: the player may still send the truck up the trail.
     [Fact]
     public void AManualTruckOrderToAForestPileStillHauls()

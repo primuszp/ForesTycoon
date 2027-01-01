@@ -30,7 +30,7 @@ partial class ForestryLogistics
     // Wood left behind at a landing waits its turn: a marked felling that has no crew yet comes first.
     private TimberStack WaitingLanding => Machines.Where(m => m.Skidder && m.Site != null).Select(m => StackAt(m.Destination)).Prepend(CrewLanding)
         .Concat(Stacks.Where(s => s.Volume >= WaitingLoad && IsRoadLanding(s.Tile) && !Sites.Exists(AwaitsCrew)))
-        .FirstOrDefault(landing => landing != null && FreeTruck(landing) != null && !Carried(landing));
+        .FirstOrDefault(landing => landing != null && FreeTruck(landing) != null && NeedsTruck(landing));
     // A crew whose felling is out of season stands idle in it: it goes to a job whose season is on, and that felling waits for its own.
     private ForestMachine FreeSkidder => Machines.Find(m => m.Skidder && !m.Working && !m.HomeRequested && !m.Upkeep.Broken) ??
         Machines.Find(m => m.Skidder && !m.HomeRequested && !m.Upkeep.Broken && WaitsForSeason(m));
@@ -38,12 +38,17 @@ partial class ForestryLogistics
         machine.Crew is { Phase: SkidderPhase.AwaitStems, NoTree: true, Next: < 0 };
     private ForestMachine FreeForwarder => FreeMachine(ForestMachineKind.Forwarder);
     /// <summary>The processor piles beside a trail, nothing clears the pile, and a forwarder stands free: the same order sends it.</summary>
-    internal bool PileAwaitsForwarder => WorkingProcessor?.Target is { } pile && IsForestPile(pile) && !Carried(pile) && FreeForwarder != null;
+    internal bool PileAwaitsForwarder => WaitingPile != null && FreeForwarder != null;
+    private TimberStack WaitingPile => Stacks.Where(s => s.Volume >= WaitingLoad && !Sites.Exists(AwaitsCrew)).OrderByDescending(s => s.Volume).Prepend(WorkingProcessor?.Target)
+        .FirstOrDefault(pile => pile != null && IsForestPile(pile) && !Carried(pile));
     /// <summary>The stack the crew's truck serves: the processor's own beside a road, else the one its forwarder carries to.</summary>
     private TimberStack CrewLanding => WorkingProcessor?.Target is not { } pile ? null : !IsForestPile(pile) ? pile
         : Machines.Find(m => m.Source == pile) is { } forwarder ? StackAt(forwarder.Destination) : null;
     private static bool TakesTimber(Sawmill mill) => mill.TakesWood && mill.Works is not { Operational: false };
 
+    // Nobody carries from it, or the trucks there have more than three rounds waiting.
+    private bool NeedsTruck(TimberStack landing) => !Carried(landing) ||
+        Trucks.Where(t => t.Source == landing).Sum(t => t.Capacity) is > 0 and var load && landing.Volume > 3 * load;
     private bool Carried(TimberStack landing) => Trucks.Exists(t => t.Source == landing) ||
         Machines.Exists(m => m.Source == landing) || AllTracks.Any(line => line.From == landing.Tile);
 
@@ -51,13 +56,15 @@ partial class ForestryLogistics
     {
         var carrier = new WorkResult<string>();
         if (PileAwaitsForwarder) {
-            var pile = WorkingProcessor.Target;
+            var pile = WaitingPile;
             var upper = new WorkResult<(TimberStack Landing, bool Placed)>();
             foreach (int unit in UpperLandingWork(pile, upper)) yield return unit;
-            if (upper.Value.Landing == null) yield break;
-            foreach (int unit in SendCrewForwarderWork(pile, upper.Value.Landing, upper.Value.Placed, carrier)) yield return unit;
-            Status = $"{StackName(pile)} · {carrier.Value}.";
-            yield break;
+            if (upper.Value.Landing != null) {
+                foreach (int unit in SendCrewForwarderWork(pile, upper.Value.Landing, upper.Value.Placed, carrier)) yield return unit;
+                Status = $"{StackName(pile)} · {carrier.Value}.";
+            }
+            // A pile cut off from the road does not keep the trucks at home.
+            if (upper.Value.Landing != null || !LandingAwaitsTruck) yield break;
         }
         if (LandingAwaitsTruck) {
             var waitingLanding = WaitingLanding;
@@ -199,7 +206,7 @@ partial class ForestryLogistics
         var mill = Mills.Where(TakesTimber).MinBy(Distance);
         var truck = FreeTruck(landing);
         result.Value = mill == null ? "nincs fát fogadó üzem, a fa a sarangon marad"
-            : Carried(landing) ? "a sarangot már hordják"
+            : !NeedsTruck(landing) ? "a sarangot már hordják"
             : truck == null && Trucks.Exists(t => t.Phase == TruckPhase.Parked && t.Source == null && t.Craneless)
                 ? $"a teherautódon nincs daru: ide rakodógép kell ({LoaderPrice:N0} eFt, Gépek · Rakodók)"
             : truck == null ? "nincs szabad teherautó: amint egy hazaér, küldd ki (Termel · Kitermelés · Teherautó küldése)" : null;
