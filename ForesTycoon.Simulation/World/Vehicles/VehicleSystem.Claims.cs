@@ -296,7 +296,8 @@ sealed partial class VehicleSystem
                 if (!other.Claimed && at < p.First) return false;
                 ahead++;
                 if (other.Stopped) stopped = Math.Min(stopped, at); else moving++;
-            } else if (other.Claimed && other.Tile(other.Final) == p.Tile(p.Final) && other.Tile(other.Final + 1) == p.Tile(p.Final + 1)) {
+            // One that booked the junction while this truck stood right in front of it can only follow: it takes no room ahead.
+            } else if (other.Claimed && other.Tile(other.Final) == p.Tile(p.Final) && other.Tile(other.Final + 1) == p.Tile(p.Final + 1) && PositionOn(other, p) <= other.At) {
                 ahead++; moving++;
             }
         }

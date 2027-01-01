@@ -82,7 +82,9 @@ internal sealed partial class ForestryLogistics
                 double ahead = (centre - here).Dot(forward) / tile;
                 if (ahead < -PassingMove.HalfLength || Math.Abs((centre - lane).Dot(left)) >= touch) continue;
                 var pass = new PassingMove(truck.Id, machine.PathPosition + ahead);
-                if (ahead > 0 && (truck.Broken || truck.RouteBlocked) && !CanPass(machine.Path, pass)) {
+                // Round a truck that stands where the machine itself is to work there is nowhere to go: it waits in its lane, its load straight behind it.
+                bool mine = last - pass.Centre < 1 && machine.Goal is ForestMachineState.Loading or ForestMachineState.Unloading;
+                if (ahead > 0 && (mine || (truck.Broken || truck.RouteBlocked) && !CanPass(machine.Path, pass))) {
                     free = Math.Min(free, Math.Min((truck.BodySample(0) - here).Dot(forward),
                         (truck.BodySample(1) - here).Dot(forward)) - ForestMachine.FollowingGap * tile);
                     continue;

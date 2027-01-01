@@ -614,6 +614,8 @@ namespace ForesTycoon
             machine.EnteredRut = null;
             machine.Passing = null;
             machine.Path = path; machine.PathPosition = machine.PreviousPathPosition = 0;
+            // A trail left alone for years must not grow over in front of the machine that is on its way along it.
+            foreach (int tile in path) if (terrain.IsSkidTrail(tile)) terrain.SetSkidTrailState(tile, terrain.GetSkidTrailWear(tile), 0);
             machine.PathBlocked = false;
             machine.ProcessorStem = null;
             machine.Goal = goal; machine.WorkTime = 0;
@@ -621,10 +623,14 @@ namespace ForesTycoon
                 ? ForestMachineState.Driving : goal;
         }
 
-        // Claim the last edge as soon as the forwarder enters it, before its centre changes tile.
+        // Where a machine waits for its bay: a forwarder on the last edge. A skidder waits before it pulls over to the pile,
+        // or the long stems behind it would lie across the road and keep the truck in the bay from leaving.
+        // Past this point the bay is its own: asking again further on would let it and a truck wait for each other.
+        private static int BayWait(ForestMachine m) => m.Skidder ? Math.Max(0, m.Path.Length - 4) : m.Path.Length - 2;
+        // Claim the run to the bay as soon as the machine enters it, before its centre changes tile.
         private static bool UsesBay(ForestMachine m, int tile) => m.Kind == ForestMachineKind.Forwarder &&
             (m.State == ForestMachineState.Driving
-                ? m.Tile == tile || m.Path[^1] == tile && m.PathPosition > m.Path.Length - 2
+                ? m.Tile == tile || m.Path[^1] == tile && m.PathPosition > BayWait(m)
                 : m.State is ForestMachineState.Loading or ForestMachineState.Unloading && m.Tile == tile);
 
         internal bool ForwarderAt(int tile) => Machines.Exists(m => UsesBay(m, tile));
@@ -704,9 +710,9 @@ namespace ForesTycoon
                 double toBoundary = segment + 1 - machine.PathPosition;
                 int before = machine.Tile;
                 int from = machine.Path[segment], to = machine.Path[segment + 1];
-                if (machine.Kind == ForestMachineKind.Forwarder && segment == machine.Path.Length - 2 &&
+                if (machine.Kind == ForestMachineKind.Forwarder && segment == BayWait(machine) &&
                     machine.Goal is ForestMachineState.Loading or ForestMachineState.Unloading &&
-                    machine.PathPosition <= segment && BayUnavailable(machine, to)) {
+                    machine.PathPosition <= segment && BayUnavailable(machine, machine.Path[^1])) {
                     // Drive resets this saved clock both on dispatch and arrival.
                     machine.WorkTime += dt;
                     machine.Standing = true;

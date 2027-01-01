@@ -256,6 +256,83 @@ public sealed class RoadMannersTests
         Assert.True(closest >= 3.2, $"repaired truck clearance {closest:F2} m");
     }
 
+    // A loaded truck breaks down as it leaves the landing: the machine whose unloading place is right there waits for it.
+    // Once it had begun to go round, neither could move again.
+    [Fact]
+    public void AMachineDoesNotGoRoundATruckThatStandsAtItsOwnWorkPlace()
+    {
+        var s = Build();
+        var truck = s.Fleet.SpawnTransit(Road[..13].Reverse().ToArray());
+        for (int i = 0; i < 400 && truck.RoutePosition < .8; i++) s.Fleet.Update(1d / 30);
+        truck.Broken = true;
+        var m = Machine(s.Logistics, Road[..13]);
+        m.Goal = ForestMachineState.Unloading;
+        for (int i = 0; i < 600; i++) { s.Logistics.Update(4d / 30); s.Fleet.Update(1d / 30); }
+        Assert.Null(m.Passing);
+        Assert.Equal(0, m.SteeringDriver.AppliedSpeed);
+        truck.Broken = false;
+        for (int i = 0; i < 1500 && !truck.TransitArrived; i++) { s.Logistics.Update(4d / 30); s.Fleet.Update(1d / 30); }
+        Assert.True(truck.TransitArrived, $"truck {truck.RoutePosition:F2}, machine {m.PathPosition:F2}");
+    }
+
+    // One that pulls out right in front of a truck which has booked the next junction goes through first: the other can only follow.
+    [Fact]
+    public void ATruckThatPullsOutInFrontOfAnotherDoesNotWaitForTheOneBehindIt()
+    {
+        var s = Build();
+        Assert.NotEmpty(s.Map.BuildRoadTilePath(15 * Side + 1, 15 * Side + 21, surface: RoadPaving.Macadam));
+        var behind = s.Fleet.SpawnTransit(Road[5..]);
+        for (int i = 0; i < 600 && behind.RoutePosition < 1.4; i++) s.Fleet.Update(1d / 30);
+        var ahead = s.Fleet.SpawnTransit(Road[7..]);
+        ahead.FleetOwner = new FleetTruck { Id = 1, Phase = TruckPhase.ToHome, Vehicle = ahead };   // it stands at its bay until its way is clear
+        for (int i = 0; i < 3000 && !(ahead.TransitArrived && behind.TransitArrived); i++) s.Fleet.Update(1d / 30);
+        Assert.True(ahead.TransitArrived && behind.TransitArrived, $"ahead {ahead.RoutePosition:F2} {ahead.TrafficReason}, behind {behind.RoutePosition:F2} {behind.TrafficReason}");
+    }
+
+    private static int PileBeside(ForestryLogistics logistics, int bay)
+    {
+        Assert.True(logistics.PlaceStack(bay + 1), logistics.Status);
+        return bay + 1;
+    }
+
+    // The stems trail far behind a skidder: pulled over to the pile they would lie across the road.
+    [Fact]
+    public void ASkidderWaitsForItsBayWhereTheLeavingTruckGetsPast()
+    {
+        var s = Build();
+        int[] way = Road[..10];
+        int pile = PileBeside(s.Logistics, way[^1]);
+        var truck = s.Fleet.SpawnTransit(way.Reverse().ToArray());
+        s.Logistics.Trucks.Add(new FleetTruck { Id = 1, Phase = TruckPhase.ToHome, Vehicle = truck });
+        truck.Broken = true;   // it stands in the bay until the skidder has come up
+        var m = Machine(s.Logistics, way);
+        (m.Skidder, m.Crew, m.Goal, m.Destination, m.Cargo) = (true, new SkidderCrew(), ForestMachineState.Unloading, pile, 5);
+        for (int i = 0; i < 900; i++) { s.Logistics.Update(4d / 30); s.Fleet.Update(1d / 30); m.State = ForestMachineState.Driving; }
+        Assert.InRange(m.PathPosition, 4, way.Length - 4);
+        truck.Broken = false;
+        for (int i = 0; i < 1500 && !truck.TransitArrived; i++) { s.Logistics.Update(4d / 30); s.Fleet.Update(1d / 30); }
+        Assert.True(truck.TransitArrived, $"truck {truck.RoutePosition:F2} {truck.TrafficReason}, skidder {m.PathPosition:F2}");
+    }
+
+    // On a short trail the skidder has its bay from the first tile on: a truck that comes later waits for it, never both for each other.
+    [Fact]
+    public void ASkidderOnItsWayToTheBayKeepsItFromALaterTruck()
+    {
+        var s = Build();
+        int pile = PileBeside(s.Logistics, Road[9]);
+        var m = Machine(s.Logistics, Road[6..10]);
+        (m.Skidder, m.Crew, m.Goal, m.Destination, m.Cargo) = (true, new SkidderCrew(), ForestMachineState.Unloading, pile, 5);
+        for (int i = 0; i < 300 && m.PathPosition < .3; i++) s.Logistics.Update(4d / 30);
+        var truck = s.Fleet.SpawnTransit(Road[9..14].Reverse().ToArray());
+        truck.TransportState = VehicleTransportState.Hauling;
+        s.Logistics.Trucks.Add(new FleetTruck { Id = 1, Phase = TruckPhase.Working, Vehicle = truck, Source = s.Logistics.StackAt(pile) });
+        for (int i = 0; i < 2400 && m.PathPosition < 3; i++) {
+            if (m.PathPosition < 1.9) m.WorkTime = 0;
+            s.Logistics.Update(4d / 30); s.Fleet.Update(1d / 30);
+        }
+        Assert.True(m.PathPosition >= 3, $"skidder {m.PathPosition:F2}, truck {truck.RoutePosition:F2} {truck.TrafficReason} {truck.TrafficWait:F0}");
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(6)]
