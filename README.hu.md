@@ -67,7 +67,7 @@ Egy csörlős vonszoló brigáddal, egy régi teherautóval, egy rakodógépes r
 - **Brigád indítása (Termel · Kitermelés):** a kijelölt vágásba vonszolót vagy processzort küld. Ha nincs brigádra váró vágás, a szabad teherautót küldi a rakodón váró fáért.
 - **Ugrás az idényig:** a naptár gomb a következő munkaidényig szalad előre, aztán visszaáll 1×-re. Június és július a döntés szünete.
 
-A fa küszöbei és díjai a `ForesTycoon.Simulation/World/Development.cs` fájlban vannak, a tervük a [jatekhurok-fejlodes-design.md](docs/superpowers/specs/2027-01-01-jatekhurok-fejlodes-design.md) leírásban. A tempót egy próbajátékos méri: `ForesTycoon.Diagnostics --play-career <pálya> <óra>`.
+A fa küszöbei és díjai a `ForesTycoon.Simulation/World/Development.cs` fájlban vannak, a tervük a [jatekhurok-fejlodes-design.md](docs/superpowers/specs/2027-01-01-jatekhurok-fejlodes-design.md) leírásban. A tempót a gépi erdész (`ComputerForester`) méri: `ForesTycoon.Diagnostics --play-career <pálya> <óra>`. Ugyanazokat a parancsokat adja ki, mint a játékos: kijelöl, brigádot küld, gépet vesz, utat tart fenn, üzemet alapít. Egyelőre csak az egyetlen birtokot tudja vezetni; a vetélytárshoz a gépeknek, a pénznek és a földnek gazda kell.
 
 ### Erdőév – a hegyaljai birtok
 

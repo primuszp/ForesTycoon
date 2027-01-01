@@ -44,6 +44,23 @@ public sealed class ReceivingLaneTests
         });
     }
 
+    // The fullest pile lay beside a road the depot has no way to: the order tried the forwarder for it every time, and the landings filled up.
+    [Fact]
+    public void APileThatNoForwarderReachesDoesNotKeepTheTrucksAtHome()
+    {
+        using var world = Estate(ForestIndustry.EstateSawmill);
+        var l = world.Logistics;
+        Assert.True(l.PlaceDepot(At(1, 8)), l.Status);
+        world.Map.BuildRoadTilePath(At(2, 19), At(12, 19), RoadPaving.Macadam);
+        world.Map.MarkSkidTrailPath(At(7, 19), At(7, 23));
+        Assert.True(l.PlaceStack(At(8, 23)) && l.PlaceStack(At(16, 12)), l.Status);
+        l.StackAt(At(8, 23)).Add(30, 3000);
+        l.StackAt(At(16, 12)).Add(10, 1000);
+        Assert.True(l.WoodLeftBehind && l.Machines.Exists(m => m.Kind == ForestMachineKind.Forwarder && m.AtHome));
+        world.QueueDispatchCrew(-1); world.ExecutePendingCommands();
+        Assert.True(l.Trucks.Exists(t => t.Source == l.StackAt(At(16, 12))), l.Status);
+    }
+
     // Once it stood across the road for good: a new way to the mill arrived while it turned round.
     [Fact]
     public void ANewRouteDoesNotBreakOffATurn()

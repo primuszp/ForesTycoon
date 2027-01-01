@@ -16,6 +16,7 @@ internal sealed class ComputerForester(SimulationWorld world)
     private const double Reserve = 800;          // kept for wages, fuel and repairs
     private const int CutSide = 5, CutReach = 16; // a trail to the middle of such a square serves every corner of it
     private const double CutVolume = 12;
+    private const float WorthATrip = 4;
     private static readonly ForestIndustry[] Plants = [ForestIndustry.Sawmill, ForestIndustry.TimberMerchant, ForestIndustry.PowerPlant, ForestIndustry.CoalMine, ForestIndustry.PaperMill,
         ForestIndustry.KaolinPit, ForestIndustry.ChemicalWorks, ForestIndustry.PrintWorks];
 
@@ -45,6 +46,7 @@ internal sealed class ComputerForester(SimulationWorld world)
         if (date.Month == month) return;
         month = date.Month;
         if (month is 3 or 9) Replant();
+        if (month == 1) { lostPiles.Clear(); noPlace.Clear(); noParking = false; }   // a year later the ground or the purse may allow it
         KeepRoads();
         ReopenTrail();
         Invest();
@@ -88,10 +90,13 @@ internal sealed class ComputerForester(SimulationWorld world)
     private void HelpCutOffSkidders()
     {
         mended.RemoveWhere(m => !m.PathBlocked);
-        foreach (var m in L.Machines.FindAll(m => m is { Skidder: true, PathBlocked: true, HomeRequested: false, Crew.Stand: >= 0 })) {
+        foreach (var m in L.Machines.FindAll(m => m is { Skidder: true, PathBlocked: true, Crew.Stand: >= 0 })) {
             int stand = m.Crew.Stand;
-            if (mended.Add(m)) Do(() => world.QueueSkidTrailPath(NearestNetwork(stand, road: true).Tile, stand, false));
-            else Do(() => world.QueueSendHome(m.Id, truck: false));
+            // Without money for it the trail comes later: the people out there wait for the machine.
+            if (!world.Map.IsNetworkTile(stand) || mended.Add(m)) Do(() => world.QueueSkidTrailPath(NearestNetwork(stand, road: true).Tile, stand, false));
+            else if (!m.HomeRequested) Do(() => world.QueueSendHome(m.Id, truck: false));
+            else continue;
+            Say($"skidder {m.Id} cut off from {stand / Rows},{stand % Rows}: {(m.HomeRequested ? "home" : "new trail")}, {world.TrailRefusal}, {L.Status}");
         }
     }
 
@@ -100,7 +105,7 @@ internal sealed class ComputerForester(SimulationWorld world)
     {
         var left = L.Stacks.FindAll(s => s.Volume >= 12 && L.IsRoadLanding(s.Tile) && !L.Trucks.Exists(t => t.Source == s));
         if (left.Count == 0 || L.Trucks.Exists(t => t.Phase == TruckPhase.Parked && !t.Upkeep.Broken && !t.Craneless)) return;
-        if (L.Trucks.Find(t => t is { HomeRequested: false, Vehicle.CargoAmount: 0, Source.Volume: < 1 } && (t.YieldingBay || t is { Phase: TruckPhase.Working, Vehicle.TransportState: VehicleTransportState.Waiting }) &&
+        if (L.Trucks.Find(t => t is { HomeRequested: false, Vehicle.CargoAmount: 0, Source.Volume: < WorthATrip } && (t.YieldingBay || t is { Phase: TruckPhase.Working, Vehicle.TransportState: VehicleTransportState.Waiting }) &&
             (!t.Craneless || left.Exists(s => s.Loader))) is { } idle) Do(() => world.QueueSendHome(idle.Id, truck: true));
     }
 
@@ -120,7 +125,7 @@ internal sealed class ComputerForester(SimulationWorld world)
     /// <summary>A trail grows over in a few years, and the pile beside it with it: the fullest one gets a new trail.</summary>
     private void ReopenTrail()
     {
-        if (L.Stacks.Where(s => s.Volume >= 6 && !Reached(s) && !lostPiles.Contains(s) && !L.Machines.Exists(m => m.Source == s)).MaxBy(s => s.Volume) is not { } lost) return;
+        if (world.Balance <= 0 || L.Stacks.Where(s => s.Volume >= 6 && !Reached(s) && !lostPiles.Contains(s) && !L.Machines.Exists(m => m.Source == s)).MaxBy(s => s.Volume) is not { } lost) return;
         var from = NearestNetwork(lost.Tile);
         if (from.Away <= 2 * CutReach) Do(() => world.QueueSkidTrailPath(from.Tile, lost.Tile, false));
         if (!Reached(lost)) lostPiles.Add(lost);
@@ -197,7 +202,7 @@ internal sealed class ComputerForester(SimulationWorld world)
     {
         var fellers = L.Machines.Where(m => m.Skidder || m.Kind == ForestMachineKind.Harvester).ToArray();
         var forwarders = L.Machines.Where(m => m.Kind == ForestMachineKind.Forwarder && !m.Skidder).ToArray();
-        float Waiting(bool road) => L.Stacks.Where(s => L.IsRoadLanding(s.Tile) == road).Sum(s => s.Volume);
+        float Waiting(bool road) => L.Stacks.Where(s => road ? L.IsRoadLanding(s.Tile) : L.IsForestPile(s)).Sum(s => s.Volume);
         // With a crane of its own a truck serves any landing.
         var truck = world.Opened(DevelopmentTree.CraneTruck) ? FleetVehicleType.Truck : world.Opened(DevelopmentTree.CraneRear) ? FleetVehicleType.CraneRear : FleetVehicleType.OldTruck;
         if (fellers.Length == 0) return FleetVehicleType.Skidder;

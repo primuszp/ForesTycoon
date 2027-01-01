@@ -20,9 +20,11 @@ sealed partial class VehicleSystem
         internal Vehicle Truck;
         internal int Start, Sign, Last, First = -1, Final;
         internal double At, Gate, Clear, Room;
+        internal int Beyond = -1;   // where the next zone begins, when the room ends there
         /// <summary>The zone reaches the bay, so the bay has to be free as well.</summary>
         internal bool Bay, Claimed, Yielding;
         internal int Tile(int k) => k < 0 || k > Last ? -1 : Truck.Route[Start + Sign * k];
+        internal bool Holds(int tile) { for (int k = First; k >= 0 && k <= Final; k++) if (Tile(k) == tile) return true; return false; }
         internal bool Corner(int k) => Truck.RoadRoute.IsCorner(Start + Sign * k);
         internal bool Stopped => Truck.Broken || Truck.RouteBlocked;
     }
@@ -35,6 +37,8 @@ sealed partial class VehicleSystem
     private readonly Dictionary<int, Vehicle> claimedBays = new();
     /// <summary>Trucks held at the entrance of a zone, with the distance of its first tile.</summary>
     private readonly Dictionary<Vehicle, double> waiting = new();
+    /// <summary>Trucks that hold a zone, with the distance at which they have cleared it.</summary>
+    private readonly Dictionary<Vehicle, double> claimedTo = new();
 
     private static bool Transferring(Vehicle v) => !v.Transit && (v.LocalCargo || v.CargoStopsEnabled) &&
         v.TransportState is not (VehicleTransportState.Hauling or VehicleTransportState.Returning);
@@ -52,7 +56,7 @@ sealed partial class VehicleSystem
 
     private IEnumerable<int> ClaimZones()
     {
-        passages.Clear(); bendSides.Clear(); usedBays.Clear(); emptyBays.Clear(); claimedBays.Clear(); waiting.Clear();
+        passages.Clear(); bendSides.Clear(); usedBays.Clear(); emptyBays.Clear(); claimedBays.Clear(); waiting.Clear(); claimedTo.Clear();
         foreach (var v in vehicles) {
             int last = v.Route.Length - 1;
             if (v.RoadRoute == null || v.TransitArrived || v.DockQueued) continue;
@@ -132,7 +136,8 @@ sealed partial class VehicleSystem
                 double gate = p.At <= .01 && LeavesBay(p.Truck) && InsideBayLine(p.Gate) ? 0 : p.Gate;
                 Limit(p.Truck, gate - p.At, reason, p.Tile(p.First), blocker);
             }
-            else if (!p.Bay && p.Room < p.Last - BayLine) Limit(p.Truck, p.Room - p.At, FreeWay, p.Tile(p.Final));
+            else if (!p.Bay) claimedTo[p.Truck] = p.Clear - p.At;
+            if (p.Claimed && !p.Bay && p.Room < p.Last - BayLine) Limit(p.Truck, p.Room - p.At, FreeWay, p.Tile(p.Final), p.Beyond < 0 ? null : passages.Find(o => o != p && o.Claimed && o.Holds(p.Tile(p.Beyond)))?.Truck);
             yield return passages.Count;
         }
         // A rig still standing in its bay makes room for the one working there or leaving the road.
@@ -187,7 +192,7 @@ sealed partial class VehicleSystem
             // A rig stops up to 1e-5 short of its limit; held right where this zone ends, it has left the zone.
             if (clear <= p.At + 1e-4) continue;
             if (p.First < 0) { p.First = k; p.Gate = Math.Max(0, line); }
-            else if (line >= p.Clear - 1e-6) { p.Room = line; break; }
+            else if (line >= p.Clear - 1e-6) { (p.Room, p.Beyond) = (line, k); break; }
             p.Final = k; p.Clear = clear;
         }
         // The reservation may span several junctions. Stop at the first
@@ -282,7 +287,8 @@ sealed partial class VehicleSystem
         }
         reason = FreeWay;
         int ahead = 0, moving = 0;
-        double stopped = double.PositiveInfinity;
+        double stopped = double.PositiveInfinity, nearest = double.PositiveInfinity;
+        Vehicle inFront = null;
         foreach (var other in passages) {
             if (other == p) continue;
             blocker = other.Truck;
@@ -295,13 +301,14 @@ sealed partial class VehicleSystem
                 if (p.Bay && other.At > .01 && other.Tile(other.Last) == bay && NeedsBay(other.Truck)) return false;
                 if (!other.Claimed && at < p.First) return false;
                 ahead++;
+                if (at < nearest) (nearest, inFront) = (at, other.Truck);
                 if (other.Stopped) stopped = Math.Min(stopped, at); else moving++;
             // One that booked the junction while this truck stood right in front of it can only follow: it takes no room ahead.
             } else if (other.Claimed && other.Tile(other.Final) == p.Tile(p.Final) && other.Tile(other.Final + 1) == p.Tile(p.Final + 1) && PositionOn(other, p) <= other.At) {
-                ahead++; moving++;
+                ahead++; moving++; inFront ??= other.Truck;
             }
         }
-        blocker = null;
+        blocker = inFront;
         reason = RoomWait;
         // Everyone ahead may have to queue between this zone and the next one.
         return p.Bay || p.Clear <= Math.Min(p.Room - Spacing * ahead, stopped - Spacing * (1 + moving)) + 1e-6;

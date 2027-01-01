@@ -69,8 +69,8 @@ partial class ForestryLogistics
                 foreach (int unit in SendCrewForwarderWork(pile, upper.Value.Landing, upper.Value.Placed, carrier)) yield return unit;
                 Status = $"{StackName(pile)} · {carrier.Value}.";
             }
-            // A pile cut off from the road does not keep the trucks at home.
-            if (upper.Value.Landing != null || !AwaitsTruck(left)) yield break;
+            // A pile that no forwarder gets to does not keep the trucks at home.
+            if (Carried(pile) || !AwaitsTruck(left)) yield break;
         }
         if (AwaitsTruck(left)) {
             var waitingLanding = WaitingLanding(left);

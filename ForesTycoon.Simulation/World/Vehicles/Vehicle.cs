@@ -96,7 +96,8 @@ namespace ForesTycoon
         internal double SqueezeUntil;   // route position up to which it drives past machines that block it, and the trucks
         internal readonly HashSet<int> SqueezePast = new();
         internal int WaitsFor = -1;     // the truck that held it in the last step, and whether it stood in line behind it
-        internal bool WaitsInLine;
+        internal bool WaitsInLine, StandsInLine;
+        internal string HeldFor;
         internal double DetourCooldown;
         internal int RouteChanges;
         internal PassingMove Passing;
@@ -131,7 +132,7 @@ namespace ForesTycoon
         {
             DepartureHeld = DockQueued && TrafficReason != null;
             TrafficLimit = double.PositiveInfinity;
-            (WaitsFor, WaitsInLine) = (BlockingVehicle, VehicleSystem.InLine(TrafficReason));
+            (WaitsFor, WaitsInLine, HeldFor) = (BlockingVehicle, StandsInLine, TrafficReason);
             TrafficTile = BlockingVehicle = -1;
             TrafficReason = null;
             Leader = null;

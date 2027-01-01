@@ -284,7 +284,12 @@ sealed partial class VehicleSystem
                 foreach (var a in traffic[index]) {
                     double before = a.Truck.TrafficLimit;
                     if (a.From >= 0 && a.To >= 0 && a.Distance >= a.StopAt(false) - .01 && !ExitFree(a))
-                        Limit(a.Truck, a.Distance - BlockedLine(a, traffic[index], tile), ExitWait, tile, Find(a.Truck.BlockingVehicle));
+                    {
+                        double stop = a.Distance - BlockedLine(a, traffic[index], tile);
+                        // Keeping clear of a turn here must not bring it to a stand in the junction it has claimed before this one.
+                        if (claimedTo.TryGetValue(a.Truck, out double clear) && a.Distance - a.StopAt(false) >= clear - 1e-6) stop = Math.Max(stop, clear);
+                        Limit(a.Truck, stop, ExitWait, tile, Find(a.Truck.BlockingVehicle));
+                    }
                     changed |= a.Truck.TrafficLimit < before;
                     yield return 1;
                 }
@@ -400,11 +405,14 @@ sealed partial class VehicleSystem
     private static void Limit(Vehicle truck, double gap, string reason, int tile, Vehicle blocker = null)
     {
         if (!InLine(reason) && SqueezesPast(truck, blocker)) return;
+        if (truck.SqueezePast.Contains(Everyone) && Squeezes(truck.RoutePosition, truck.SqueezeUntil) && IsCourtesy(reason)) return;
         double stop = truck.RoutePosition + Math.Max(0, gap);
         if (stop > truck.TrafficLimit) return;
         // Follow already chose the nearer leader (or the lower ID). Two gaps can give the same hard stop.
         if (stop == truck.TrafficLimit && truck.TrafficReason != null &&
             !(reason == FollowingReason && truck.TrafficReason == FollowingReason)) return;
+        // A full exit is only what the real hold further on looks like from the junction.
+        if (reason != ExitWait || truck.TrafficReason == null) truck.StandsInLine = InLine(reason);
         truck.TrafficLimit = stop;
         truck.TrafficReason = reason;
         truck.TrafficTile = tile;
