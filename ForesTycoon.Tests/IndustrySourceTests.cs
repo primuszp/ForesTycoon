@@ -32,7 +32,7 @@ public sealed class IndustrySourceTests
         Assert.DoesNotContain(Enum.GetValues<IndustrySupply>(), mine.Accepts);
         Assert.Null(l.YearlyDemand(mine));
         Assert.Equal(0, mine.SourceStock);
-        l.Update(60);
+        l.Update(120);
         Assert.Equal(3, mine.SourceStock);
         int limit = (int)l.Gameplay.Evaluate("industry.storageLimit");
         mine.Output = limit - 1;

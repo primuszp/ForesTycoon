@@ -149,8 +149,9 @@ internal sealed partial class ForestryLogistics
         ForestIndustry.PaperMill => 3, ForestIndustry.PowerPlant => 1.75, ForestIndustry.PrintWorks => 1.25,
         ForestIndustry.KaolinPit or ForestIndustry.ChemicalWorks or ForestIndustry.CoalMine => .75, ForestIndustry.TimberMerchant => .4, _ => 1 };
 
-    // shortcut: one fixed output for every source, make it a tuning value when sources need balancing.
-    internal const double SourceOutput = .05;
+    // shortcut: fixed outputs, make them a tuning value when sources need balancing.
+    // Coal is half: every unit turns straight into money at the power plant, with no forest work behind it.
+    internal static double SourceOutput(ForestIndustry kind) => kind == ForestIndustry.CoalMine ? .025 : .05;
     // shortcut: one fixed premium at every buyer, make it a rule when prices need balancing.
     internal const double BuyerPremium = 1.25;
     internal Sawmill SourceAt(int tile) => MillAt(tile) is { Product: not null } source ? source : null;

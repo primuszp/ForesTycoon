@@ -48,6 +48,9 @@ public sealed class IndustryPriceTests
         double coal = l.Gameplay.Evaluate("industry.purchaseCost", 1, (int)IndustrySupply.Coal), power = l.Gameplay.Evaluate("industry.payout", 1, 0, 1);
         Assert.InRange(power - coal, 1, .1 * coal);   // the lorry still has to be paid out of it
         Assert.True(power > Wood(l, 1, ForestSpecies.Spruce));   // burning weak wood beats selling it
+        // A mine of one's own needs no forest either: at the half prices and 900-second years of the career it takes seven forest years to pay for itself and the plant.
+        double year = 900 * ForestryLogistics.SourceOutput(ForestIndustry.CoalMine) * power;
+        Assert.InRange((l.PlantPrice(ForestIndustry.PowerPlant) + l.PlantPrice(ForestIndustry.CoalMine)) / 2 / year, 7, 12);
     }
 
     [Theory]
