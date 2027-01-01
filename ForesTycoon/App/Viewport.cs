@@ -261,6 +261,7 @@ namespace ForesTycoon
                 ValidateSmokeFramebuffer();
             if (captureDirectory != null)
                 RunCaptureScript();
+            TakeAskedPicture();
             // The menu smoke test can leave a picture of each page for a person (or a reviewer) to look at.
             if (menuSmoke && menuSmokeFrames % 4 == 2 &&
                 Environment.GetEnvironmentVariable("FORESTYCOON_MENU_PICTURES") is { Length: > 0 } pictures) {

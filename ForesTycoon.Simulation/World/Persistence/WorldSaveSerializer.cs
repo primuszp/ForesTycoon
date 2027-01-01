@@ -54,7 +54,8 @@ namespace ForesTycoon
         {
             get
             {
-                string directory = Path.Combine(
+                // A play test keeps its saves beside its pictures: the player's own are not touched.
+                string directory = Environment.GetEnvironmentVariable("FORESTYCOON_PLAY_DIR") is { Length: > 0 } play ? play : Path.Combine(
                     Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ForesTycoon");
                 Directory.CreateDirectory(directory);
                 return Path.Combine(directory, "quicksave.json");
