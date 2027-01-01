@@ -73,12 +73,13 @@ internal sealed partial class ForestryLogistics
     private double ClearRoad(ForestMachine machine, out double aside)
     {
         aside = machine.Passing?.Offset(machine.PathPosition) ?? 0;
-        double free = (Vehicles?.SharedRoadSpace(machine, machine.Path, machine.PathPosition) ?? double.PositiveInfinity) * TileMetres;
-        int last = machine.Path.Length - 1, segment = Math.Clamp((int)Math.Floor(machine.PathPosition), 0, last - 1);
-        if (machine.Kinematics == null) return free;
-        if (!terrain.IsRoadTile(machine.Path[segment]) && !terrain.IsRoadTile(machine.Path[segment + 1])) return machine.InYard ? free : ClearTrail(machine, free, ref aside);
         if (machine.Blocked > VehicleSystem.KnotSeconds) machine.SqueezeUntil = machine.PathPosition + VehicleSystem.KnotTiles;
         bool squeezes = VehicleSystem.Squeezes(machine.PathPosition, machine.SqueezeUntil);
+        // The one that leaves a bay and the one that waits for it can share a trail where only one fits.
+        double free = squeezes ? double.PositiveInfinity : (Vehicles?.SharedRoadSpace(machine, machine.Path, machine.PathPosition) ?? double.PositiveInfinity) * TileMetres;
+        int last = machine.Path.Length - 1, segment = Math.Clamp((int)Math.Floor(machine.PathPosition), 0, last - 1);
+        if (machine.Kinematics == null) return free;
+        if (!terrain.IsRoadTile(machine.Path[segment]) && !terrain.IsRoadTile(machine.Path[segment + 1])) return machine.InYard || squeezes ? free : ClearTrail(machine, free, ref aside);
         double swingNow = 0, tile = TileMetres, touch = VehicleSystem.MachineWidth;
         var here = machine.Kinematics.Units[0].Axle;
         var forward = LanePoint(machine, Math.Min(last, machine.PathPosition + .05), 0) - LanePoint(machine, Math.Max(0, machine.PathPosition - .05), 0);
