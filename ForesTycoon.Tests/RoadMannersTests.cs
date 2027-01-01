@@ -275,6 +275,23 @@ public sealed class RoadMannersTests
         Assert.True(truck.TransitArrived, $"truck {truck.RoutePosition:F2}, machine {m.PathPosition:F2}");
     }
 
+    // Three tiles leave room for exactly one truck between two junctions: rounding must not take it away.
+    [Theory]
+    [InlineData(5)]
+    [InlineData(6)]
+    [InlineData(7)]
+    [InlineData(8)]
+    [InlineData(9)]
+    public void ATruckGetsPastTwoJunctionsThreeTilesApart(int start)
+    {
+        var s = Build();
+        Assert.NotEmpty(s.Map.BuildRoadTilePath(14 * Side + 1, 14 * Side + 21, surface: RoadPaving.Macadam));
+        Assert.NotEmpty(s.Map.BuildRoadTilePath(17 * Side + 1, 17 * Side + 21, surface: RoadPaving.Macadam));
+        var truck = s.Fleet.SpawnTransit(Road[start..]);
+        for (int i = 0; i < 3000 && !truck.TransitArrived; i++) s.Fleet.Update(1d / 30);
+        Assert.True(truck.TransitArrived, $"{truck.RoutePosition:F2} {truck.TrafficReason}");
+    }
+
     // One that pulls out right in front of a truck which has booked the next junction goes through first: the other can only follow.
     [Fact]
     public void ATruckThatPullsOutInFrontOfAnotherDoesNotWaitForTheOneBehindIt()

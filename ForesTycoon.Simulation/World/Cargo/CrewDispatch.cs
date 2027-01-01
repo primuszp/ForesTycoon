@@ -26,7 +26,10 @@ partial class ForestryLogistics
 
     /// <summary>The crew went out while every truck was busy, and one stands free now: the same order sends it.</summary>
     internal bool LandingAwaitsTruck => WaitingLanding != null && Mills.Exists(TakesTimber);
+    private const float WaitingLoad = 6;
+    // Wood left behind at a landing waits its turn: a marked felling that has no crew yet comes first.
     private TimberStack WaitingLanding => Machines.Where(m => m.Skidder && m.Site != null).Select(m => StackAt(m.Destination)).Prepend(CrewLanding)
+        .Concat(Stacks.Where(s => s.Volume >= WaitingLoad && IsRoadLanding(s.Tile) && !Sites.Exists(AwaitsCrew)))
         .FirstOrDefault(landing => landing != null && FreeTruck(landing) != null && !Carried(landing));
     // A crew whose felling is out of season stands idle in it: it goes to a job whose season is on, and that felling waits for its own.
     private ForestMachine FreeSkidder => Machines.Find(m => m.Skidder && !m.Working && !m.HomeRequested && !m.Upkeep.Broken) ??
@@ -175,7 +178,7 @@ partial class ForestryLogistics
     {
         var forwarder = FreeForwarder;
         if (forwarder == null) {
-            result.Value = "nincs szabad forwarder: a fa az erdei rakáson marad, amíg egy felszabadul (a Brigád indítása gomb kiküldi)";
+            result.Value = "nincs szabad forwarder: a fa az erdei rakáson marad, amíg egy felszabadul (Termel · Kitermelés · Kihordó küldése)";
             yield break;
         }
         var sent = new WorkResult<bool>();
@@ -199,7 +202,7 @@ partial class ForestryLogistics
             : Carried(landing) ? "a sarangot már hordják"
             : truck == null && Trucks.Exists(t => t.Phase == TruckPhase.Parked && t.Source == null && t.Craneless)
                 ? $"a teherautódon nincs daru: ide rakodógép kell ({LoaderPrice:N0} eFt, Gépek · Rakodók)"
-            : truck == null ? "nincs szabad teherautó: amint egy hazaér, a Brigád indítása gomb kiküldi" : null;
+            : truck == null ? "nincs szabad teherautó: amint egy hazaér, küldd ki (Termel · Kitermelés · Teherautó küldése)" : null;
         if (result.Value != null) yield break;
         foreach (int unit in AssignTimberHaulWork(new(0, landing.Id, mill.TileId, -1, FleetVehicleType.Truck, truck.Id))) yield return unit;
         result.Value = LastTimberHaul.Accepted ? $"a #{truck.Id} teherautó a {mill.Kind.Label()} felé hordja" : "a teherautó nem indult: " + Status;

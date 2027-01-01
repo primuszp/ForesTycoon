@@ -398,8 +398,9 @@ namespace ForesTycoon
         {
             var waiting = world.Logistics.Sites.Find(world.Logistics.AwaitsCrew);
             if (waiting == null && !world.Logistics.LandingAwaitsTruck && !world.Logistics.PileAwaitsForwarder) return;
-            if (HudTheme.PrimaryButton("Brigád indítása")) { crewAsked = CrewBusy(); world.QueueDispatchCrew(waiting?.Tiles[0] ?? -1); }
-            if (ImGui.IsItemHovered()) ImGui.SetTooltip("A kijelölt vágáshoz szabad processzort (vagy ha az nincs, vonszolót a brigádjával), út menti sarangot és teherautót küld. A fa a legközelebbi fát fogadó üzembe megy. Ha a brigád teherautó nélkül ment ki, a felszabadult kocsit küldi utána.");
+            string label = waiting != null ? "Brigád indítása" : world.Logistics.PileAwaitsForwarder ? "Kihordó küldése" : "Teherautó küldése";
+            if (HudTheme.PrimaryButton(label)) { crewAsked = CrewBusy(); world.QueueDispatchCrew(waiting?.Tiles[0] ?? -1); }
+            if (ImGui.IsItemHovered()) ImGui.SetTooltip("A kijelölt vágáshoz szabad processzort (vagy ha az nincs, vonszolót a brigádjával), út menti sarangot és teherautót küld. A fa a legközelebbi fát fogadó üzembe megy. Ha nincs brigádra váró vágás, a szabad kihordót vagy teherautót küldi a várakozó fáért.");
         }
 
         /// <summary>What a forestry click or drag would take, read before the click.</summary>
@@ -916,8 +917,8 @@ namespace ForesTycoon
             if (l.Mills.Count == 0) return "Építs fűrészmalmot út mellé: Épít · Ipari üzem.";
             if (l.Depots.Count == 0) return "A gépeknek telephely kell út mellé: Épít · Telephely.";
             if (l.Sites.Exists(l.AwaitsCrew)) return "Indítsd el a munkát: Termel · Kitermelés · Brigád indítása.";
-            if (l.PileAwaitsForwarder) return "Felszabadult egy forwarder, az erdei rakás kihordásra vár: Termel · Kitermelés · Brigád indítása.";
-            if (l.LandingAwaitsTruck) return "Felszabadult egy teherautó, a sarang fuvarra vár: Termel · Kitermelés · Brigád indítása.";
+            if (l.PileAwaitsForwarder) return "Szabad kihordód van, az erdei rakás kihordásra vár: Termel · Kitermelés · Kihordó küldése.";
+            if (l.LandingAwaitsTruck) return "Szabad teherautód van, a rakodón fa vár fuvarra: Termel · Kitermelés · Teherautó küldése.";
             bool idle = world.Career != null && l.Sites.Count == 0 && l.Machines.Exists(m => m.Skidder && !m.Working && !m.HomeRequested);
             // Later on only the long wait and an idle crew need a word.
             if (idle && (world.DeliveredTimber > 0 || l.Trucks.Exists(t => t.OnHaul))) return closed ?? "Szabad brigádod van. Jelöld ki a következő vágást: Termel · Kitermelés.";

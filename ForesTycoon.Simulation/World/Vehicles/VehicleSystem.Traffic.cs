@@ -395,7 +395,7 @@ sealed partial class VehicleSystem
     }
 
     private static bool ExitFree(Approach a) => !a.Truck.Broken && !a.Truck.RouteBlocked &&
-        a.Truck.TrafficLimit >= a.Truck.RoutePosition + a.Distance + ExitLine(a.Truck);
+        a.Truck.TrafficLimit >= a.Truck.RoutePosition + a.Distance + ExitLine(a.Truck) - 1e-6;   // as FindZone rounds
     private static void Limit(Vehicle truck, double gap, string reason, int tile, Vehicle blocker = null)
     {
         double stop = truck.RoutePosition + Math.Max(0, gap);

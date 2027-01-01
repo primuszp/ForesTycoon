@@ -537,7 +537,10 @@ namespace ForesTycoon
         private bool SupplyApproaching(TimberStack source, int bay) =>
             Trucks.Exists(t => t.Target == source && t.Vehicle is { CargoAmount: > 0 } v && v.Route[^1] == bay) ||
             Machines.Exists(m => m.Kind == ForestMachineKind.Forwarder && m.Destination == source.Tile &&
-                m.Cargo > 0 && m.Path[^1] == bay);
+                m.Cargo > 0 && m.Path[^1] == bay) ||
+            // A processor that brings its load along the road turns off to the pile right where the truck stands.
+            Machines.Exists(m => m.Kind == ForestMachineKind.Harvester && m.Target == source && m.Cargo > 0 && m.State == ForestMachineState.Driving &&
+                m.Goal == ForestMachineState.Unloading && Array.IndexOf(m.Path, bay, (int)m.PathPosition) >= 0);
 
         private IEnumerable<int> ReturnWork(FleetTruck truck, int from, bool yieldBay = false)
         {

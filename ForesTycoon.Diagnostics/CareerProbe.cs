@@ -18,6 +18,8 @@ internal static class CareerProbe
         if (world.Career == null) throw new InvalidDataException("This scene is no career.");
         foreach (string problem in world.SceneProblems) Console.WriteLine("SCENE " + problem);
         if (tuning.Length > 0) world.QueueTuning(tuning.Select(t => t.Split('=')).ToDictionary(t => t[0], t => double.Parse(t[1], System.Globalization.CultureInfo.InvariantCulture)));
+        // CAREER_FROM=<save>: goes on from there.
+        if (Environment.GetEnvironmentVariable("CAREER_FROM") is { Length: > 0 } from) using (var file = File.OpenRead(from)) world.Load(file);
         new CareerProbePlayer(world).Play(hours);
     }
 }
@@ -52,7 +54,10 @@ internal sealed class CareerProbePlayer(SimulationWorld world)
             Orders(); Stuck();
             var date = new ForestWorkCalendar(world.Forest.ForestYear);
             if (date.Month != month) { month = date.Month; Monthly(date); }
-            if (Hours >= report) { report += .5; Say($"  standing {world.ForestStatistics.TotalTimber:0} m3, sites {L.Sites.Count}, stock {L.Stacks.Sum(s => s.Volume):0.0} m3, working {L.Machines.Count(m => m.Working)}/{L.Machines.Count} + {L.Trucks.Count(t => t.Phase != TruckPhase.Parked)}/{L.Trucks.Count}, {L.Status}"); Machines(); }
+            if (Hours >= report) {
+                // CAREER_SAVES=<folder>: a save every half hour, to open in the game.
+                if (Environment.GetEnvironmentVariable("CAREER_SAVES") is { Length: > 0 } saves) using (var file = File.Create(Path.Combine(saves, FormattableString.Invariant($"{report:0.0}.json")))) world.Save(file);
+                report += .5; Say($"  standing {world.ForestStatistics.TotalTimber:0} m3, sites {L.Sites.Count}, stock {L.Stacks.Sum(s => s.Volume):0.0} m3, working {L.Machines.Count(m => m.Working)}/{L.Machines.Count} + {L.Trucks.Count(t => t.Phase != TruckPhase.Parked)}/{L.Trucks.Count}, {L.Status}"); Machines(); }
         }
         Say("end");
         foreach (var (what, steps) in spent.OrderByDescending(s => s.Value)) Console.WriteLine(FormattableString.Invariant($"{100d * steps / step,6:0.0} %  {what}"));

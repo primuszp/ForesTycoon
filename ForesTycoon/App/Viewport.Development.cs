@@ -216,10 +216,6 @@ sealed partial class Viewport
             ImGui.PopStyleColor();
             ImGui.PopID();
         }
-        if (CurrentLoadStep() is { } step) {
-            PlainText.Colored(HudTheme.AmberAccent, "Következő lépés");
-            ImGui.TextWrapped(step);
-        }
         ImGui.Spacing();
     }
 

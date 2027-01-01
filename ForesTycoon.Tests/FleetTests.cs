@@ -187,6 +187,25 @@ public partial class FleetTests
         Assert.True(t.YieldingBay);
     }
 
+    [Fact]
+    public void AnEmptyTruckLetsAProcessorToThePileItWaitsAt()
+    {
+        var s = Build();
+        var l = s.Logistics;
+        var t = l.Trucks.Single();
+        Assert.True(l.PlaceStack(163));
+        var source = l.StackAt(163);
+        Assert.True(l.AssignTruck(t, source, Mill));
+        t.RepeatHaul = true;
+        Run(s, 40);
+        Assert.Equal(VehicleTransportState.Waiting, t.Vehicle.TransportState);
+        // It comes along the road from the other side and turns off across the truck's place.
+        var p = Processor(s);
+        (p.State, p.Goal, p.Target, p.Cargo, p.Path, p.PathPosition) = (ForestMachineState.Driving, ForestMachineState.Unloading, source, 3, [210, 194, 178, 162, 163], 0);
+        Run(s, 120);
+        Assert.True(source.Volume + s.Cargo.Delivered + (t.Vehicle?.CargoAmount ?? 0) > 2.9, $"{p.State} at {p.PathPosition:F2}, truck {t.Phase} {t.Vehicle?.RoutePosition:F2} {t.Vehicle?.TrafficReason}");
+    }
+
     [Theory]
     [InlineData(45)]    // two rows of logs
     [InlineData(79)]    // three

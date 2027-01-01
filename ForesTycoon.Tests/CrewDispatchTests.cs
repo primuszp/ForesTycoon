@@ -194,6 +194,25 @@ public sealed class CrewDispatchTests
     }
 
     [Fact]
+    public void WoodLeftAtALandingWaitsForATruckButAMarkedFellingComesFirst()
+    {
+        using var world = Mountain();
+        var l = world.Logistics;
+        MarkFelling(world);
+        int rows = world.TileGrid.Rows;
+        int tile = Enumerable.Range(16 * rows, 13 * rows).Last(t => l.CanPlaceStack(t) && l.PreviewTruckRoute(t, l.Mills[0].TileId, l.Trucks[0]) is { Length: > 1 });
+        Assert.True(l.PlaceStack(tile), l.Status);
+        l.StackAt(tile).Add(10, 1000);
+        Assert.True(l.AwaitsCrew(l.Sites[0]));
+        Assert.False(l.LandingAwaitsTruck);
+
+        l.Sites.Clear();   // that felling is done
+        Assert.True(l.LandingAwaitsTruck);
+        world.QueueDispatchCrew(-1); world.ExecutePendingCommands();
+        Assert.True(l.Trucks.Single().OnHaul && l.Trucks.Single().Source.Tile == tile, l.Status);
+    }
+
+    [Fact]
     public void ACrewOrderSurvivesTheCommandLogAndSaysWhatIsMissing()
     {
         using var world = Mountain();
