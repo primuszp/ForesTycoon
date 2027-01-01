@@ -103,7 +103,7 @@ internal sealed partial class ForestryLogistics
         foreach (int tile in footprint) {
             if (StackAt(tile) != null) { Status = "A területet sarang foglalja."; yield break; }
             if (SiteAt(tile) != null) { Status = "Kijelölt munkaterületre nem épülhet erdészet."; yield break; }
-            if (forest.HasPhysicalObjects(tile)) { Status = "Az erdészet helyét fa, tuskó vagy faanyag foglalja."; yield break; }
+            if (forest.HasPhysicalObjects(tile)) { Status = "Az erdészet helyét fa, tuskó vagy faanyag foglalja. A buldózer (B) megtisztítja."; yield break; }
             trees |= forest.TryGetStand(tile, out _); yield return 1;
         }
         if (terrain.FindNetworkDocks(footprint).Count == 0) { Status = "Az erdészetnek út mellé kell kerülnie."; yield break; }

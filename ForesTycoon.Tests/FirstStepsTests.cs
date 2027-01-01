@@ -45,7 +45,7 @@ public class FirstStepsTests
     [Fact]
     public void TheForestYearEstateStartsWithEveryStepStillToDo()
     {
-        using var world = WorldLoader.CreateStart(Scenarios.All[0].Path(), enableRendering: false);
+        using var world = WorldLoader.CreateStart(Scenarios.ForestYear.Path(), enableRendering: false);
         int connected = FirstSteps.Connected(world);
         var facts = FirstSteps.Read(world, connected, saved: false);
         Assert.Equal(0, Done(0, facts));

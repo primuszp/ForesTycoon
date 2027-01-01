@@ -1247,14 +1247,214 @@
         "name": "Beszerz\u00e9si \u00e1r",
         "hook": "industry.purchaseCost",
         "kind": "gameplay",
-        "output": "n0",
+        "output": "cost",
         "nodes": [
           {
-            "id": "n0",
+            "id": "units",
             "name": "cargo.units",
             "operation": "Input",
             "key": "cargo.units",
+            "x": 1160,
+            "y": 40
+          },
+          {
+            "id": "type",
+            "name": "cargo.type",
+            "operation": "Input",
+            "key": "cargo.type",
+            "x": 75,
+            "y": 40
+          },
+          {
+            "id": "materials",
+            "name": "\u00c9p\u00edt\u0151anyag",
+            "operation": "Constant",
+            "value": 40,
+            "x": 230,
+            "y": 640
+          },
+          {
+            "id": "foodLimit",
+            "name": "5.5",
+            "operation": "Constant",
+            "value": 5.5,
+            "x": 75,
+            "y": 540
+          },
+          {
+            "id": "foodIs",
+            "name": "\u00c9lelem?",
+            "operation": "Less",
+            "a": "type",
+            "b": "foodLimit",
+            "x": 230,
+            "y": 540
+          },
+          {
+            "id": "food",
+            "name": "\u00c9lelem",
+            "operation": "Constant",
+            "value": 1,
+            "x": 230,
+            "y": 600
+          },
+          {
+            "id": "foodPrice",
+            "name": "Select",
+            "operation": "Select",
+            "a": "foodIs",
+            "b": "food",
+            "c": "materials",
+            "x": 385,
+            "y": 540
+          },
+          {
+            "id": "coalLimit",
+            "name": "3.5",
+            "operation": "Constant",
+            "value": 3.5,
+            "x": 75,
+            "y": 420
+          },
+          {
+            "id": "coalIs",
+            "name": "Sz\u00e9n?",
+            "operation": "Less",
+            "a": "type",
+            "b": "coalLimit",
+            "x": 230,
+            "y": 420
+          },
+          {
+            "id": "coal",
+            "name": "Sz\u00e9n",
+            "operation": "Constant",
+            "value": 70,
+            "x": 230,
+            "y": 480
+          },
+          {
+            "id": "coalPrice",
+            "name": "Select",
+            "operation": "Select",
+            "a": "coalIs",
+            "b": "coal",
+            "c": "foodPrice",
+            "x": 540,
+            "y": 420
+          },
+          {
+            "id": "chemicalsLimit",
+            "name": "2.5",
+            "operation": "Constant",
+            "value": 2.5,
+            "x": 75,
+            "y": 300
+          },
+          {
+            "id": "chemicalsIs",
+            "name": "Vegyszer?",
+            "operation": "Less",
+            "a": "type",
+            "b": "chemicalsLimit",
+            "x": 230,
+            "y": 300
+          },
+          {
+            "id": "chemicals",
+            "name": "Vegyszer",
+            "operation": "Constant",
+            "value": 80,
+            "x": 230,
+            "y": 360
+          },
+          {
+            "id": "chemicalsPrice",
+            "name": "Select",
+            "operation": "Select",
+            "a": "chemicalsIs",
+            "b": "chemicals",
+            "c": "coalPrice",
+            "x": 695,
+            "y": 300
+          },
+          {
+            "id": "kaolinLimit",
+            "name": "1.5",
+            "operation": "Constant",
+            "value": 1.5,
+            "x": 75,
+            "y": 180
+          },
+          {
+            "id": "kaolinIs",
+            "name": "Kaolin?",
+            "operation": "Less",
+            "a": "type",
+            "b": "kaolinLimit",
+            "x": 230,
+            "y": 180
+          },
+          {
+            "id": "kaolin",
+            "name": "Kaolin",
+            "operation": "Constant",
+            "value": 60,
+            "x": 230,
+            "y": 240
+          },
+          {
+            "id": "kaolinPrice",
+            "name": "Select",
+            "operation": "Select",
+            "a": "kaolinIs",
+            "b": "kaolin",
+            "c": "chemicalsPrice",
             "x": 850,
+            "y": 180
+          },
+          {
+            "id": "labourLimit",
+            "name": "0.5",
+            "operation": "Constant",
+            "value": 0.5,
+            "x": 75,
+            "y": 60
+          },
+          {
+            "id": "labourIs",
+            "name": "Munkaer\u0151?",
+            "operation": "Less",
+            "a": "type",
+            "b": "labourLimit",
+            "x": 230,
+            "y": 60
+          },
+          {
+            "id": "labour",
+            "name": "Munkaer\u0151",
+            "operation": "Constant",
+            "value": 10,
+            "x": 230,
+            "y": 120
+          },
+          {
+            "id": "labourPrice",
+            "name": "Select",
+            "operation": "Select",
+            "a": "labourIs",
+            "b": "labour",
+            "c": "kaolinPrice",
+            "x": 1005,
+            "y": 60
+          },
+          {
+            "id": "cost",
+            "name": "Multiply",
+            "operation": "Multiply",
+            "a": "units",
+            "b": "labourPrice",
+            "x": 1315,
             "y": 40
           }
         ]
@@ -1284,9 +1484,9 @@
           },
           {
             "id": "n2",
-            "name": "2",
+            "name": "150",
             "operation": "Constant",
-            "value": 2,
+            "value": 150,
             "x": 540,
             "y": 140
           },
@@ -1300,17 +1500,17 @@
           },
           {
             "id": "n4",
-            "name": "8",
+            "name": "400",
             "operation": "Constant",
-            "value": 8,
+            "value": 400,
             "x": 385,
             "y": 140
           },
           {
             "id": "n5",
-            "name": "4",
+            "name": "260",
             "operation": "Constant",
-            "value": 4,
+            "value": 260,
             "x": 385,
             "y": 240
           },

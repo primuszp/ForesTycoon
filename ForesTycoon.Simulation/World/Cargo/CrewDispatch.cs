@@ -20,14 +20,19 @@ partial class ForestryLogistics
     private ForestMachine FreeMachine(ForestMachineKind kind) => Machines.Find(m => m.Kind == kind && !m.Skidder && !m.Working && !m.HomeRequested && !m.Upkeep.Broken);
     private FleetTruck FreeTruck(TimberStack landing) => Trucks.Find(t => t.Phase == TruckPhase.Parked && t.Source == null && !t.Upkeep.Broken && (!t.Craneless || landing.Loader));
 
-    /// <summary>A marked felling no processor works for: the estate offers it a crew. Further crews are sent from the fleet list.</summary>
-    internal bool AwaitsCrew(HarvestSite site) => WorkingProcessor == null && !Machines.Exists(m => m.Skidder && m.Site == site) && site.Tiles.Any(t => DesignatedTimber(t) > 0);
+    /// <summary>A marked felling no machine works for: the estate offers it a crew. Beside a working processor only a skidder that stands free,
+    /// for a felling out of that one's reach; further processors are sent from the fleet list.</summary>
+    internal bool AwaitsCrew(HarvestSite site) => (WorkingProcessor is not { } busy || FreeSkidder != null && !site.Tiles.Any(t => TilesApart(busy.Target.Tile, t) <= CrewLandingReach)) && !Machines.Exists(m => m.Skidder && m.Site == site) && site.Tiles.Any(t => DesignatedTimber(t) > 0);
 
     /// <summary>The crew went out while every truck was busy, and one stands free now: the same order sends it.</summary>
     internal bool LandingAwaitsTruck => WaitingLanding != null && Mills.Exists(TakesTimber);
     private TimberStack WaitingLanding => Machines.Where(m => m.Skidder && m.Site != null).Select(m => StackAt(m.Destination)).Prepend(CrewLanding)
         .FirstOrDefault(landing => landing != null && FreeTruck(landing) != null && !Carried(landing));
-    private ForestMachine FreeSkidder => Machines.Find(m => m.Skidder && !m.Working && !m.HomeRequested && !m.Upkeep.Broken);
+    // A crew whose felling is out of season stands idle in it: it goes to a job whose season is on, and that felling waits for its own.
+    private ForestMachine FreeSkidder => Machines.Find(m => m.Skidder && !m.Working && !m.HomeRequested && !m.Upkeep.Broken) ??
+        Machines.Find(m => m.Skidder && !m.HomeRequested && !m.Upkeep.Broken && WaitsForSeason(m));
+    internal bool WaitsForSeason(ForestMachine machine) => Tuning[Tune.SeasonalForestry] >= .5 && machine.Site is { } site && !CampOpen(site) &&
+        machine.Crew is { Phase: SkidderPhase.AwaitStems, NoTree: true, Next: < 0 };
     private ForestMachine FreeForwarder => FreeMachine(ForestMachineKind.Forwarder);
     /// <summary>The processor piles beside a trail, nothing clears the pile, and a forwarder stands free: the same order sends it.</summary>
     internal bool PileAwaitsForwarder => WorkingProcessor?.Target is { } pile && IsForestPile(pile) && !Carried(pile) && FreeForwarder != null;
@@ -161,7 +166,7 @@ partial class ForestryLogistics
         result.Value = (Stacks.Where(s => s != pile && Distance(s.Tile) <= reach && IsRoadLanding(s.Tile)).MinBy(s => Distance(s.Tile)), false);
         if (result.Value.Landing != null) yield break;
         var nearest = new WorkResult<int>();
-        foreach (int unit in NearestStackTileWork(Distance, t => Distance(t) <= reach && CanPlaceStack(t) && IsRoadLanding(t), nearest)) yield return unit;
+        foreach (int unit in NearestStackTileWork(t => Distance(t) + (Distance(t) <= reach && AtGate(t) ? reach : 0), t => Distance(t) <= reach && CanPlaceStack(t) && IsRoadLanding(t), nearest)) yield return unit;
         if (nearest.Value >= 0 && PlaceStack(nearest.Value)) result.Value = (StackAt(nearest.Value), true);
         else Status = "A közelítőnyom torkolatánál nincs hely felső rakodónak az út mellett. Tisztíts helyet az út mellett, aztán indítsd újra a brigádot.";
     }
@@ -192,6 +197,8 @@ partial class ForestryLogistics
         var truck = FreeTruck(landing);
         result.Value = mill == null ? "nincs fát fogadó üzem, a fa a sarangon marad"
             : Carried(landing) ? "a sarangot már hordják"
+            : truck == null && Trucks.Exists(t => t.Phase == TruckPhase.Parked && t.Source == null && t.Craneless)
+                ? $"a teherautódon nincs daru: ide rakodógép kell ({LoaderPrice:N0} eFt, Gépek · Rakodók)"
             : truck == null ? "nincs szabad teherautó: amint egy hazaér, a Brigád indítása gomb kiküldi" : null;
         if (result.Value != null) yield break;
         foreach (int unit in AssignTimberHaulWork(new(0, landing.Id, mill.TileId, -1, FleetVehicleType.Truck, truck.Id))) yield return unit;

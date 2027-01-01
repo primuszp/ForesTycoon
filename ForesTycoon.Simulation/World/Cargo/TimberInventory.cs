@@ -33,6 +33,7 @@ internal readonly record struct TruckLoad(float Amount, float Fill, IndustryFrei
     /// <summary>The truck loads with its own crane, or the loader of the landing or plant serves it; freight carriers have neither.</summary>
     internal bool Crane { get; init; }
     internal bool Loader { get; init; }
+    internal TruckKind Kind { get; init; }
     /// <summary>The fixed crane that serves it, world units; null beside a loader that drives.</summary>
     internal OpenTK.Mathematics.Vector2? Pedestal { get; init; }
 
@@ -56,7 +57,7 @@ internal readonly record struct TruckLoad(float Amount, float Fill, IndustryFrei
             Site = loading
                 ? truck?.Source?.Tile ?? (v.SourceTiles is { Length: > 0 } ? v.SourceTiles[0] : v.Route[0])
                 : truck?.Destination ?? (v.SawmillTileId >= 0 ? v.SawmillTileId : v.Route[^1]),
-            Yard = !loading && truck?.Target == null && !intake, Intake = intake, Pedestal = intake ? logistics.Pedestal(plant) : null, Crane = truck is { Craneless: false }, Loader = truck is { Craneless: true } && logistics?.AwaitsLoader(truck) != true
+            Kind = truck?.Kind ?? default, Yard = !loading && truck?.Target == null && !intake, Intake = intake, Pedestal = intake ? logistics.Pedestal(plant) : null, Crane = truck is { Craneless: false }, Loader = truck is { Craneless: true } && logistics?.AwaitsLoader(truck) != true
         };
     }
 }

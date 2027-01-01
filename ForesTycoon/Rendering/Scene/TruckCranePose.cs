@@ -32,6 +32,8 @@ internal readonly record struct TruckCranePose
     /// <summary>Where a loader keeps its closed grapple between two trucks, metres ahead of its column.</summary>
     internal const float LoaderRest = 4;
     private const float Reach = 16;
+    /// <summary>A crane at the tail stands this far behind the logs, metres.</summary>
+    private const float RearPost = 1.15f;
     private const float Scale = WorldScale.MetresToWorld;
 
     internal Vector3 Seat(int lift) => new(Centre + (lift < 2 ? -Bay : Bay),
@@ -62,7 +64,8 @@ internal readonly record struct TruckCranePose
         bool tandem = size.X > 8;
         var origin = (cargo.Min + cargo.Max) / 2;
         origin.Z = cargo.Min.Z;
-        if (!tandem) origin.X = cargo.Max.X;
+        bool rear = load.Kind == TruckKind.CraneRear;
+        if (!tandem) origin.X = rear ? cargo.Min.X - RearPost / metres : cargo.Max.X;
         var frame = bed.ClearScale();
         frame.Row3 = new(Vector3.TransformPosition(origin, bed), 1);
         frame = Matrix4.CreateScale(Scale) * frame;
@@ -75,7 +78,7 @@ internal readonly record struct TruckCranePose
         float height = diameter * (.5f + (rows - 1) * MathF.Sqrt(3) / 4);
         var deck = new TruckCranePose {
             Frame = frame, PerLift = count, Diameter = diameter, Height = height, Width = width,
-            Bay = tandem ? size.X / 4 : 0, Centre = tandem ? 0 : -size.X / 2,
+            Bay = tandem ? size.X / 4 : 0, Centre = tandem ? 0 : rear ? size.X / 2 + RearPost : -size.X / 2,
             Length = Math.Min(5, tandem ? size.X / 2 - .7f : size.X - .5f)
         };
         int lifts = tandem ? 4 : 2;

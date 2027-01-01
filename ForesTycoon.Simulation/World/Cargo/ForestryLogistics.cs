@@ -347,7 +347,7 @@ namespace ForesTycoon
             foreach (int tile in footprint) {
                 yield return 1;
                 if (StackAt(tile) != null) { problem.Value = "A területet sarang foglalja. Előbb szállítsd el a fát és szüntesd meg a sarangot."; yield break; }
-                if (forest.HasPhysicalObjects(tile)) { problem.Value = "A malom helyét fa, tuskó vagy faanyag foglalja."; yield break; }
+                if (forest.HasPhysicalObjects(tile)) { problem.Value = "A malom helyét fa, tuskó vagy faanyag foglalja. A buldózer (B) megtisztítja."; yield break; }
                 foreach (var mill in Mills) {
                     yield return 1;
                     if (Array.IndexOf(mill.Footprint, tile) >= 0) { problem.Value = "Itt már áll egy malom."; yield break; }

@@ -39,7 +39,19 @@ namespace ForesTycoon
         internal double DrivingSpeed => FleetOwner?.Manoeuvring == true
             ? Broken || DockQueued || RouteBlocked || YardBlocked ? 0 : FleetOwner.Home.Move.Speed
             : CurrentSpeed;
-        internal TruckSpec Spec { get => SpecSource?.Spec ?? spec; set => spec = value; }
+        internal TruckSpec Spec {
+            get {
+                var fleet = SpecSource?.Spec ?? spec;
+                if (rigid == null) return fleet;
+                if (fitted.Fleet != fleet) fitted = (fleet, rigid.Fit(fleet));
+                return fitted.Own;
+            }
+            set => spec = value;
+        }
+        private RigidTruck rigid;
+        private (TruckSpec Fleet, TruckSpec Own) fitted;
+        /// <summary>Set for a truck without a trailer, which has a body and axles of its own.</summary>
+        internal RigidTruck Rigid { get => rigid; set { rigid = value; if (value != null) SavedBody = value.Body; } }
         internal Func<int, (RoadSurface Surface, float Condition)> RoadState;
         internal Action<TrafficPassage> Passage;
         /// <summary>Wear of the road under the truck (0 new … 1 ruined): it slows the truck and shakes it.</summary>

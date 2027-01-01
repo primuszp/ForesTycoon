@@ -102,13 +102,13 @@ public sealed class DepotTrainTests
         float timber = world.Logistics.Remaining;
         Run(world, () => line.Cargo > 0);
         Assert.Equal((IndustrySupply.Kaolin, 12f), (line.Supply!.Value, line.Cargo));
-        Assert.Equal(12, plant.Accounts.Purchases);
+        Assert.Equal(12 * 60, plant.Accounts.Purchases);
         Assert.Equal(timber, world.Logistics.Remaining);
         Assert.Equal(12, world.Logistics.InTransit(Plant, IndustrySupply.Kaolin));
         Run(world, () => line.Returning);
         Assert.Equal((50, 17, 40), (plant.Labour, plant.Kaolin, plant.Chemicals));
         Assert.Equal((0f, null), (line.Cargo, line.Supply));
-        Assert.Equal(12, plant.Accounts.Purchases);
+        Assert.Equal(12 * 60, plant.Accounts.Purchases);
         Assert.Equal(0, world.Logistics.InTransit(Plant, IndustrySupply.Kaolin));
     }
 

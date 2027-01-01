@@ -53,7 +53,8 @@ namespace ForesTycoon
         PlaceParking,
         BuildLandingLoader,
         BuildLandingSiding,
-        PlaceGameFixture
+        PlaceGameFixture,
+        OpenDevelopment
     }
 
     readonly record struct WorldCommandRecord(
@@ -107,7 +108,7 @@ namespace ForesTycoon
         public const int CurrentVersion = 21;
         // Bump whenever native simulation semantics change. Editable graphs and tuning
         // are stored separately in the checkpoint/journal; this identifies their runtime.
-        public const string CurrentRuntimeRulesVersion = "forestycoon-simulation/2026-12-31.1";
+        public const string CurrentRuntimeRulesVersion = "forestycoon-simulation/2027-01-01.1";
         public string RuntimeRulesVersion { get; init; } = CurrentRuntimeRulesVersion;
         public WorldSaveData() { }
         // Missing JSON must not silently inherit today's runtime identifier.

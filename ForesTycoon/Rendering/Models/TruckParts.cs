@@ -52,7 +52,34 @@ internal readonly record struct TruckParts(string Cab, string Trailer)
         } catch (Exception e) when (e is IOException or InvalidDataException or NotSupportedException or UnauthorizedAccessException) { return null; }
     }
 
-    private sealed record Part(Mesh Mesh, BodyBounds Bounds, bool Wheel)
+    /// <summary>A truck of the game's library without a trailer, in its own metres. Its crane is left out: it follows the logs and is drawn apart.</summary>
+    internal static AnimatedGlbModel LoadRigid(string file)
+    {
+        string path = ContentFiles.Find("Assets/Models/" + file);
+        if (!File.Exists(path)) return null;
+        try {
+            var images = new List<PngImage>();
+            var nodes = new List<AnimatedGlbModel.Node> { new() { Name = "body" } };
+            var meshes = new List<Mesh>();
+            foreach (var p in Read(path, images, rigid: true)) {
+                int node = 0;
+                if (p.Wheel || p.Name.StartsWith("cargo_", StringComparison.Ordinal)) {
+                    node = nodes.FindIndex(n => n.Name == p.Name);
+                    if (node < 0) { node = nodes.Count; nodes.Add(new() { Name = p.Name, Translation = p.Pivot }); }
+                }
+                var pivot = nodes[node].Translation; var v = p.Mesh.Vertices;
+                for (int i = 0; i < v.Length; i += 16) { v[i] -= pivot.X; v[i + 1] -= pivot.Y; v[i + 2] -= pivot.Z; }
+                p.Mesh.Center = p.Centre - pivot; p.Mesh.Node = node;
+                meshes.Add(p.Mesh);
+            }
+            return new() { Nodes = nodes.ToArray(), Meshes = meshes.ToArray(), Images = images.ToArray(), Order = Enumerable.Range(0, nodes.Count).ToArray(), Skins = [] };
+        } catch (Exception e) when (e is IOException or InvalidDataException or NotSupportedException or UnauthorizedAccessException) {
+            System.Diagnostics.Trace.WriteLine($"Skipping truck model {file}: {e.Message}");
+            return null;
+        }
+    }
+
+    private sealed record Part(Mesh Mesh, BodyBounds Bounds, bool Wheel, string Name, Vector3 Pivot)
     {
         internal Vector3 Centre => (Bounds.Min + Bounds.Max) * .5f;
     }
@@ -149,7 +176,7 @@ internal readonly record struct TruckParts(string Cab, string Trailer)
         }
     }
 
-    private static Part[] Read(string path, List<PngImage> images)
+    private static Part[] Read(string path, List<PngImage> images, bool rigid = false)
     {
         var model = AnimatedGlbModel.Load(path);
         var pose = model.CreatePose();
@@ -157,7 +184,8 @@ internal readonly record struct TruckParts(string Cab, string Trailer)
         int first = images.Count;
         images.AddRange(model.Images);
         // A trailer may come with its own load; the game lays the logs of its cargo itself.
-        return model.Meshes.Where(mesh => !Moves(model.Nodes[mesh.Node].Name) && model.Nodes[mesh.Node].Name != "heap").Select(mesh => {
+        bool Crane(int node) => node >= 0 && (model.Nodes[node].Name == "crane" || Crane(model.Nodes[node].Parent));
+        return model.Meshes.Where(mesh => rigid ? !Crane(mesh.Node) : !Moves(model.Nodes[mesh.Node].Name) && model.Nodes[mesh.Node].Name != "heap").Select(mesh => {
             var bounds = BodyBounds.Empty;
             var v = mesh.Vertices;
             for (int i = 0; i < v.Length; i += 16) {
@@ -175,7 +203,8 @@ internal readonly record struct TruckParts(string Cab, string Trailer)
             }
             mesh.Skin = -1;
             if (mesh.Image >= 0) mesh.Image += first;
-            return new Part(mesh, bounds, model.Nodes[mesh.Node].Name?.Contains("wheel", StringComparison.OrdinalIgnoreCase) == true);
+            return new Part(mesh, bounds, model.Nodes[mesh.Node].Name?.Contains("wheel", StringComparison.OrdinalIgnoreCase) == true,
+                model.Nodes[mesh.Node].Name ?? "", new(pose.World[mesh.Node].Row3.X, -pose.World[mesh.Node].Row3.Z, pose.World[mesh.Node].Row3.Y));
         }).ToArray();
     }
 }

@@ -102,9 +102,12 @@ namespace ForesTycoon
     {
         internal int Id;
         internal Depot Home;
-        /// <summary>A tractor and semi-trailer without a crane: cheaper, but it needs a loader at the landing.</summary>
-        internal bool Craneless;
-        internal string Name => Craneless ? "Nyerges szerelvény" : "Rönkszállító";
+        internal TruckKind Kind;
+        /// <summary>A truck without a crane of its own: cheaper, but it needs a loader at the landing.</summary>
+        internal bool Craneless { get => Kind is TruckKind.Semi or TruckKind.Old; set => Kind = value ? TruckKind.Semi : TruckKind.Crane; }
+        internal RigidTruck Rigid => RigidTruck.Of(Kind);
+        internal float Capacity => Rigid?.Capacity ?? ForesTycoon.Vehicle.StandardCapacity;
+        internal string Name => Kind switch { TruckKind.Semi => "Nyerges szerelvény", TruckKind.Old => "Régi teherautó", TruckKind.CraneRear => "Hátsódarus kocsi", _ => "Rönkszállító" };
         internal bool Manoeuvring => Id > 0 && Home?.Move.Truck == Id;
         internal bool Parking => Manoeuvring && Home.Move.Parking;
         internal TruckPhase Phase;
@@ -250,7 +253,7 @@ namespace ForesTycoon
             bool trees = false, harvest = false;
             foreach (int tile in footprint) {
                 if (StackAt(tile) != null) { site.Value = new("A területet sarang foglalja. Előbb szállítsd el a fát és szüntesd meg a sarangot."); yield break; }
-                if (forest.HasPhysicalObjects(tile)) { site.Value = new("A telephely helyét fa, tuskó vagy faanyag foglalja."); yield break; }
+                if (forest.HasPhysicalObjects(tile)) { site.Value = new("A telephely helyét fa, tuskó vagy faanyag foglalja. A buldózer (B) megtisztítja."); yield break; }
                 trees |= forest.TryGetStand(tile, out _); yield return 1;
             }
             foreach (var harvestSite in Sites) {
@@ -268,6 +271,9 @@ namespace ForesTycoon
                 : "A telephely építését a pálya szabálya nem engedélyezi.", trees, inputs, footprint, position, hall);
         }
 
+        /// <summary>The vehicles the next depot brings instead of the rule's; a scene sets it while it is built.</summary>
+        internal FleetVehicleType[] StartingFleet;
+
         internal IEnumerable<int> PlaceDepotWork(int id, WorkResult<bool> result, bool lot = false, int front = 0)
         {
             var site = new WorkResult<DepotSite>();
@@ -282,6 +288,10 @@ namespace ForesTycoon
             if (trees) foreach (int unit in forest.ClearTerrainTilesWork(footprint)) yield return unit;
             var depot = new Depot { TileId = id, Footprint = footprint, Position = site.Value.Position, Hall = site.Value.Hall, Front = terrain.FrontSide(footprint, front is >= 1 and <= 4 ? front : 0) + 1 };
             Depots.Add(depot); SetGates(depot); terrain.SetBuildingFootprint(footprint); yield return 1;
+            if (!lot && StartingFleet is { } fleet) {
+                StartingFleet = null; processors = forwarders = trucks = 0;
+                foreach (var type in fleet) { AddFleetVehicle(depot, type); yield return 1; }
+            }
             foreach (var (type, count) in new[] { (FleetVehicleType.Processor, processors), (FleetVehicleType.Forwarder, forwarders), (FleetVehicleType.Truck, trucks) })
                 for (int i = 0; i < count; i++) { AddFleetVehicle(depot, type); yield return 1; }
             Status = lot ? $"Parkoló kész: {Places(depot.Hall)} férőhely a telephelyen." : $"Telephely kész: {processors} processzor, {forwarders} forwarder, {trucks} rönkszállító.";
@@ -292,9 +302,9 @@ namespace ForesTycoon
 
         internal void AddFleetVehicle(Depot depot, FleetVehicleType type)
         {
-            if (type is FleetVehicleType.Truck or FleetVehicleType.Semi) {
+            if (KindOf(type) is { } kind) {
                 int id = nextTruckId++;
-                Trucks.Add(new FleetTruck { Id = id, Craneless = type == FleetVehicleType.Semi, Home = depot, Upkeep = new VehicleUpkeep((uint)id * 2246822519u + 1) });
+                Trucks.Add(new FleetTruck { Id = id, Kind = kind, Home = depot, Upkeep = new VehicleUpkeep((uint)id * 2246822519u + 1) });
             } else {
                 int id = nextMachineId++;
                 Machines.Add(new ForestMachine { Id = id, Kind = type == FleetVehicleType.Processor ? ForestMachineKind.Harvester : ForestMachineKind.Forwarder, Skidder = type == FleetVehicleType.Skidder, Crew = type == FleetVehicleType.Skidder ? new() : null,
@@ -302,9 +312,14 @@ namespace ForesTycoon
             }
         }
 
-        // Both follow the project's truck price: the crane is about a quarter of a timber truck, a used loader costs half of one.
+        internal static TruckKind? KindOf(FleetVehicleType type) => type switch {
+            FleetVehicleType.Truck => TruckKind.Crane, FleetVehicleType.Semi => TruckKind.Semi, FleetVehicleType.OldTruck => TruckKind.Old,
+            FleetVehicleType.CraneRear => TruckKind.CraneRear, _ => null };
+
+        // All follow the project's truck price: the crane is about a quarter of a timber truck, a used loader costs half of one.
         internal double LoaderPrice => .5 * PurchasePrice(FleetVehicleType.Truck);
-        internal double PurchasePrice(FleetVehicleType type) => type == FleetVehicleType.Semi ? .75 * PurchasePrice(FleetVehicleType.Truck) : type == FleetVehicleType.FireTruck ? Tuning[Tune.FireTruckPrice] :
+        internal double PurchasePrice(FleetVehicleType type) => type switch {
+            FleetVehicleType.Semi => .75, FleetVehicleType.CraneRear => .7, FleetVehicleType.OldTruck => .375, _ => 0 } is > 0 and var share ? share * PurchasePrice(FleetVehicleType.Truck) : type == FleetVehicleType.FireTruck ? Tuning[Tune.FireTruckPrice] :
             type == FleetVehicleType.Skidder ? Tuning[Tune.SkidderPrice] : Gameplay.Evaluate(type switch {
             FleetVehicleType.Processor => "fleet.processorPrice", FleetVehicleType.Forwarder => "fleet.forwarderPrice",
             FleetVehicleType.Truck => "fleet.truckPrice", _ => throw new ArgumentOutOfRangeException(nameof(type)) });
@@ -357,7 +372,7 @@ namespace ForesTycoon
             bool arrived = truck.Vehicle?.TransitArrived == true;
             if (truck.Vehicle != null) Vehicles.Remove(truck.Vehicle);
             var result = new WorkResult<Vehicle>();
-            foreach (int unit in Vehicles.SpawnFleetWork(route, new[] { truck.Source.Tile }, truck.Destination, false, result)) yield return unit;
+            foreach (int unit in Vehicles.SpawnFleetWork(route, new[] { truck.Source.Tile }, truck.Destination, false, result, truck.Rigid)) yield return unit;
             truck.Vehicle = result.Value;
             if (arrived && AvailableFor(truck) <= 0) truck.Vehicle.TransportState = VehicleTransportState.Waiting;
             truck.Vehicle.TrafficWait = truck.BayPriority;
@@ -548,7 +563,7 @@ namespace ForesTycoon
             if (truck.Vehicle != null) Vehicles.Remove(truck.Vehicle);
             truck.FuelCharged = 0;
             var spawned = new WorkResult<Vehicle>();
-            foreach (int unit in Vehicles.SpawnFleetWork(path, null, -1, true, spawned)) yield return unit;
+            foreach (int unit in Vehicles.SpawnFleetWork(path, null, -1, true, spawned, truck.Rigid)) yield return unit;
             truck.Vehicle = spawned.Value;
             truck.Phase = phase;
         }

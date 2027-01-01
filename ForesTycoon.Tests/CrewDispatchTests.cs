@@ -335,6 +335,22 @@ public sealed class CrewDispatchTests
     }
 
     [Fact]
+    public void AFreeSkidderIsOfferedToAFellingOutOfTheProcessorsReach()
+    {
+        using var world = Mountain();
+        var l = world.Logistics;
+        world.QueueDispatchCrew(MarkFelling(world)); world.ExecutePendingCommands();
+        int pile = l.Machines.Single(m => m.Kind == ForestMachineKind.Harvester).Target.Tile, rows = world.TileGrid.Rows;
+        int far = Enumerable.Range(0, world.Map.Tiles.Count).First(t => Math.Abs(t / rows - pile / rows) > 14 && t % rows < rows - 3 && world.Forest.AvailableTimber(t) > 1);
+        world.QueueHarvestForestArea(far, far + 2); world.ExecutePendingCommands();
+        var second = l.Sites.Single(s => s.Tiles.Contains(far));
+        Assert.False(l.AwaitsCrew(second));   // nobody is free for it
+        l.AddFleetVehicle(l.Depots[0], FleetVehicleType.Skidder);
+        Assert.True(l.AwaitsCrew(second));
+        Assert.False(l.AwaitsCrew(l.Sites.Single(s => s != second)));
+    }
+
+    [Fact]
     public void WithoutAProcessorTheOrderSendsTheSkidderAndATruckToItsLanding()
     {
         using var world = Mountain();

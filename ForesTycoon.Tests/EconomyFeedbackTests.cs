@@ -92,6 +92,7 @@ public sealed class EconomyFeedbackTests
     [Theory]
     [InlineData("erdoev")]
     [InlineData("kettos-gerinc")]
+    [InlineData("palyafutas")]
     [InlineData("opening")]
     [InlineData("tolgyes-fuvar")]
     [InlineData("tolgyes-telepites")]

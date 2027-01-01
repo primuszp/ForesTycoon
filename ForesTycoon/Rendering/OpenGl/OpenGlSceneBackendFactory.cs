@@ -15,6 +15,6 @@ namespace ForesTycoon.OpenGl
         public IForestStateBuffer CreateForestState() => new OpenGlForestStateBuffer();
         public IForestWeatherBackend CreateForestWeather() => new OpenGlForestWeatherRenderer();
         public IParticleBackend CreateParticles() => new OpenGlParticleRenderer();
-        public IUiRenderBackend CreateUi() => new OpenGlImGuiRenderer(GameIconAtlas.Sheet);
+        public IUiRenderBackend CreateUi() => new OpenGlImGuiRenderer(GameIconAtlas.Sheet, Portraits.Sheet);
     }
 }

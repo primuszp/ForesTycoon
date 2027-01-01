@@ -22,12 +22,13 @@ public class StartMenuTests
     public void AProbeBypassesTheMenu() => Assert.False(StartMenu.ShowsAtStart([], hasProbe: true));
 
     [Fact]
-    public void TheForestYearIsTheRecommendedStartAndHasStakes()
+    public void TheCareerIsTheRecommendedStartAndHasStakes()
     {
         var first = Scenarios.All[0];
         Assert.True(first.Recommended);
         Assert.False(first.FreePlay);
-        Assert.Contains("erdoev", first.SceneFile);
+        Assert.Contains("palyafutas", first.SceneFile);
+        Assert.Single(Scenarios.All, s => s.Recommended);
         Assert.All(Scenarios.All, scenario => Assert.True(File.Exists(scenario.Path()), scenario.SceneFile));
     }
 
@@ -35,7 +36,7 @@ public class StartMenuTests
     public void AStartedScenarioCarriesItsStakesAndAnUnknownSceneIsFreePlay()
     {
         Assert.False(Scenarios.SessionFor(@"C:\x\Content\Scenes\erdoev.project.json").FreePlay);
-        Assert.Equal(Scenarios.All[0].Title, Scenarios.SessionFor("erdoev.project.json").Scene);
+        Assert.Equal(Scenarios.ForestYear.Title, Scenarios.SessionFor("erdoev.project.json").Scene);
         Assert.True(Scenarios.SessionFor("kettos-gerinc.project.json").FreePlay);
         Assert.True(Scenarios.SessionFor("sajat.project.json").FreePlay);
         Assert.True(Scenarios.SessionFor(null).FreePlay);

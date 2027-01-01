@@ -623,6 +623,16 @@ public sealed class TreeColoursDefinition
 /// A world as authored in the editor: generated from a seed, then painted. The game builds new worlds from it;
 /// a running world keeps the map it was created with.
 /// </summary>
+/// <summary>What a career begins with: money in thousand forints, the vehicles of the first depot, and landings that have a loader.</summary>
+public sealed class CareerStart
+{
+    public double Funds { get; set; }
+    public List<string> Fleet { get; set; } = new();
+    public List<int> Landings { get; set; } = new();
+    /// <summary>Spruce that waits on each of these landings on the first day, m³.</summary>
+    public double Timber { get; set; }
+}
+
 public sealed class WorldScenario
 {
     /// <summary>Detached scene content without embedding an earlier world snapshot.</summary>
@@ -692,6 +702,9 @@ public sealed class WorldScenario
     /// <summary>High seats, feeders and salt licks by tile.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public Dictionary<int, GameFixtureSite> GameFixtures { get; set; }
+    /// <summary>Set on a scene that is played as a career: a small start, and everything else opened step by step. Null is free play.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public CareerStart Career { get; set; }
     /// <summary>The scene's missions: goals the game checks against world values while it runs.</summary>
     public List<MissionGoal> Missions { get; set; } = new();
 

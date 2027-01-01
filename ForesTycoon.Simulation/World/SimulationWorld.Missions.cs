@@ -55,6 +55,13 @@ partial class SimulationWorld
         Logistics?.CloseHaulYear();
     }
 
+    private void CountPlanted(int tiles)
+    {
+        if (tiles <= 0) return;
+        estateYear = estateYear with { PlantedTiles = estateYear.PlantedTiles + tiles };
+        if (Career != null) Career.PlantedTiles += tiles;
+    }
+
     // Old checkpoints contain only the lifetime amount. Begin measuring at the load boundary.
     private void RestoreEstateYear(EstateYear saved)
     {

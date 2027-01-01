@@ -136,6 +136,30 @@ public sealed class SkidderCrewTests
         Assert.Equal(plan.Stand, plan.Approach[^1]);
     }
 
+    // A truck that waits for its load at the landing would shut the others in the yard.
+    [Theory]
+    [InlineData(5)]
+    [InlineData(7)]
+    [InlineData(9)]
+    public void TheLandingLeavesTheGateOfTheYardFree(int first)
+    {
+        var s = Build(trail: false, stand: [.. from u in Enumerable.Range(first, 3) from v in Enumerable.Range(1, 2) select Tile(u, v)]);
+        var plan = Plan(s, Tile(first, 1));
+        Assert.Null(plan.Problem);
+        foreach (var (_, road) in s.Map.GatesOf(s.Logistics.Depots[0].Footprint))
+            Assert.DoesNotContain(s.Logistics.DestinationDocks(plan.Landing), dock => Math.Abs(dock / Side - road / Side) + Math.Abs(dock % Side - road % Side) <= 2);
+    }
+
+    [Fact]
+    public void ATrailIsInUseFromTheMomentAMachineSetsOutAlongIt()
+    {
+        var s = Build(trail: true);
+        foreach (int tile in s.Map.SkidTrailTiles.ToArray()) s.Map.SetSkidTrailState(tile, .2f, 2.95f);
+        Assert.True(Send(s, Stand[4]), s.Logistics.Status);
+        Assert.True(RunUntil(s, 60, () => s.Skidder.Path.Any(s.Map.IsSkidTrail)));
+        Assert.All(s.Skidder.Path.Where(s.Map.IsSkidTrail), tile => Assert.InRange(s.Map.GetSkidTrailIdle(tile), 0, .1f));
+    }
+
     [Fact]
     public void WithoutATrailThePlanReachesTheStandAndOnlyLooks()
     {

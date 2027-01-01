@@ -116,7 +116,9 @@ namespace ForesTycoon
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] double BayPriority = 0,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] HaulLedger Ledger = default,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool AwaitsLoad = false,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Craneless = false);
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Craneless = false,
+        // Written for the trucks without a trailer only: the other two are told apart by Craneless, as in older saves.
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] TruckKind Kind = TruckKind.Crane);
     internal sealed record StackCheckpoint(int Id, int Tile, double Volume, double Value,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int Capacity = 0,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] TimberGrades Grades = default,
@@ -166,6 +168,7 @@ namespace ForesTycoon
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int Front = 0);
     internal sealed record ForestryOfficesCheckpoint(OfficeCheckpoint[] Offices, ForesterJobCheckpoint[] Jobs, SupervisedOrder[] Ready,
         int NextOffice, int NextForester, int NextJob);
+    internal sealed record CareerCheckpoint(double Funds, string[] Open, int PlantedTiles);
     internal sealed record WorldCheckpointData(int Version, ulong Tick, int CommandCursor, int PendingCommands,
         TerrainCheckpoint Terrain, EcologyCheckpoint Ecology, WildlifeCheckpoint Wildlife, LogisticsCheckpoint Logistics,
         VehiclesCheckpoint Vehicles, float AvailableTimber, double DeliveredTimber, EffectCheckpoint[] Effects,
@@ -193,5 +196,7 @@ namespace ForesTycoon
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ForestCalendar Calendar = null,
         // Forest seconds owed to the day stream; absent in older saves.
         double ForestDebtSeconds = 0,
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] EstateYear EstateYear = null);
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] EstateYear EstateYear = null,
+        // Null in free play and in older saves: everything may be bought and built.
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CareerCheckpoint Career = null);
 }

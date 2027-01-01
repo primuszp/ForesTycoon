@@ -66,11 +66,11 @@ namespace ForesTycoon
             } else geometry.Value = RoadRouteFactory?.Invoke(route);
         }
 
-        internal IEnumerable<int> SpawnFleetWork(int[] route, int[] sources, int mill, bool transit, WorkResult<Vehicle> result)
+        internal IEnumerable<int> SpawnFleetWork(int[] route, int[] sources, int mill, bool transit, WorkResult<Vehicle> result, RigidTruck rigid = null)
         {
             var geometry = new WorkResult<VehicleRoadRoute>();
             foreach (int unit in GeometryWork(route, geometry)) yield return unit;
-            var vehicle = new Vehicle(nextId++, route, 1.5, roadRoute: geometry.Value, roadPhysics: UseRoadPhysics, stationary: true) { Transit = transit, SpecSource = this };
+            var vehicle = new Vehicle(nextId++, route, 1.5, rigid?.Capacity ?? Vehicle.StandardCapacity, geometry.Value, UseRoadPhysics, stationary: true) { Transit = transit, SpecSource = this, Rigid = rigid };
             if (!transit) {
                 vehicle.SourceTiles = (int[])sources.Clone(); vehicle.SawmillTileId = mill; vehicle.CargoStopsEnabled = true;
                 vehicle.TransportState = VehicleTransportState.Loading; vehicle.Hold();

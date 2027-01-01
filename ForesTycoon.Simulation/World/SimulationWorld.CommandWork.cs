@@ -203,7 +203,8 @@ partial class SimulationWorld
             record.Kind == WorldCommandKind.TendPlantation && Tuning[Tune.TendingCostPerHa] > 0) && !Fundable()) {
             lastForestryAction = ForestryActionResult.None;
             lastForestryArea = default;
-        } else switch (record.Kind)
+        } else if (LockedOrder(record) is { } locked) Logistics.Status = locked;
+        else switch (record.Kind)
         {
             case WorldCommandKind.DefineCompartment:
                 // Registering a compartment includes the first desk survey of the stand.
@@ -253,7 +254,7 @@ partial class SimulationWorld
                 {
                     var kind = (ForestIndustry)record.B;
                     if (!Enum.IsDefined(kind) || kind == ForestIndustry.EstateSawmill) break;
-                    double price = Logistics.Gameplay.Evaluate("industry.buildPrice");
+                    double price = Logistics.PlantPrice(kind);
                     if (!CanAfford(price)) { Logistics.Status = Economy.NoFunds; break; }
                     var placed = new WorkResult<bool>();
                     foreach (int unit in Logistics.PlaceMillWork(record.A, placed, kind, front: record.C)) yield return unit;
@@ -423,7 +424,7 @@ partial class SimulationWorld
                     foreach (int unit in forest.PlantWork(record.A, (ForestSpecies)record.B, result)) yield return unit;
                     lastForestryAction = result.Value;
                     if (result.Value == ForestryActionResult.Planted) {
-                        estateYear = estateYear with { PlantedTiles = estateYear.PlantedTiles + 1 };
+                        CountPlanted(1);
                         Expenses += TileArea / 10000 * Tuning[Tune.PlantingCostPerHa];
                     }
                     if (map.TryGetTileCenter(record.A, out var position)) effects.Spawn(result.Value == ForestryActionResult.Planted ? WorldEffectKind.TreePlanted : WorldEffectKind.ForestryRejected, position);
@@ -443,7 +444,7 @@ partial class SimulationWorld
                         yield return 1;
                     }
                     Expenses += planted * perTile;
-                    if (planted > 0) estateYear = estateYear with { PlantedTiles = estateYear.PlantedTiles + planted };
+                    CountPlanted(planted);
                     lastForestryArea = new(requested, planted, 0f);
                     if (parcel != null) Logistics.Status = $"#{parcel.Number} · telepített csempék {planted}/{requested}.";
                     if (planted > 0) foreach (int unit in forest.FinishPlantingAreaWork(area)) yield return unit;
@@ -524,6 +525,7 @@ partial class SimulationWorld
             case WorldCommandKind.RepeatHaul: ExecuteRepeatHaul(record.A, record.Flag, record.B == 1); yield return 1; break;
             case WorldCommandKind.DispatchCrew: foreach (int unit in Logistics.DispatchCrewWork(record.A)) yield return unit; break;
             case WorldCommandKind.SetLandingCapacity: ExecuteLandingCapacity(record.A, record.B); yield return 1; break;
+            case WorldCommandKind.OpenDevelopment: ExecuteOpenDevelopment(record.A); yield return 1; break;
             case WorldCommandKind.BuildLandingLoader: ExecuteLandingLoader(record.A); yield return 1; break;
             case WorldCommandKind.BuyFleetVehicle: ExecuteBuyFleetVehicle(record.A, (FleetVehicleType)record.B); yield return 1; break;
             case WorldCommandKind.ScheduleFleetService: ExecuteFleetService(record.A, record.Flag); yield return 1; break;

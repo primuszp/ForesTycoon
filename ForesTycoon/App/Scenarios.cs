@@ -15,11 +15,19 @@ internal sealed record Scenario(string Title, string Description, string StartsW
 
 internal static class Scenarios
 {
-    internal static IReadOnlyList<Scenario> All { get; } = [
+    /// <summary>The working estate the first-steps card belongs to.</summary>
+    internal static Scenario ForestYear { get; } =
         new("Erdőév – a hegyaljai birtok",
             "Működő birtok a hegy lábánál. Egy erdőév munkáján vezet végig: gyérítés, telepítés, ápolás, útbekötés és szállítás.",
             "Kijelölt erdőrészletek, gépudvar, fűrésztelep, kisvasút · öt éves cél · az Első lépések kártya vezet",
-            "Content/Scenes/" + WorldLoader.ForestYearFile, FreePlay: false, Recommended: true),
+            "Content/Scenes/" + WorldLoader.ForestYearFile, FreePlay: false);
+
+    internal static IReadOnlyList<Scenario> All { get; } = [
+        new("Pályafutás – a Kettős-gerinc",
+            "Egy vonszolós brigáddal és egy régi teherautóval kezded. A leszállított fa nyitja meg az új gépeket, épületeket és üzemeket.",
+            "3 000 eFt, brigád, teherautó, rakodógép · fejlődési fa · a papírgyárig vezető út",
+            "Content/Scenes/palyafutas.project.json", FreePlay: false, Recommended: true),
+        ForestYear,
         new("Tölgyes-fuvar",
             "Kis tölgyes birtok egyetlen feladattal: juttasd el az első tölgyrakományt a fűrésztelepre.",
             "Vágásérett tölgyes, rakodó, fűrésztelep · egy cél",

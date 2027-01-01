@@ -25,7 +25,8 @@ namespace ForesTycoon
                 Calendar == ForestCalendar.Default ? null : Calendar, forestDebtSeconds,
                 estateYear.PlantedTiles == 0 && estateYear.TendedTiles == 0 && estateYear.OpeningDeliveries == DeliveredTimber
                     && estateYear.OpeningIncome == Income && estateYear.OpeningBalance == Balance
-                    ? null : estateYear);
+                    ? null : estateYear,
+                Career == null ? null : new(Career.Funds, [.. Career.Open.Order(StringComparer.Ordinal)], Career.PlantedTiles));
         }
 
         private void RestoreCheckpoint(WorldCheckpointData s, System.Threading.CancellationToken cancellation)
@@ -90,6 +91,7 @@ namespace ForesTycoon
             while (SimulationWork.TaskPending(programs)) yield return SimulationWork.Wait();
             var compiled = programs.GetAwaiter().GetResult();
             dynamics = compiled.Dynamics; ruleEngine = compiled.Engine; behaviorPolicy = compiled.Policy;
+            RestoreCareer(s.Career);
             RestoreEstateYear(s.EstateYear); // Reads the balance, so it follows the money and the balance rule.
             foreach (int unit in ruleEngine.MigrateCustomValuesWork(this)) yield return unit;
             ruleProjectName = s.RuleProjectName ?? "ForesTycoon szabályrendszer";

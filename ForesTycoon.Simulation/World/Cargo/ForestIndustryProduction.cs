@@ -144,6 +144,11 @@ internal sealed partial class ForestryLogistics
             foreach (var plant in Mills) plant.Recipe = recipes[(int)plant.Kind];
         }
     }
+    /// <summary>What founding a plant costs: the rule's base price, which is a sawmill's, times the size of the works.</summary>
+    internal double PlantPrice(ForestIndustry kind) => Gameplay.Evaluate("industry.buildPrice") * kind switch {
+        ForestIndustry.PaperMill => 3, ForestIndustry.PowerPlant => 1.75, ForestIndustry.PrintWorks => 1.25,
+        ForestIndustry.KaolinPit or ForestIndustry.ChemicalWorks or ForestIndustry.CoalMine => .75, ForestIndustry.TimberMerchant => .4, _ => 1 };
+
     // shortcut: one fixed output for every source, make it a tuning value when sources need balancing.
     internal const double SourceOutput = .05;
     // shortcut: one fixed premium at every buyer, make it a rule when prices need balancing.

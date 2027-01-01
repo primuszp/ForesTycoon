@@ -31,7 +31,7 @@ namespace ForesTycoon
         }
         internal System.Collections.Generic.IEnumerable<int> TruckPathWork(FleetTruck truck, int from, int to, WorkResult<(int[] Path, float Cost)> result, float load = 0, System.Collections.Generic.HashSet<int> delayed = null)
             => terrain.FindNetworkPathWork(from, to, result,
-                (a, b, unused) => ApproachCost(RouteCost("truck", truck?.Id ?? -1, load, truck?.Vehicle?.CargoCapacity ?? Vehicle.StandardCapacity, a, b, unused), delayed, a, b));
+                (a, b, unused) => ApproachCost(RouteCost("truck", truck?.Id ?? -1, load, truck?.Capacity ?? Vehicle.StandardCapacity, a, b, unused), delayed, a, b));
         private double TruckRule(Vehicle vehicle, string hook, double dt, double requested, double loaded)
         {
             var truck = TruckOf(vehicle);

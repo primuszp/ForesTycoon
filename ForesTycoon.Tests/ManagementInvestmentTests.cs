@@ -380,7 +380,7 @@ public sealed class ManagementInvestmentTests
         Assert.True(world.Logistics.Mills.Count == 1, world.Logistics.Status);
         var works = Assert.Single(world.Logistics.Mills).Works;
         Assert.False(works.Operational);
-        Assert.Equal(350, world.Expenses);
+        Assert.Equal(world.Logistics.PlantPrice(kind), world.Expenses);
         world.QueueIndustrySupply(195, IndustrySupply.ConstructionMaterials);
         world.QueueIndustrySupply(195, IndustrySupply.ConstructionMaterials);
         world.ExecutePendingCommands();

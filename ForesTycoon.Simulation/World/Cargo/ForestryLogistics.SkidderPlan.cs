@@ -153,7 +153,7 @@ partial class ForestryLogistics
             if (path.Value != null) { result.Value = (stack.Tile, false); yield break; }
         }
         double Cost(int tile) {
-            double cost = Reached(tile);
+            double cost = Reached(tile) + (AtGate(tile) ? 100 * TileMetres : 0);
             if (!stems) return cost;
             int cramped = 0;
             Span<int> beside = stackalloc int[4];
@@ -173,6 +173,17 @@ partial class ForestryLogistics
                 if (path.Value != null) { result.Value = (place.Tile, true); yield break; }
             }
         }
+    }
+
+    // A truck loading there would stand across the way out of a yard or a plant: only where there is no other place.
+    private bool AtGate(int tile)
+    {
+        int rows = terrain.Settings.TileRows;
+        foreach (int dock in DestinationDocks(tile))
+            foreach (int[] building in Depots.Select(d => d.Footprint).Concat(Mills.Select(m => m.Footprint)))
+                foreach (var (_, road) in terrain.GatesOf(building) ?? [])
+                    if (Math.Abs(dock / rows - road / rows) + Math.Abs(dock % rows - road % rows) <= 2) return true;
+        return false;
     }
 
     // As CanPlaceStack, for a place whose trees may go.
@@ -266,7 +277,7 @@ partial class ForestryLogistics
         if (LandingFull(machine) && (machine.State == ForestMachineState.Unloading || machine.Crew.Phase == SkidderPhase.ToLanding || machine.Crew.Landed.Count > 0))
             return "A rakodó megtelt, ürítésre vár";
         if (AwaitsTrail(machine)) return "Vár: másik vonszoló jár a nyomon";
-        if (machine.Crew is { Phase: SkidderPhase.AwaitStems, NoTree: true } && Tuning[Tune.SeasonalForestry] >= .5 && !CampOpen(machine.Site)) return "Idényen kívül szünetel";
+        if (WaitsForSeason(machine)) return "Idényen kívül szünetel";
         return null;
     }
 

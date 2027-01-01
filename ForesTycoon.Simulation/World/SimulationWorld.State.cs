@@ -44,6 +44,7 @@ partial class SimulationWorld
         internal ForestCalendar Calendar = ForestCalendar.Default;
         internal EstateYear EstateYear = new(1, 0, 0, 0, 0, 0);
         internal int ConnectedCompartments;
+        internal CareerProgress Career;
         internal (EstateYear Closed, EstateYear Opened)? YearClosing;
         internal CoverageVersion? PublishedCoverage;
         internal Dictionary<int, RoadMaintenanceState> RoadMaintenance = new();

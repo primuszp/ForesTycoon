@@ -95,6 +95,7 @@ public class DroughtTests
     [InlineData("opening")]
     [InlineData("erdoev")]
     [InlineData("kettos-gerinc")]
+    [InlineData("palyafutas")]
     [InlineData("tolgyes-fuvar")]
     [InlineData("tolgyes-telepites")]
     public void EveryShippedSceneRunsTheDroughtRules(string scene)
@@ -111,6 +112,7 @@ public class DroughtTests
     [InlineData("opening")]
     [InlineData("erdoev")]
     [InlineData("kettos-gerinc")]
+    [InlineData("palyafutas")]
     [InlineData("tolgyes-fuvar")]
     [InlineData("tolgyes-telepites")]
     public void EveryShippedSceneRunsTheDisastersAtTheirWrittenStrength(string scene)

@@ -55,6 +55,7 @@ public sealed class SceneFileTests
     [InlineData("opening")]
     [InlineData("erdoev")]
     [InlineData("kettos-gerinc")]
+    [InlineData("palyafutas")]
     [InlineData("tolgyes-fuvar")]
     [InlineData("tolgyes-telepites")]
     public void ShippedScenesStoreOnlyTheirDifferences(string scene)

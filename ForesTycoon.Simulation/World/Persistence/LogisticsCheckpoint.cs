@@ -16,7 +16,7 @@ namespace ForesTycoon
             Depots.Select(d => new DepotCheckpoint(d.TileId, (int[])d.Footprint.Clone(), new(d.Position), d.Move, Depots.IndexOf(d.Hall) + 1, d.Front)).ToArray(),
             Trucks.Select(t => new TruckCheckpoint(t.Id, Depots.IndexOf(t.Home), t.Phase, t.Vehicle?.Id ?? -1, t.Source?.Id ?? -1, t.Destination,
                 t.HomeRequested, t.Target?.Id ?? -1, t.CargoValue, t.FuelCharged, Capture(t.Upkeep), t.RepeatHaul, t.Grades,
-                t.PlannedLoad, t.DeliveredOnOrder, t.YieldingBay, t.BayPriority, t.Ledger, t.AwaitsLoad, t.Craneless)).ToArray(), nextTruckId,
+                t.PlannedLoad, t.DeliveredOnOrder, t.YieldingBay, t.BayPriority, t.Ledger, t.AwaitsLoad, t.Kind == TruckKind.Semi, t.Rigid == null ? TruckKind.Crane : t.Kind)).ToArray(), nextTruckId,
             Stacks.Select(s => new StackCheckpoint(s.Id, s.Tile, s.StoredVolume, s.Value, s.Capacity, s.Grades, s.Pieces.Length == 0 ? null : s.Pieces, s.Loader, (int[])s.Siding?.Clone())).ToArray(), nextStackId, Income, RunningCosts, Compartments.Count == 0 ? null : Compartments.Select(p => (int[])p.Corners.Clone()).ToArray(),
             FencedCompartments.Count == 0 ? null : FencedCompartments.Order().ToArray(), FenceWearClock,
             fenceServicedAt.Count == 0 ? null : new Dictionary<int, double>(fenceServicedAt),
@@ -148,11 +148,12 @@ namespace ForesTycoon
                     Enum.IsDefined(t.Phase) && (t.Phase == TruckPhase.Parked) == (t.Vehicle < 0) &&
                     (t.Phase == TruckPhase.Parked || (t.Source >= 0 && terrain.IsValidTileId(t.Destination))), "fleet truck");
                 CheckpointGuard.NonNegative(t.CargoValue, "truck cargo value"); CheckpointGuard.NonNegative(t.FuelCharged, "truck fuel");
+                CheckpointGuard.Require(Enum.IsDefined(t.Kind), "truck kind");
                 CheckpointGuard.Require(t.PlannedLoad is >= 0 and <= Vehicle.StandardCapacity, "truck loading limit");
                 CheckpointGuard.NonNegative(t.DeliveredOnOrder, "truck receipts");
                 CheckpointGuard.NonNegative(t.BayPriority, "bay priority");
                 CheckpointGuard.Require(t.Ledger.Valid, "truck ledger");
-                var truck = new FleetTruck { Id = t.Id, Craneless = t.Craneless, Home = depots[t.Home], Phase = t.Phase, Source = Stack(t.Source), Destination = t.Destination,
+                var truck = new FleetTruck { Id = t.Id, Kind = t.Craneless ? TruckKind.Semi : t.Kind, Home = depots[t.Home], Phase = t.Phase, Source = Stack(t.Source), Destination = t.Destination,
                     Target = Stack(t.Target), Grades = t.Grades, RepeatHaul = t.RepeatHaul, HomeRequested = t.HomeRequested, CargoValue = t.CargoValue, FuelCharged = t.FuelCharged,
                     PlannedLoad = t.PlannedLoad, DeliveredOnOrder = t.DeliveredOnOrder, YieldingBay = t.YieldingBay, AwaitsLoad = t.AwaitsLoad, BayPriority = t.BayPriority, Ledger = t.Ledger,
                     Upkeep = Restore(t.Upkeep, (uint)t.Id * 2246822519u + 1) };
@@ -357,6 +358,7 @@ namespace ForesTycoon
                 CheckpointGuard.Require(assigned.Add(id), "duplicate fleet vehicle");
                 truck.Vehicle = vehicles.Find(id);
                 CheckpointGuard.Require(truck.Vehicle != null && truck.Vehicle.Transit == (truck.Phase != TruckPhase.Working), "fleet truck vehicle");
+                if (truck.Rigid is { } rigid) { CheckpointGuard.Require(truck.Vehicle.CargoCapacity == rigid.Capacity, "truck capacity"); truck.Vehicle.Rigid = rigid; }
                 truck.Grades.Validate(truck.Vehicle.CargoAmount, truck.CargoValue);
                 truck.Vehicle.LogDiameter = truck.Grades.Total.MeanDiameter;
             }

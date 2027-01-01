@@ -148,6 +148,7 @@ namespace ForesTycoon
                     preserveUnpainted: scenario.InitialState != null)) yield return unit;
                 foreach (int unit in forest.FellForEditorWork(scenario.ForestFelling)) yield return unit;
                 foreach (int unit in BuildSceneStructuresWork(scenario)) yield return unit;
+                if (scenario.Career != null) StartCareer(scenario.Career.Funds);
             }
             var command = Task.Run(() => new SetRuleProjectCommand(project));
             while (SimulationWork.TaskPending(command)) yield return SimulationWork.Wait();
@@ -213,10 +214,21 @@ namespace ForesTycoon
                 if (Logistics != null && !placed.Value) foreach (int unit in Logistics.PlaceMillWork(tile, placed, scenario.IndustryKinds.GetValueOrDefault(tile), side: 2)) yield return unit;
                 if (!placed.Value) SceneProblems.Add($"{scenario.IndustryKinds.GetValueOrDefault(tile).Label()} #{tile}: {Logistics?.Status ?? "nincs logisztika."}");
             }
+            if (Logistics != null) Logistics.StartingFleet = scenario.Career?.Fleet.Select(Enum.Parse<FleetVehicleType>).ToArray();
             foreach (int tile in scenario.Depots) {
                 var placed = new WorkResult<bool>();
                 if (Logistics != null) foreach (int unit in Logistics.PlaceDepotWork(tile, placed, front: scenario.BuildingFronts?.GetValueOrDefault(tile) ?? 0)) yield return unit;
                 if (!placed.Value) SceneProblems.Add($"Telephely #{tile}: {Logistics?.Status ?? "nincs logisztika."}");
+            }
+            if (Logistics != null) Logistics.StartingFleet = null;
+            foreach (int tile in scenario.Career?.Landings ?? []) {
+                foreach (int unit in forest.ClearTerrainTilesWork([tile])) yield return unit;
+                if (Logistics?.PlaceStack(tile) == true && Logistics.IsRoadLanding(tile)) {
+                    var landing = Logistics.StackAt(tile);
+                    landing.Loader = true;
+                    if (scenario.Career.Timber > 0) landing.Add((float)scenario.Career.Timber, scenario.Career.Timber * ForestryLogistics.TimberPrice(ForestSpecies.Spruce));
+                }
+                else SceneProblems.Add($"Rakodó #{tile}: {Logistics?.Status ?? "nincs logisztika."}");
             }
             foreach (int tile in scenario.Sidings ?? []) {
                 yield return 1;

@@ -328,7 +328,8 @@ namespace ForesTycoon
         internal double Income => Logistics?.Income ?? 0;
         /// <summary>Everything spent: building, repairs, fuel, thousand forints.</summary>
         internal double Spending => Expenses + (Logistics?.RunningCosts ?? 0);
-        internal double Balance => behaviorPolicy.Gameplay.Evaluate("economy.balance", Income, Expenses, Logistics?.RunningCosts ?? 0);
+        /// <summary>The money at hand, below zero on credit: what a career began with, and everything earned and spent since.</summary>
+        internal double Balance => (Career?.Funds ?? 0) + behaviorPolicy.Gameplay.Evaluate("economy.balance", Income, Expenses, Logistics?.RunningCosts ?? 0);
         internal void QueueSendHome(int vehicleId, bool truck) => Enqueue(new SendHomeCommand(vehicleId, truck));
         private void ExecuteSendHome(int vehicleId, bool truck)
         {

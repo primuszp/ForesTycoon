@@ -31,6 +31,7 @@ namespace ForesTycoon
             WorldCommandKind.TimberHaul => System.Text.Json.JsonSerializer.Deserialize<TimberHaulOrder>(record.RuleJson)
                 ?? throw new InvalidOperationException("Missing timber haul order."),
             WorldCommandKind.SetLandingCapacity => new LandingCapacityCommand(record.A, record.B),
+            WorldCommandKind.OpenDevelopment => new OpenDevelopmentCommand(record.A),
             WorldCommandKind.BuildLandingLoader => new BuildLandingLoaderCommand(record.A),
             WorldCommandKind.BuildLandingSiding => new BuildLandingSidingCommand(record.A),
             WorldCommandKind.PlaceGameFixture => new PlaceGameFixtureCommand(record.A, (ForesTycoon.Rules.GameFixture)record.B, record.C),

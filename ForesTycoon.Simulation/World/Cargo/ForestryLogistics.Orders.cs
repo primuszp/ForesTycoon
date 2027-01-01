@@ -117,7 +117,7 @@ namespace ForesTycoon
             float full = LoadLimit(truck, source, destination, 0);
             if (plan.PlannedLoad >= full) yield break;
             for (int i = 1; i < plan.Delivery.Length; i++) {
-                if (!float.IsFinite(RouteCost("truck", truck?.Id ?? -1, full, Vehicle.StandardCapacity, plan.Delivery[i - 1], plan.Delivery[i], 1))) {
+                if (!float.IsFinite(RouteCost("truck", truck?.Id ?? -1, full, truck?.Capacity ?? Vehicle.StandardCapacity, plan.Delivery[i - 1], plan.Delivery[i], 1))) {
                     plan.LimitTile = plan.Delivery[i]; break;
                 }
                 yield return 1;

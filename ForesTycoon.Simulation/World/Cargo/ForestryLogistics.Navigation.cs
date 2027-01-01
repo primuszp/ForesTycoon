@@ -170,7 +170,7 @@ partial class ForestryLogistics
 
     private float LoadLimit(FleetTruck truck, int source, int destination, float carried)
     {
-        float capacity = truck?.Vehicle?.CargoCapacity ?? Vehicle.StandardCapacity;
+        float capacity = truck?.Capacity ?? Vehicle.StandardCapacity;
         float stock = (StackAt(source)?.Available(DestinationGrade(destination)) ?? 0) + carried;
         float space = IncomingSpace(truck, StackAt(destination));
         // An empty landing still needs a route for future deliveries.
