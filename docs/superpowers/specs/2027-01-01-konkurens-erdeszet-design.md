@@ -64,15 +64,15 @@ Mindegyik magában is kész, külön ellenőrizve és külön beolvasztva.
 
 | | Lépés | Kész, ha |
 |---|---|---|
-| 1 | Gazda a szimulációban | minden mai teszt átmegy, régi mentés betöltődik, a játékban semmi sem változik |
+| 1 | Gazda a szimulációban (kész) | minden mai teszt átmegy, régi mentés betöltődik, a játékban semmi sem változik |
 | 2 | Földrészletek és földvásárlás | az új pályán egyedül, rivális nélkül játszható |
-| 3 | Rivális a térképen | 12 órás próba két gépi erdésszel; mentés közben és után is ugyanaz történik |
+| 3 | Dugók feloldása, rivális a térképen | 12 órás próba két gépi erdésszel; mentés közben és után is ugyanaz történik |
 | 4 | Verseny | közös piac, rangsor, hírek, győztes, csőd, három fokozat |
 
 ## Mérések, amelyeken a terv múlik
 
 - **Fa a két induló birtokon.** A 2. lépés elején megmérjük, és a határt úgy húzzuk meg, hogy 10%-on belül egyforma legyen.
-- **Dugók.** A 12 órás próbában a két cég együtt sem akadhat el tartósan. Ha igen, a kölcsönös kihátrálás („5. pont”) a 3. lépés része lesz.
+- **Dugók.** Az 1. lépés próbájában (két gépi erdész, a rivális telephelye a (42,36) csempe mellett) a 0,4. órában végleges dugó lett: a játékos teherautója és két vonszoló egymásra várt az egysávos úton, és a játékos onnantól egy köbmétert sem adott el. A kölcsönös kihátrálás („5. pont”) ezért a 3. lépés első feladata; kész, ha a 12 órás próbában egyik cég sem akad el tartósan.
 - **Sebesség.** A rivális gondolkodása képkockánként legfeljebb 1 ms. Ma a vágáskeresés az egész térképet egyszerre nézi át, ezt darabolni kell.
 - **Küszöbök.** A 30 m³-es keret, az 500 eFt-os alsó ár és a 25 év kiinduló érték, a próbák után módosulhat.
 

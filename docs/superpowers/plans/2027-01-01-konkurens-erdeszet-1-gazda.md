@@ -1,6 +1,6 @@
 # Gazda a szimulációban Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Minden telephelynek, gépnek, rakodónak, vágásnak és saját üzemnek legyen gazdája, külön pénzzel és fejlődési fával, úgy, hogy egy birtokkal semmi ne változzon.
 
@@ -36,9 +36,9 @@
 - `ForestryLogistics.Estates : List<Estate>`, `Acting : Estate`, `Act(int estate)`.
 - `SimulationWorld.FoundEstate(string name, double funds) : int`.
 
-- [ ] Teszt `EachEstateHasItsOwnMoney`: második birtok 3 000 eFt-tal; `Act(1)` alatt `Balance == 3000`, `CanAfford(4000 + hitelkeret)` hamis, a játékosé közben változatlan; `Status` külön.
-- [ ] Megvalósítás. `DeliveredTimber`: a játékosé a `timberCargo` számlálója, a riválisé `Estate.Delivered`.
-- [ ] Commit: "Give money, deeds and messages to an estate".
+- [x] Teszt `EachEstateHasItsOwnMoney`: második birtok 3 000 eFt-tal; `Act(1)` alatt `Balance == 3000`, `CanAfford(4000 + hitelkeret)` hamis, a játékosé közben változatlan; `Status` külön.
+- [x] Megvalósítás. `DeliveredTimber`: a játékosé a `timberCargo` számlálója, a riválisé `Estate.Delivered`.
+- [x] Commit: "Give money, deeds and messages to an estate".
 
 ### Task 2: Gazda az elemeken és a mentésben
 
@@ -46,8 +46,8 @@
 
 **Interfaces — Produces:** `int Estate` mind a négy elemen (alap 0, létrehozáskor `Acting.Number`); `ForestMachine.Estate` és `FleetTruck.Estate` a telephelyéé; `EstateCheckpoint(Name, Income, RunningCosts, Expenses, Delivered, Status, Career)` a `LogisticsCheckpoint.Estates` mezőben, csak ha van rivális.
 
-- [ ] Teszt `OwnersSurviveASave`: két birtok, a másodiké telephely + rakodó + üzem; mentés, betöltés; a gazdák, a pénz és a megnyitott elemek egyeznek; egy birtokkal a mentés szövegében nincs `"Estate"`.
-- [ ] Megvalósítás, commit: "Record who owns depots, landings, fellings and plants".
+- [x] Teszt `OwnersSurviveASave`: két birtok, a másodiké telephely + rakodó + üzem; mentés, betöltés; a gazdák, a pénz és a megnyitott elemek egyeznek; egy birtokkal a mentés szövegében nincs `"Estate"`.
+- [x] Megvalósítás, commit: "Record who owns depots, landings, fellings and plants".
 
 ### Task 3: A parancs viszi a kiadóját
 
@@ -55,9 +55,9 @@
 
 **Interfaces — Produces:** `sealed record EstateOrder(IWorldCommand Order, int Estate) : IWorldCommand`; `Enqueue` az `Acting` birtokét csomagolja, ha az nem a játékos; `ForeignOrder(command, record) : string`, egyetlen kapu a végrehajtás elején.
 
-- [ ] Teszt `NobodyOrdersAnothersThings`: idegen gép hazaküldése, teherautó idegen rakodóra, üzem ellátása, vásárlás idegen telephelyre, rakodógép idegen rakodóra, buldózer idegen telephelyre: mind elutasítva, pénz és elemek változatlanok.
-- [ ] Teszt `AnOrderSurvivesTheLogWithItsEstate`: record → factory → ugyanaz a birtok.
-- [ ] Megvalósítás, commit: "Let every order carry the estate that gives it".
+- [x] Teszt `NobodyOrdersAnothersThings`: idegen gép hazaküldése, teherautó idegen rakodóra, üzem ellátása, vásárlás idegen telephelyre, rakodógép idegen rakodóra, buldózer idegen telephelyre: mind elutasítva, pénz és elemek változatlanok.
+- [x] Teszt `AnOrderSurvivesTheLogWithItsEstate`: record → factory → ugyanaz a birtok.
+- [x] Megvalósítás, commit: "Let every order carry the estate that gives it".
 
 ### Task 4: Mindenki a sajátját keresi
 
@@ -65,9 +65,9 @@
 
 **Interfaces — Consumes:** `Acting`, `int Estate`. **Produces:** `bool Mine(int estate)`.
 
-- [ ] Teszt `ACrewUsesItsOwnEstatesThingsOnly`: mindkét birtoknak egy rakodója és egy teherautója van egymás mellett; a játékos brigádparancsa a saját kocsiját a saját rakodójára küldi; a rivális saját üzeme nem kap a játékos fájából.
-- [ ] Teszt `TheFirstDepotOfEachEstateIsFree`.
-- [ ] Megvalósítás, commit: "Search machines, landings and plants within the acting estate".
+- [x] Teszt `ACrewUsesItsOwnEstatesThingsOnly`: mindkét birtoknak egy rakodója és egy teherautója van egymás mellett; a játékos brigádparancsa a saját kocsiját a saját rakodójára küldi; a rivális saját üzeme nem kap a játékos fájából.
+- [x] Teszt `TheFirstDepotOfEachEstateIsFree`.
+- [x] Megvalósítás, commit: "Search machines, landings and plants within the acting estate".
 
 ### Task 5: Gépi erdész bármelyik birtokra
 
@@ -75,11 +75,18 @@
 
 **Interfaces — Produces:** `ComputerForester(SimulationWorld world, int estate = 0)`.
 
-- [ ] Teszt `TwoForestersWorkSideBySide` (Slow): Pályafutás pálya, második birtok telephellyel, vonszolóval és teherautóval; mindkettő elad fát; egyetlen gép sem dolgozik idegen vágásban, rakodón vagy üzemben; a közben készült mentésből folytatva is így marad.
-- [ ] Megvalósítás, commit: "Let the computer forester run any estate".
+- [x] Teszt `TwoForestersWorkSideBySide` (Slow): Pályafutás pálya, második birtok telephellyel, vonszolóval és teherautóval; mindkettő elad fát; egyetlen gép sem dolgozik idegen vágásban, rakodón vagy üzemben; a közben készült mentésből folytatva is így marad.
+- [x] Megvalósítás, commit: "Let the computer forester run any estate".
 
 ### Task 6: Ellenőrzés
 
-- [ ] Teljes tesztkészlet; a bukók külön futtatva is.
-- [ ] Egyedüli pályafutás-próba 3 órán át: azonos a mai eredménnyel (286,8 → a `main` mai értéke, 273,7 m³ a 12. évben).
-- [ ] Build- és mérési fájlok törlése.
+- [x] Teljes tesztkészlet; a bukók külön futtatva is.
+- [x] Egyedüli pályafutás-próba 3 órán át: azonos a mai eredménnyel (286,8 → a `main` mai értéke, 273,7 m³ a 12. évben).
+- [x] Build- és mérési fájlok törlése.
+
+## Eltérések a tervtől és ami a következő lépésekre marad
+
+- Az útfenntartást az fizeti, aki elrendelte (`RoadMaintenanceState.Estate`); ez nem volt a tervben, de nélküle a rivális útjait a játékos fizette volna.
+- A `FoundEstate` telephelyet és induló gépeket is ad; a 3. lépés versenypályája ezt használhatja.
+- A felület listái (gépek, üzemek, teendők, `ForestYearSurvey`) még minden gépet mutatnak: a 3. lépésben kell a játékoséra szűrni őket.
+- A rivális alapítása nem parancs, ezért csak ellenőrzőpontos mentésből állítható vissza (a játék mindig ilyet ír).
