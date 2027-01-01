@@ -15,7 +15,7 @@ internal static class CareerProbe
     internal static void Run(string scene, double hours, params string[] tuning)
     {
         using var world = WorldLoader.CreateStart(WorldLoader.ResolveSceneProjectPath(scene), enableRendering: false);
-        if (world.Career == null) throw new InvalidDataException("This scene is no career.");
+        if (world.Career == null && Environment.GetEnvironmentVariable("CAREER_IDLE") == null) throw new InvalidDataException("This scene is no career.");
         foreach (string problem in world.SceneProblems) Console.WriteLine("SCENE " + problem);
         if (tuning.Length > 0) world.QueueTuning(tuning.Select(t => t.Split('=')).ToDictionary(t => t[0], t => double.Parse(t[1], System.Globalization.CultureInfo.InvariantCulture)));
         // CAREER_FROM=<save>: goes on from there.
@@ -40,16 +40,31 @@ internal sealed class CareerProbePlayer(SimulationWorld world)
         Say($"start: {string.Join(", ", L.Machines.Select(m => m.Name).Concat(L.Trucks.Select(t => t.Name)))}; standing {world.ForestStatistics.TotalTimber:0} m3");
         double report = .5;
         var forester = new ComputerForester(world) { Say = Say };
+        bool idle = Environment.GetEnvironmentVariable("CAREER_IDLE") != null;   // the forest alone
         while (Hours < hours) {
-            for (int i = 0; i < 60; i++) { world.Update(Step); forester.Update(); step++; Count(); }
+            for (int i = 0; i < 60; i++) { world.Update(Step); if (!idle) forester.Update(); step++; Count(); }
             Pace(); Stuck();
             if (Hours >= report) {
                 // CAREER_SAVES=<folder>: a save every half hour, to open in the game.
                 if (Environment.GetEnvironmentVariable("CAREER_SAVES") is { Length: > 0 } saves) using (var file = File.Create(Path.Combine(saves, FormattableString.Invariant($"{report:0.0}.json")))) world.Save(file);
-                report += .5; Say($"  standing {world.ForestStatistics.TotalTimber:0} m3, sites {L.Sites.Count}, stock {L.Stacks.Sum(s => s.Volume):0.0} m3, working {L.Machines.Count(m => m.Working)}/{L.Machines.Count} + {L.Trucks.Count(t => t.Phase != TruckPhase.Parked)}/{L.Trucks.Count}, {L.Status}"); Machines(); }
+                Forest(); report += .5; Say($"  standing {world.ForestStatistics.TotalTimber:0} m3, sites {L.Sites.Count}, stock {L.Stacks.Sum(s => s.Volume):0.0} m3, working {L.Machines.Count(m => m.Working)}/{L.Machines.Count} + {L.Trucks.Count(t => t.Phase != TruckPhase.Parked)}/{L.Trucks.Count}, {L.Status}"); Machines(); }
         }
         Say("end");
         foreach (var (what, steps) in spent.OrderByDescending(s => s.Value)) Console.WriteLine(FormattableString.Invariant($"{100d * steps / step,6:0.0} %  {what}"));
+    }
+
+    // What the health of the trees comes from: the site, and the scarcest of water, light and space.
+    private void Forest()
+    {
+        var trees = new List<(string Group, ForestTree Tree, float Fit)>();
+        for (int t = 0; t < world.Map.Tiles.Count; t++) if (world.Forest.IndividualTrees.TryGet(t, out var patch))
+            for (int i = 0; i < patch.Count; i++) {
+                var tree = patch.Trees[i]; double age = tree.Age(world.Forest.ForestYear);
+                trees.Add(($"{tree.Species} {(patch.Count > 8 ? "planted" : "wild")} {(age < 10 ? "<10" : age < 30 ? "<30" : "30+")}", tree, world.Forest.SiteFitness(tree.Species, t)));
+            }
+        Console.WriteLine(FormattableString.Invariant($"        forest health {world.ForestStatistics.AverageHealth:0.00}, {trees.Count} trees, per tree {trees.Average(t => t.Tree.Health):0.00}"));
+        foreach (var g in trees.GroupBy(t => t.Group).OrderByDescending(g => g.Count()).Take(14)) Console.WriteLine(FormattableString.Invariant(
+            $"          {g.Key,-28} {g.Count(),5}  health {g.Average(t => t.Tree.Health):0.00}  site {g.Average(t => t.Fit):0.00}  light {g.Average(t => t.Tree.Resources.LightResponse(t.Tree.Species)):0.00}  water {g.Average(t => t.Tree.Resources.Water):0.00}  space {g.Average(t => t.Tree.Resources.Space):0.00}"));
     }
 
     // A machine or truck that is on its way and has not moved for two minutes: who stands where, once.

@@ -26,7 +26,7 @@ namespace ForesTycoon
                 estateYear.PlantedTiles == 0 && estateYear.TendedTiles == 0 && estateYear.OpeningDeliveries == DeliveredTimber
                     && estateYear.OpeningIncome == Income && estateYear.OpeningBalance == Balance
                     ? null : estateYear,
-                Career == null ? null : new(Career.Funds, [.. Career.Open.Order(StringComparer.Ordinal)], Career.PlantedTiles));
+                Career == null ? null : new(Career.Funds, [.. Career.Open.Order(StringComparer.Ordinal)], Career.PlantedTiles, Career.Sawn, Career.Paper));
         }
 
         private void RestoreCheckpoint(WorldCheckpointData s, System.Threading.CancellationToken cancellation)

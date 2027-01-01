@@ -46,7 +46,7 @@ public sealed class IndustryPriceTests
     {
         var l = Rules(out var world); using var owned = world;
         double coal = l.Gameplay.Evaluate("industry.purchaseCost", 1, (int)IndustrySupply.Coal), power = l.Gameplay.Evaluate("industry.payout", 1, 0, 1);
-        Assert.InRange(power - coal, 1, 1.5 * coal);
+        Assert.InRange(power - coal, 1, .1 * coal);   // the lorry still has to be paid out of it
         Assert.True(power > Wood(l, 1, ForestSpecies.Spruce));   // burning weak wood beats selling it
     }
 

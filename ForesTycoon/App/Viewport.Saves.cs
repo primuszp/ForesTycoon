@@ -24,7 +24,7 @@ namespace ForesTycoon
 
         private void AutosaveIfDue()
         {
-            if (!isLoaded || world?.Environment == null || worldLoad.Pending) return;
+            if (!isLoaded || world?.Environment == null || worldLoad.Pending || seasonJump.Active) return;   // the jump saves once it has arrived
             savedTick ??= world.SimulationTick;   // the first frame of a started estate has nothing to lose
             if (!plainLaunch || !autosave || smokeTestFrameLimit.HasValue) return;
             long month = new ForesTycoon.Ecology.ForestWorkCalendar(ForestYears).Day / 30;

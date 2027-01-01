@@ -121,6 +121,10 @@ partial class SimulationWorld
             foreach (int id in plan.SkidTrails) { map.RemoveSkidTrail(id); yield return 1; }
             notes.Add($"{plan.SkidTrails.Length} közelítő nyom");
         }
+        if (Career != null) foreach (var mill in plan.Mills) {
+            if (mill.Kind == ForestIndustry.Sawmill) Career.Sawn += mill.Shipped;
+            else if (mill.Kind == ForestIndustry.PaperMill) Career.Paper += mill.Shipped;
+        }
         foreach (int unit in Logistics.DemolishWork(plan, landing.Value)) yield return unit;
         if (landing.Value >= 0 && Logistics.StackAt(landing.Value) != null && forest.HasPhysicalObjects(landing.Value))
         {

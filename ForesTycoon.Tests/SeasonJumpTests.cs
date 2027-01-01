@@ -36,6 +36,15 @@ public sealed class SeasonJumpTests
         // A speed the player picks on the way ends the jump, and stays.
         jump.Start(world);
         if (!jump.Active) return;
+        // A game saved on the way is loaded at normal speed: the jump itself is not saved.
+        world.ExecutePendingCommands();
+        Assert.Equal(ForestCalendar.MaximumSpeed, world.Calendar.Speed);
+        jump.Stop(world);
+        Assert.False(jump.Active);
+        using var save = new MemoryStream(); world.Save(save); save.Position = 0;
+        world.Load(save); world.ExecutePendingCommands();
+        Assert.Equal(1, world.Calendar.Speed);
+        jump.Start(world);
         world.ExecutePendingCommands(); jump.Update(world);
         world.QueueCalendarSpeed(4); world.ExecutePendingCommands(); jump.Update(world);
         Assert.False(jump.Active);

@@ -20,10 +20,10 @@ partial class SimulationWorld
         Career = null;
         if (saved == null) return;
         CheckpointGuard.NonNegative(saved.Funds, "career funds");
-        CheckpointGuard.Require(saved.PlantedTiles >= 0 && saved.Open != null && saved.Open.All(id => DevelopmentTree.Find(id) != null), "development tree");
+        CheckpointGuard.Require(saved.PlantedTiles >= 0 && saved.Sawn >= 0 && saved.Paper >= 0 && saved.Open != null && saved.Open.All(id => DevelopmentTree.Find(id) != null), "development tree");
         StartCareer(saved.Funds);
         Career.Open.UnionWith(saved.Open);
-        Career.PlantedTiles = saved.PlantedTiles;
+        (Career.PlantedTiles, Career.Sawn, Career.Paper) = (saved.PlantedTiles, saved.Sawn, saved.Paper);
     }
 
     internal bool Opened(string id) => Career == null || id == null || Career.Open.Contains(id);
@@ -35,8 +35,8 @@ partial class SimulationWorld
     internal double DeedValue(DevelopmentNode node) => node.Deed switch {
         DevelopmentDeed.Delivered => DeliveredTimber,
         DevelopmentDeed.Planted => (Career?.PlantedTiles ?? 0) * TileArea / 10000,
-        DevelopmentDeed.Sawn => Logistics.Mills.Where(m => m.Kind == ForestIndustry.Sawmill).Sum(m => m.Shipped),
-        DevelopmentDeed.Paper => Logistics.Mills.Where(m => m.Kind == ForestIndustry.PaperMill).Sum(m => m.Shipped),
+        DevelopmentDeed.Sawn => Logistics.Mills.Where(m => m.Kind == ForestIndustry.Sawmill).Sum(m => m.Shipped) + (Career?.Sawn ?? 0),
+        DevelopmentDeed.Paper => Logistics.Mills.Where(m => m.Kind == ForestIndustry.PaperMill).Sum(m => m.Shipped) + (Career?.Paper ?? 0),
         _ => 0 };
 
     /// <summary>Ready: only the fee is missing.</summary>

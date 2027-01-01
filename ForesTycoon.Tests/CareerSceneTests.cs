@@ -16,6 +16,9 @@ public sealed class CareerSceneTests
         Assert.Equal(3000, world.Balance);
         Assert.Equal(5000, world.Tuning[Tune.CreditLimit]);
         Assert.All(DevelopmentTree.Nodes, n => Assert.Equal(n.Parent == null, world.Opened(n.Id)));
+        // The forest starts with the health its sites and its density allow; above that it would seem to fail in the first year, whatever the player does.
+        Assert.InRange(world.ForestStatistics.AverageHealth, .4, .5);
+        Assert.InRange(world.ForestStatistics.TotalTimber, 5000, 5300);
     }
 
     [Theory]

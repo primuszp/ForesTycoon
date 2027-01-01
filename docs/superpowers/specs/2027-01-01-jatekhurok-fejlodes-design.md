@@ -54,7 +54,7 @@ A küszöbök és díjak kiinduló értékek; a próbajáték mérése után mó
 ## Árak (alapértelmezett szabályok)
 
 - Termék: fűrészáru 260, papír 400, áram 150 eFt egységenként. Vevőnél +25%.
-- Beszerzés a telephelyről: munkaerő 10, építőanyag 40, kaolin 60, vegyszer 80, szén 70, élelem 1 eFt egységenként. A térképi forrásból továbbra is csak a fuvar kerül pénzbe.
+- Beszerzés a telephelyről: munkaerő 10, építőanyag 40, kaolin 60, vegyszer 80, szén 140, élelem 1 eFt egységenként. A térképi forrásból továbbra is csak a fuvar kerül pénzbe.
 - Üzemek ára a szabály alapárának (20 000, a Pályafutás pályán 10 000) szorzata: fűrészüzem 1; erőmű 1,75; papírgyár 3; bányák és vegyiüzem 0,75; fatelep 0,4; nyomda 1,25.
 
 ## Nem cél

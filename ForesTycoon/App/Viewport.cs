@@ -635,6 +635,7 @@ namespace ForesTycoon
                 if (kind != SaveKind.Auto) ShowToast("Egy mentés még folyamatban van; próbáld újra.", HudTheme.Info);
                 return false;
             }
+            if (seasonJump.Active) seasonJump.Stop(world);   // the jump is not saved: loaded, its speed would never end
             saving = (kind, name);
             quickSaveQueued = true;
             world.AtTickBoundary(QuickSaveAtBoundary);

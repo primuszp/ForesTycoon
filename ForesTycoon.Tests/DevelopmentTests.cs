@@ -87,6 +87,26 @@ public sealed class DevelopmentTests
         Assert.NotEqual(first, Assert.Single(l.Depots).TileId);
     }
 
+    // What the estate once sold stays done when the plant that made it is gone.
+    [Fact]
+    public void ADemolishedPlantKeepsItsDeed()
+    {
+        using var world = Estate();
+        var l = world.Logistics;
+        var deed = DevelopmentTree.Find(DevelopmentTree.TimberYard);
+        SimulationWork.Complete(l.PlaceMillWork(At(5, 12), new WorkResult<bool>(), ForestIndustry.Sawmill));
+        Assert.True(Assert.Single(l.Mills).Kind == ForestIndustry.Sawmill, l.Status);
+        l.Mills[0].Shipped = 16;
+        Assert.Equal(16, world.DeedValue(deed));
+        int tile = l.Mills[0].TileId;
+        Run(world, () => world.QueueBulldoze(tile, tile, BulldozeFilter.All));
+        Assert.Empty(l.Mills);
+        Assert.Equal(16, world.DeedValue(deed));
+        using var save = new MemoryStream(); world.Save(save); save.Position = 0;
+        using var loaded = Estate(5); loaded.Load(save);
+        Assert.Equal(16, loaded.DeedValue(deed));
+    }
+
     [Fact]
     public void OpeningNeedsTheParentTheDeedAndTheFee()
     {

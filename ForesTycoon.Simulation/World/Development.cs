@@ -93,4 +93,7 @@ internal static class DevelopmentTree
 internal sealed record CareerProgress(double Funds, HashSet<string> Open)
 {
     internal int PlantedTiles { get; set; }
+    /// <summary>What plants that were demolished since had sold.</summary>
+    internal long Sawn { get; set; }
+    internal long Paper { get; set; }
 }

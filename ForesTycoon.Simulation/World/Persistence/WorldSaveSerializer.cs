@@ -28,11 +28,11 @@ namespace ForesTycoon
             if (source == null) throw new ArgumentNullException(nameof(source));
             WorldSaveData save = JsonSerializer.Deserialize<WorldSaveData>(source, Options)
                 ?? throw new InvalidDataException("The save file is empty or invalid.");
-            if ((save.Version, save.RuntimeRulesVersion) is (20, "forestycoon-simulation/2026-12-19.1") or (21, "forestycoon-simulation/2026-12-27.1") or (21, "forestycoon-simulation/2026-12-28.1") or (21, "forestycoon-simulation/2026-12-28.2") or (21, "forestycoon-simulation/2026-12-31.1")) {
+            if ((save.Version, save.RuntimeRulesVersion) is (20, "forestycoon-simulation/2026-12-19.1") or (21, "forestycoon-simulation/2026-12-27.1") or (21, "forestycoon-simulation/2026-12-28.1") or (21, "forestycoon-simulation/2026-12-28.2") or (21, "forestycoon-simulation/2026-12-31.1") or (21, "forestycoon-simulation/2027-01-01.1")) {
                 if (!importLegacyJournal && (save.Checkpoint == null || save.Checkpoint.Tick != save.Tick))
                     throw new NotSupportedException("A régi parancsnapló külön importálható a --import-legacy-save paranccsal. Az új szabályok miatt az eredmény eltérhet.");
                 // The numbers of the skidder without a crew; what the player set himself stays.
-                if (save.RuntimeRulesVersion != "forestycoon-simulation/2026-12-31.1" && save.Checkpoint?.Tuning is { } tuning) {
+                if (save.RuntimeRulesVersion is not ("forestycoon-simulation/2026-12-31.1" or "forestycoon-simulation/2027-01-01.1") && save.Checkpoint?.Tuning is { } tuning) {
                     if (tuning.GetValueOrDefault("SkidderCapacity") == 2.5) tuning.Remove("SkidderCapacity");
                     if (tuning.GetValueOrDefault("SkidderHourCost") == .1) tuning.Remove("SkidderHourCost");
                 }
@@ -45,7 +45,7 @@ namespace ForesTycoon
                         if (at >= 0) behaviors.Graphs[at] = defaults.Graphs.Find(g => g.Hook == hook && g.ObjectId == null);
                     }
                     Renew("industry.payout", g => g.Output == "n8" && g.Nodes.Where(n => n.Operation == BehaviorOperation.Constant).Select(n => n.Value).SequenceEqual([2, 8, 4]));
-                    Renew("industry.purchaseCost", g => g.Nodes.Count == 1 && g.Nodes[0].Key == "cargo.units");
+                    Renew("industry.purchaseCost", g => g.Nodes.Count == 1 && g.Nodes[0].Key == "cargo.units" || g.Nodes.Exists(n => n.Id == "coal" && n.Value == 70));   // coal at half the price of its power
                 }
                 save = new WorldSaveData {
                     Checkpoint = save.Checkpoint, Tick = save.Tick, Commands = save.Commands,

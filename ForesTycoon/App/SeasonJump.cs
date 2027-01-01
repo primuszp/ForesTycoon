@@ -36,10 +36,13 @@ internal sealed class SeasonJump
     internal void Update(SimulationWorld world)
     {
         if (!Active) return;
-        if (MonthOf(world.Forest.ForestYear) >= until) { Cancel(); world.QueueCalendarSpeed(1); return; }
+        if (MonthOf(world.Forest.ForestYear) >= until) { Stop(world); return; }
         if (world.Calendar.Speed == ForestCalendar.MaximumSpeed) running = true;
         else if (running) Cancel();
     }
+
+    /// <summary>Ends the jump here, at normal speed.</summary>
+    internal void Stop(SimulationWorld world) { Cancel(); world.QueueCalendarSpeed(1); }
 
     internal void Cancel() { until = -1; running = false; }
 }

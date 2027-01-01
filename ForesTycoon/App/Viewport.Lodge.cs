@@ -544,7 +544,7 @@ namespace ForesTycoon
                 : next is { } at ? $"A naptár előreszalad {WorkSeasons.MonthNames[at.Month - 1]} elejéig, akkor nyílik: {at.Work}. Utána visszaáll 1×-re. A gépek közben a megszokott tempójukban dolgoznak." : "Most minden munka idénye nyitva van.");
             ImGui.EndDisabled();
             if (!clicked) return;
-            if (seasonJump.Active) { seasonJump.Cancel(); GameSpeed = 1; }
+            if (seasonJump.Active) seasonJump.Stop(world);
             else { simulationClock.IsPaused = false; seasonJump.Start(world); }
         }
 
