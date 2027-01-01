@@ -63,7 +63,14 @@ partial class ForestryLogistics
     internal bool InRope(int stand, in StandTimber timber)
     {
         var from = Middle(stand);
-        return Math.Min((timber.At - from).Length, (timber.Tip - from).Length) <= Tuning[Tune.SkidderRope];
+        var way = (timber.At - from).Length <= (timber.Tip - from).Length ? timber.At - from : timber.Tip - from;
+        if (way.Length > Tuning[Tune.SkidderRope]) return false;
+        // Nobody wades and nothing is winched through water.
+        for (double t = TileMetres / 3; t < way.Length; t += TileMetres / 3) {
+            var at = (from + way * (t / way.Length)) * WorldScale.MetresToWorld;
+            if (terrain.TryGetTileCoordinates((float)at.X, (float)at.Y, out int u, out int v, out _, out _) && Wet(u * terrain.TilesPerSide + v)) return false;
+        }
+        return true;
     }
 
     /// <summary>Every road and trail tile a machine reaches from <paramref name="from"/>, with the steps to it.</summary>
@@ -110,7 +117,8 @@ partial class ForestryLogistics
         result.Value = [];
         var network = steps.Keys.Where(terrain.IsNetworkTile).Select(t => (Tile: t, At: Middle(t))).ToArray();
         var targets = new List<(double Distance, int Tile, int[] Starts)>();
-        foreach (int tile in timber.Select(t => t.Tile).Distinct()) {
+        // It never stands on a road, not even for a stem that lies there: one beside it has that in reach.
+        foreach (int tile in timber.Select(t => t.Tile).Distinct().Where(t => !terrain.IsRoadTile(t))) {
             yield return 1;
             var at = Middle(tile);
             var starts = network.OrderBy(n => (n.At - at).Length).ThenBy(n => n.Tile).Take(3).ToArray();

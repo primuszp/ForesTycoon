@@ -121,8 +121,12 @@ internal sealed partial class ForestryLogistics
                 continue;
             }
             StowGrapple(machine);
-            Return(machine.Cargo, machine.CargoValue, machine.Grades, machine.Kind == ForestMachineKind.Harvester ? machine.Target : machine.Source);
-            machine.Cargo = 0; machine.CargoValue = 0; machine.Grades = default;
+            Return(machine.Cargo, machine.CargoValue, machine.Grades, machine.Crew != null ? StackAt(machine.Destination) : machine.Kind == ForestMachineKind.Harvester ? machine.Target : machine.Source);
+            machine.Cargo = 0; machine.CargoValue = 0; machine.Grades = default; machine.Pieces = [];
+            if (machine.Crew is { } crew) {
+                foreach (var piece in crew.Landed.SelectMany(stem => stem.Pieces)) Return(piece.Volume, piece.Grades.Total.Value, piece.Grades, StackAt(machine.Destination));
+                crew.Landed.Clear();
+            }
             if (home == null) {
                 Machines.Remove(machine);
                 Controllers?.Forget(machine.Kind == ForestMachineKind.Harvester ? "processor" : "forwarder", (ulong)machine.Id);

@@ -655,11 +655,14 @@ public sealed class TrafficCoordinationTests
         var json = JsonNode.Parse(original.ToArray())!;
         json["version"] = version;
         json["runtimeRulesVersion"] = rules;
+        (json["checkpoint"]!["tuning"]!["SkidderCapacity"], json["checkpoint"]!["tuning"]!["SkidderHourCost"]) = (2.5, .1);
         MemoryStream Read() => new(Encoding.UTF8.GetBytes(json.ToJsonString()));
         using var snapshot = Read();
         var save = WorldSaveSerializer.Read(snapshot);
         Assert.Equal(21, save.Version);
         Assert.Equal(WorldSaveData.CurrentRuntimeRulesVersion, save.RuntimeRulesVersion);
+        var tuning = GameTuning.FromOverrides(save.Checkpoint.Tuning);
+        Assert.Equal((7, .15), (tuning[Tune.SkidderCapacity], tuning[Tune.SkidderHourCost]));
         json["checkpoint"] = null;
         using var journal = Read();
         Assert.Throws<NotSupportedException>(() => WorldSaveSerializer.Read(journal));

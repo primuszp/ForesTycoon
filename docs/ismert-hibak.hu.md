@@ -14,6 +14,10 @@ A lista 2027. január 1-jén frissült. Ide kerül minden feltárt, de még ki n
 
 - **Sematikus gém.** Ha a rönk a teleszkópos kinyúlással sem érhető el, a daru a modell helyett a sematikus (narancs-szürke) gémre vált (`ForestMachineRenderer.DrawCraneTransfer`, `ForwarderCraneRig.Telescope`).
 
+### Közúti forgalom
+
+- **Kiforduló kamion és várakozó autó.** A malomból induláskor kiforduló tehergépkocsi hozzáérhet az út szélén álló szolgálati autóhoz. A `--mixed-traffic-estate` próba 10 800 lépésében öt járműpárnál, összesen 51 lépésen át fordult elő, ezért a próba hibával áll le.
+
 ### Látványgépek
 
 - **Üzemudvar.** A rönkrakodó és a targonca helye az üzemhez képest rögzített; szomszédos fába vagy épületbe belelóghatnak, és lejtős telken is vízszintesen állnak. Nem mozognak.

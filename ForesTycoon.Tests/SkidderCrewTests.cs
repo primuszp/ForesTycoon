@@ -473,8 +473,11 @@ public sealed class SkidderCrewTests
         Assert.True(Send(s, Stand[4]), s.Logistics.Status);
         var seen = new HashSet<(SkidderPhase, CrewTask, CrewTask, CrewTask)>();
         int saves = 0;
+        var due = new Queue<(int Step, string Saved, object Moment)>();
         for (int i = 0; i < 2400 * 30; i++) {
             Step(s);
+            // The world that was never interrupted is the measure.
+            if (due.TryPeek(out var next) && next.Step == i) { Assert.True(Saved(s) == next.Saved, $"{next.Moment}"); due.Dequeue(); }
             var now = (s.Crew.Phase, s.Crew.Faller.Task, s.Crew.Choker.Task, s.Crew.Bucker.Task);
             if (i % 40 != 0 || !seen.Add(now)) continue;
             saves++;
@@ -484,12 +487,8 @@ public sealed class SkidderCrewTests
             copy.Map.RestoreSkidTrails(s.Map.CaptureSkidTrails());
             copy.Logistics.Restore(JsonSerializer.Deserialize<LogisticsCheckpoint>(Saved(s)));
             var twin = copy with { Skidder = copy.Logistics.Machines[0] };
-            var other = Build(trail: true);
-            other.Forest.Restore(s.Forest.Capture()); other.Map.RestoreSkidTrails(s.Map.CaptureSkidTrails());
-            other.Logistics.Restore(s.Logistics.Capture());
-            var reference = other with { Skidder = other.Logistics.Machines[0] };
-            for (int k = 0; k < 20 * 30; k++) { Step(twin); Step(reference); }
-            Assert.True(Saved(reference) == Saved(twin), $"{now}");
+            for (int k = 0; k < 20 * 30; k++) Step(twin);
+            due.Enqueue((i + 20 * 30, Saved(twin), now));
         }
         Assert.True(saves > 15, $"{saves} different moments");
         Assert.Contains(seen, x => x.Item1 == SkidderPhase.Unhook);
@@ -593,6 +592,80 @@ public sealed class SkidderCrewTests
         foreach (var stem in s.Crew.Choked)
             SimulationWork.Complete(s.Forest.ExtractTimberWork(stem.Tile, 1000, new WorkResult<float>(), target: stem.Id));
         Assert.True(RunUntil(s, 900, () => s.Skidder.Cargo > 1), Where(s));
+    }
+
+    [Fact]
+    public void FastForwardBringsTheSameWood()
+    {
+        double[] landed = [0, 0];
+        for (int run = 0; run < 2; run++) {
+            var s = Build(trail: true);
+            Assert.True(Send(s, Stand[4]), s.Logistics.Status);
+            double wood = AllWood(s), step = run == 0 ? 1d / 30 : 48d / 30;
+            for (double t = 0; t < 9000 && (s.Skidder.Working || !s.Skidder.AtHome); t += step) { s.Logistics.Update(step); s.Vehicles.Update(step); }
+            Assert.True(s.Skidder.AtHome && !s.Skidder.Working, Where(s));
+            landed[run] = s.Logistics.Stacks.Sum(x => x.StoredVolume);
+            Assert.InRange(landed[run] - wood, -.1, .1);
+        }
+        Assert.Equal(landed[0], landed[1], 1);
+    }
+
+    [Fact]
+    public void AStandThatBecomesARoadIsGivenUpForAnother()
+    {
+        int[] large = [.. from u in Enumerable.Range(9, 5) from v in Enumerable.Range(10, 5) select Tile(u, v)];
+        var s = Build(trail: true, stand: large);
+        Assert.True(Send(s, Tile(11, 12)), s.Logistics.Status);
+        int[] way = [.. Enumerable.Range(Road, 8).Select(v => Tile(11, v))];
+        Assert.True(RunUntil(s, 6000, () => s.Crew.Phase == SkidderPhase.Unhook && s.Crew.Stand == way[^1] && !way.Any(t => !s.Map.IsRoadTile(t) && s.Map.HasMobileObject(t))), Where(s));
+        s.Map.BuildRoadTilePath(way[0], way[^1], RoadPaving.Macadam);
+        Assert.True(s.Map.IsRoadTile(s.Crew.Stand) && s.Logistics.Volume(s.Site) > 20, Where(s));
+        Assert.True(RunUntil(s, 20000, () => s.Skidder.AtHome && !s.Skidder.Working), Where(s));
+        Assert.Equal(0, s.Logistics.Sites.Sum(x => (double)s.Logistics.Volume(x)), 1);
+    }
+
+    [Fact]
+    public void NobodyWorksAcrossTheWater()
+    {
+        int[] far = [.. from u in Enumerable.Range(10, 3) from v in Enumerable.Range(14, 3) select Tile(u, v)];
+        var s = Build(trail: false, stand: far);
+        s.Map.MarkSkidTrailPath(Tile(11, Road), Tile(11, 11));
+        Assert.True(Plan(s, far[4]).Problem == null);
+        s.Map.Restore(s.Map.Capture() with { StandingWater = [.. Enumerable.Range(0, Side).Select(u => Tile(u, 12))] });
+        Assert.False(s.Map.IsDryForestFloor(Tile(11, 12)));
+        Assert.False(Send(s, far[4]));
+        Assert.Contains("nem lehet nyomot nyitni", s.Logistics.Status);
+    }
+
+    [Fact]
+    public void ASkidderWhoseGroundIsClearedAwayLeavesItsWoodOnceOnly()
+    {
+        var s = Build(trail: true);
+        Assert.True(Send(s, Stand[4]), s.Logistics.Status);
+        double wood = AllWood(s);
+        // Under way with a load while the bucker still has stems of the one before.
+        Assert.True(RunUntil(s, 3000, () => s.Skidder.State == ForestMachineState.Driving && s.Skidder.Cargo > 0 && s.Skidder.PathPosition > 1 && s.Map.IsSkidTrail(s.Skidder.Tile) && !Stand.Contains(s.Skidder.Tile)), Where(s));
+        int under = s.Skidder.Tile;
+        Assert.True(s.Map.RemoveSkidTrail(under));
+        SimulationWork.Complete(s.Logistics.DemolishWork(new([], [], [], [under], [], [], [], [], [], [], 0, 0, 0), s.Skidder.Destination));
+        Assert.True(s.Skidder.AtHome && s.Skidder.Pieces.Length == 0 && s.Crew.Landed.Count == 0, Where(s));
+        Assert.InRange(AllWood(s) - wood, -.1, .1);
+        s.Map.MarkSkidTrailPath(Tile(11, Road), Tile(11, 12));
+        Assert.True(Send(s, Stand[4]), s.Logistics.Status);
+        Assert.True(RunUntil(s, 9000, () => s.Skidder.AtHome && !s.Skidder.Working), Where(s));
+        Assert.InRange(AllWood(s) - wood, -.1, .1);
+    }
+
+    [Fact]
+    public void ACrewCutOffFromItsStandStillGoesHome()
+    {
+        var s = Build(trail: true);
+        Assert.True(Send(s, Stand[4]), s.Logistics.Status);
+        Assert.True(RunUntil(s, 200, () => s.Map.IsRoadTile(s.Skidder.Tile)), Where(s));
+        Assert.True(s.Map.RemoveSkidTrail(Tile(11, 7)));
+        Assert.True(RunUntil(s, 200, () => s.Skidder.PathBlocked), Where(s));
+        s.Logistics.SendHome(s.Skidder);
+        Assert.True(RunUntil(s, 300, () => s.Skidder.AtHome), Where(s));
     }
 
     [Fact]

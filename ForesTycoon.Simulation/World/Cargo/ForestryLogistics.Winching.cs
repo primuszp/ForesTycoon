@@ -319,8 +319,15 @@ partial class ForestryLogistics
     {
         var crew = machine.Crew; var path = new WorkResult<int[]>();
         if (AwaitsTrail(machine) && (machine.WorkTime -= dt) > 0) yield break;
+        bool aboard = crew.Faller.Task == CrewTask.Aboard && crew.Choker.Task == CrewTask.Aboard;
+        // A road was built over the stand: the people come back and it looks for another.
+        if (terrain.IsRoadTile(crew.Stand)) { crew.Phase = SkidderPhase.Finished; yield break; }
         foreach (int unit in FindPathWork(null, machine.Tile, t => t == crew.Stand, path, networkOnly: true, agent: machine)) yield return unit;
-        if (path.Value is not { } way) { machine.State = ForestMachineState.Parked; machine.PathBlocked = true; yield break; }
+        if (path.Value is not { } way) {
+            machine.State = ForestMachineState.Parked;
+            if (aboard && (machine.HomeRequested || crew.Next >= 0)) crew.Phase = SkidderPhase.Finished; else machine.PathBlocked = true;
+            yield break;
+        }
         int mouth = Array.FindLastIndex(way, terrain.IsRoadTile);
         // From its yard or from past the trail mouth it sets out only when no other skidder is in there: a loaded one has nowhere to give way.
         // Those that wait stand in line along the road, so the first in line goes first.
@@ -333,7 +340,7 @@ partial class ForestryLogistics
         }
         if (taken.Value) {
             machine.State = ForestMachineState.Parked;
-            if ((machine.HomeRequested || crew.Next >= 0) && crew.Faller.Task == CrewTask.Aboard && crew.Choker.Task == CrewTask.Aboard) crew.Phase = SkidderPhase.Finished;
+            if (aboard && (machine.HomeRequested || crew.Next >= 0)) crew.Phase = SkidderPhase.Finished;
             else machine.WorkTime = LookAgainSeconds;
             yield break;
         }
