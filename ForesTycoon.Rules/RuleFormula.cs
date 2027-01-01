@@ -619,10 +619,6 @@ public sealed class TreeColoursDefinition
     }
 }
 
-/// <summary>
-/// A world as authored in the editor: generated from a seed, then painted. The game builds new worlds from it;
-/// a running world keeps the map it was created with.
-/// </summary>
 /// <summary>What a career begins with: money in thousand forints, the vehicles of the first depot, and landings that have a loader.</summary>
 public sealed class CareerStart
 {
@@ -633,6 +629,10 @@ public sealed class CareerStart
     public double Timber { get; set; }
 }
 
+/// <summary>
+/// A world as authored in the editor: generated from a seed, then painted. The game builds new worlds from it;
+/// a running world keeps the map it was created with.
+/// </summary>
 public sealed class WorldScenario
 {
     /// <summary>Detached scene content without embedding an earlier world snapshot.</summary>

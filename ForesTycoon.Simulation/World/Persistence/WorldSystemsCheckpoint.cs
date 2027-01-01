@@ -63,7 +63,7 @@ namespace ForesTycoon
                 result.DockQueued = traffic.DockWait != null;
                 result.TrafficReason = traffic.DockWait;
                 result.TrafficWait = traffic.Wait;
-                result.BlockingVehicle = traffic.Blocker;
+                result.BlockingVehicle = result.Ahead = traffic.Blocker;
                 result.DetourCooldown = traffic.Cooldown;
                 result.RouteChanges = traffic.RouteChanges;
                 result.Passing = traffic.Passing;

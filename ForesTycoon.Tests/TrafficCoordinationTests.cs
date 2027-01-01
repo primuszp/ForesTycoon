@@ -656,6 +656,10 @@ public sealed class TrafficCoordinationTests
         json["version"] = version;
         json["runtimeRulesVersion"] = rules;
         (json["checkpoint"]!["tuning"]!["SkidderCapacity"], json["checkpoint"]!["tuning"]!["SkidderHourCost"]) = (2.5, .1);
+        // The prices of before the career; what the player set himself stays.
+        JsonNode Graph(string hook) => json["checkpoint"]!["behaviors"]!["graphs"]!.AsArray().Single(g => (string)g!["hook"]! == hook)!;
+        foreach (var (id, old) in new[] { ("n2", 2), ("n4", 8), ("n5", 4) }) Graph("industry.payout")["nodes"]!.AsArray().Single(n => (string)n!["id"]! == id)!["value"] = old;
+        (Graph("industry.purchaseCost")["output"], Graph("industry.purchaseCost")["nodes"]) = ("n0", JsonNode.Parse($$"""[{"id":"n0","name":"cargo.units","operation":{{(int)ForesTycoon.Rules.BehaviorOperation.Input}},"key":"cargo.units","x":0,"y":0}]"""));
         MemoryStream Read() => new(Encoding.UTF8.GetBytes(json.ToJsonString()));
         using var snapshot = Read();
         var save = WorldSaveSerializer.Read(snapshot);
@@ -663,6 +667,11 @@ public sealed class TrafficCoordinationTests
         Assert.Equal(WorldSaveData.CurrentRuntimeRulesVersion, save.RuntimeRulesVersion);
         var tuning = GameTuning.FromOverrides(save.Checkpoint.Tuning);
         Assert.Equal((7, .15), (tuning[Tune.SkidderCapacity], tuning[Tune.SkidderHourCost]));
+        using (var again = Read()) using (var loaded = new GameWorld(TerrainSettings.Default.WithNodeSize(17, 42), enableRendering: false)) {
+            loaded.Load(again);
+            Assert.Equal(400, loaded.Logistics.Gameplay.Evaluate("industry.payout", 1, 1, 0));
+            Assert.Equal(70, loaded.Logistics.Gameplay.Evaluate("industry.purchaseCost", 1, (int)IndustrySupply.Coal));
+        }
         json["checkpoint"] = null;
         using var journal = Read();
         Assert.Throws<NotSupportedException>(() => WorldSaveSerializer.Read(journal));

@@ -94,7 +94,7 @@ namespace ForesTycoon
                     m.Footprint != null && (m.Footprint.Length == 4 || Enum.IsDefined(m.Kind) && m.Footprint.Length == m.Kind.PlotSide() * m.Kind.PlotSide()) && Array.IndexOf(m.Footprint, m.TileId) >= 0, "sawmill footprint");
                 foreach (int id in m.Footprint) { yield return 1;
                     // Saves from when a plant could be built on a marked felling: its plot leaves the felling.
-                    if (used.Remove(id) && sites.Find(x => Array.IndexOf(x.Tiles, id) >= 0) is { Tiles.Length: > 1 } felling) felling.Tiles = Array.FindAll(felling.Tiles, t => t != id);
+                    if (used.Remove(id) && sites.Find(x => Array.IndexOf(x.Tiles, id) >= 0) is { } felling) felling.Tiles = Array.FindAll(felling.Tiles, t => t != id);
                     CheckpointGuard.Require(terrain.IsValidTileId(id) && terrain.IsBuildingTile(id) && footprints.Add(id) && !sites.Exists(x => Array.IndexOf(x.Tiles, id) >= 0), "sawmill tile"); }
                 int plot = (int)Math.Round(Math.Sqrt(m.Footprint.Length));
                 CheckpointGuard.Require(m.Front is >= 0 and <= 4, "plant front");
@@ -293,7 +293,8 @@ namespace ForesTycoon
                 s.FenceServicedAt.Keys.All(fenceServicedAt.ContainsKey), "fence service history");
             foreach (var site in sites)
                 CheckpointGuard.Require(site.CompartmentNumber == 0 || site.Tiles.All(id => CompartmentAt(id)?.Number == site.CompartmentNumber), "harvest compartment");
-            Sites.Clear(); Sites.AddRange(sites); Mills.Clear(); Mills.AddRange(mills); Status = s.Status;
+            foreach (var machine in machines) if (machine.Site?.Tiles.Length == 0) machine.Site = null;   // the plant took the whole felling
+            Sites.Clear(); Sites.AddRange(sites.Where(site => site.Tiles.Length > 0)); Mills.Clear(); Mills.AddRange(mills); Status = s.Status;
             Machines.Clear(); Machines.AddRange(machines); nextMachineId = s.NextMachineId;
             if (outdated.Count > 0) Status = $"{MachineName(outdated[0])} új munkarendet kapott: leteszi, ami nála van, és hazamegy. Ezután jelölt vágásba küldhető.";
             Depots.Clear(); Depots.AddRange(depots); Trucks.Clear(); Trucks.AddRange(trucks); nextTruckId = s.NextTruckId;

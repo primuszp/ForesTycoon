@@ -134,10 +134,10 @@ sealed partial class VehicleSystem
                 waiting.Add(p.Truck, p.First - p.At);
                 // A rig leaves its bay only when it can draw its trailer out as well.
                 double gate = p.At <= .01 && LeavesBay(p.Truck) && InsideBayLine(p.Gate) ? 0 : p.Gate;
-                Limit(p.Truck, gate - p.At, reason, p.Tile(p.First), blocker);
+                Limit(p.Truck, gate - p.At, reason, p.Tile(p.First), reason == RoomWait ? null : blocker, blocker);
             }
             else if (!p.Bay) claimedTo[p.Truck] = p.Clear - p.At;
-            if (p.Claimed && !p.Bay && p.Room < p.Last - BayLine) Limit(p.Truck, p.Room - p.At, FreeWay, p.Tile(p.Final), p.Beyond < 0 ? null : passages.Find(o => o != p && o.Claimed && o.Holds(p.Tile(p.Beyond)))?.Truck);
+            if (p.Claimed && !p.Bay && p.Room < p.Last - BayLine) Limit(p.Truck, p.Room - p.At, FreeWay, p.Tile(p.Final), ahead: p.Beyond < 0 ? null : passages.Find(o => o != p && o.Claimed && o.Holds(p.Tile(p.Beyond)))?.Truck);
             yield return passages.Count;
         }
         // A rig still standing in its bay makes room for the one working there or leaving the road.

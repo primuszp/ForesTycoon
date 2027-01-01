@@ -206,19 +206,31 @@ public partial class FleetTests
         Assert.True(source.Volume + s.Cargo.Delivered + (t.Vehicle?.CargoAmount ?? 0) > 2.9, $"{p.State} at {p.PathPosition:F2}, truck {t.Phase} {t.Vehicle?.RoutePosition:F2} {t.Vehicle?.TrafficReason}");
     }
 
+    [Fact]
+    public void AFinishedClearCutTakesAPlant()
+    {
+        var s = Build();
+        SimulationWork.Complete(s.Forest.ClearTerrainTilesWork(Stand));
+        Assert.True(s.Logistics.PlaceMill(Stand[0]), s.Logistics.Status);
+        Assert.Empty(s.Logistics.Sites);
+        s.Logistics.Restore(s.Logistics.Capture());
+    }
+
     // A plant on a marked felling once made a saved game that refused to load.
     [Fact]
     public void APlantKeepsOffAMarkedFellingAndASaveWithOneLoads()
     {
         var s = Build();
         var l = s.Logistics;
-        SimulationWork.Complete(s.Forest.ClearTerrainTilesWork(Stand));
         Assert.False(l.PlaceMill(Stand[0]));
         Assert.Contains("Kijelölt", l.Status);
         l.Sites[0].Tiles = [Mill, .. l.Sites[0].Tiles];
         l.Restore(l.Capture());
         Assert.Equal(Stand.Order(), l.Sites[0].Tiles.Order());
         Assert.NotNull(l.MillAt(Mill));
+        l.Sites[0].Tiles = [Mill];   // the whole felling lies under the plant
+        l.Restore(l.Capture());
+        Assert.Empty(l.Sites);
     }
 
     [Theory]

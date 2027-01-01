@@ -58,6 +58,36 @@ public sealed class DevelopmentTests
     }
 
     [Fact]
+    public void TheFirstYearOpensWithTheStartingMoney()
+    {
+        using var world = Estate();
+        double start = world.Balance;
+        Run(world, () => world.QueueBulldoze(At(4, 28), At(4, 28), BulldozeFilter.All));
+        Assert.True(world.Balance < start);
+        using var file = new MemoryStream();
+        world.Save(file); file.Position = 0;
+        Assert.Equal(start, WorldSaveSerializer.Read(file).Checkpoint.EstateYear.OpeningBalance);
+    }
+
+    // A new first hall is free and brings the rules' fleet; the foreign mill is the only buyer until the estate has its own sawmill.
+    [Fact]
+    public void ACareerKeepsItsLastHallAndTheForeignMill()
+    {
+        using var world = Estate();
+        var l = world.Logistics;
+        Assert.True(l.PlaceMill(At(5, 12)), l.Status);
+        foreach (int tile in new[] { l.Depots[0].TileId, l.Mills[0].TileId }) {
+            Run(world, () => world.QueueBulldoze(tile, tile, BulldozeFilter.All));
+            Assert.Contains("nem bonthatod le", l.Status);
+        }
+        Assert.Single(l.Depots); Assert.Single(l.Mills);
+        Assert.True(l.PlaceDepot(At(5, 20)), l.Status);
+        int first = l.Depots[0].TileId;
+        Run(world, () => world.QueueBulldoze(first, first, BulldozeFilter.All));
+        Assert.NotEqual(first, Assert.Single(l.Depots).TileId);
+    }
+
+    [Fact]
     public void OpeningNeedsTheParentTheDeedAndTheFee()
     {
         using var world = Estate();

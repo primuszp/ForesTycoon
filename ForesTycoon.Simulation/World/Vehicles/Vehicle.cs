@@ -13,9 +13,9 @@ namespace ForesTycoon
         internal IndustryFreight Freight;
         internal ulong? FreightNavigationVersion;
         internal GameplayProgram FreightRules;
-        /// <summary>A contract lorry on its way to a stand of a receiving lane, where it will load or unload.</summary>
         /// <summary>A freight lorry that has done its work at a plant's stand, like a log truck in its bay: until its way is clear it stands off the lane.</summary>
         internal bool LeavesStand => Freight is { Leg: FreightLeg.Leave } && SpecSource?.Terrain?.IsLaneTile(Route[0]) == true;
+        /// <summary>A contract lorry on its way to a stand of a receiving lane, where it will load or unload.</summary>
         internal bool HeadsForStand => Freight is { Leg: not FreightLeg.Leave } && SpecSource?.Terrain?.IsLaneTile(Route[^1]) == true;
         public Vehicle(int id, int[] route, double speedTilesPerSecond, float cargoCapacity = StandardCapacity,
             VehicleRoadRoute roadRoute = null, bool roadPhysics = true, bool stationary = false)
@@ -101,7 +101,7 @@ namespace ForesTycoon
         internal double DetourCooldown;
         internal int RouteChanges;
         internal PassingMove Passing;
-        internal int TrafficTile = -1, BlockingVehicle = -1;
+        internal int TrafficTile = -1, BlockingVehicle = -1, Ahead = -1;
         internal string TrafficReason;
         internal LeaderSample? Leader;
         internal (double Front, double Rear)? TrafficExtents;
@@ -132,8 +132,8 @@ namespace ForesTycoon
         {
             DepartureHeld = DockQueued && TrafficReason != null;
             TrafficLimit = double.PositiveInfinity;
-            (WaitsFor, WaitsInLine, HeldFor) = (BlockingVehicle, StandsInLine, TrafficReason);
-            TrafficTile = BlockingVehicle = -1;
+            (WaitsFor, WaitsInLine, HeldFor) = (Ahead, StandsInLine, TrafficReason);
+            TrafficTile = BlockingVehicle = Ahead = -1;
             TrafficReason = null;
             Leader = null;
             TrafficExtents = null;

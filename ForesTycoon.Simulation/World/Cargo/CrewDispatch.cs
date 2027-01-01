@@ -22,7 +22,7 @@ partial class ForestryLogistics
 
     /// <summary>A marked felling no machine works for: the estate offers it a crew. Beside a working processor only a skidder that stands free,
     /// for a felling out of that one's reach; further processors are sent from the fleet list.</summary>
-    internal bool AwaitsCrew(HarvestSite site) => (WorkingProcessor is not { } busy || FreeSkidder != null && !site.Tiles.Any(t => TilesApart(busy.Target.Tile, t) <= CrewLandingReach)) && !Machines.Exists(m => m.Skidder && m.Site == site) && site.Tiles.Any(t => DesignatedTimber(t) > 0);
+    internal bool AwaitsCrew(HarvestSite site) => InSeason(site) && (WorkingProcessor is not { } busy || FreeSkidder != null && !site.Tiles.Any(t => TilesApart(busy.Target.Tile, t) <= CrewLandingReach)) && !Machines.Exists(m => m.Skidder && m.Site == site) && site.Tiles.Any(t => DesignatedTimber(t) > 0);
 
     /// <summary>The crew went out while every truck was busy, and one stands free now: the same order sends it.</summary>
     internal bool LandingAwaitsTruck => AwaitsTruck(!Sites.Exists(AwaitsCrew));
@@ -36,8 +36,9 @@ partial class ForestryLogistics
     // A crew whose felling is out of season stands idle in it: it goes to a job whose season is on, and that felling waits for its own.
     private ForestMachine FreeSkidder => Machines.Find(m => m.Skidder && !m.Working && !m.HomeRequested && !m.Upkeep.Broken) ??
         Machines.Find(m => m.Skidder && !m.HomeRequested && !m.Upkeep.Broken && WaitsForSeason(m));
-    internal bool WaitsForSeason(ForestMachine machine) => Tuning[Tune.SeasonalForestry] >= .5 && machine.Site is { } site && !CampOpen(site) &&
+    internal bool WaitsForSeason(ForestMachine machine) => Tuning[Tune.SeasonalForestry] >= .5 && machine.Site is { } site && !InSeason(site) &&
         machine.Crew is { Phase: SkidderPhase.AwaitStems, NoTree: true, Next: < 0 };
+    private bool InSeason(HarvestSite site) => Tuning[Tune.SeasonalForestry] < .5 || new ForestWorkCalendar(forest.ForestYear).Allows(Gameplay, FellingSeason(site.Thinning));
     private ForestMachine FreeForwarder => FreeMachine(ForestMachineKind.Forwarder);
     /// <summary>The processor piles beside a trail, nothing clears the pile, and a forwarder stands free: the same order sends it.</summary>
     internal bool PileAwaitsForwarder => AwaitsForwarder(!Sites.Exists(AwaitsCrew));

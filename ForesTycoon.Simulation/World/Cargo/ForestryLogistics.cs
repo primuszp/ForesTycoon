@@ -283,6 +283,9 @@ namespace ForesTycoon
         {
             result.Value = false; if (side == 0) side = kind.PlotSide();
             var problem = new WorkResult<string>();
+            var finished = new List<HarvestSite>();
+            foreach (int unit in CollectOccupiedWork([], finished)) yield return unit;
+            foreach (var site in finished) Sites.Remove(site);
             foreach (int unit in CheckMillWork(id, kind, side, problem)) yield return unit;
             if (problem.Value != null) { Status = problem.Value; yield break; }
             terrain.TryGetBuildingFootprint(id, side, out var footprint, out var position);

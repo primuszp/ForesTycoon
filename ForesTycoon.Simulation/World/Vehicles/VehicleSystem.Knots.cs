@@ -3,7 +3,6 @@ namespace ForesTycoon;
 // Each rule of the road holds one truck for another. Together they can close a ring that none of them foresaw.
 internal sealed partial class VehicleSystem
 {
-    private const double KnotLook = 120;   // working seconds, half a minute of play
     private const string GateWait = "A telephely kijáratára vár", ExitWait = "A kijárat foglalt", RoomWait = "Nincs hely a kereszteződés után";
 
     /// <summary>Standing in line behind another: going on would mean driving through it, and would not open the ring.</summary>
@@ -22,14 +21,14 @@ internal sealed partial class VehicleSystem
                 v.SqueezeUntil = v.RoutePosition + KnotTiles;
                 v.SqueezePast.Add(Everyone);
             }
-            if (v.TrafficWait < KnotLook || v.WaitsInLine) continue;
+            if (v.TrafficWait < KnotSeconds || v.WaitsInLine) continue;
             int before = 0, steps = 0;
             var at = v;
             do {
                 at = Find(at.WaitsFor);
                 if (at != null && !at.WaitsInLine && at.Id < v.Id) before++;
-            } while (at != null && at != v && at.TrafficWait >= KnotLook && ++steps < vehicles.Count);
-            if (at != v || v.TrafficWait < KnotLook * (1 + before)) continue;
+            } while (at != null && at != v && at.TrafficWait >= KnotSeconds && ++steps < vehicles.Count);
+            if (at != v || v.TrafficWait < KnotSeconds * (1 + before)) continue;
             v.SqueezeUntil = v.RoutePosition + KnotTiles;
             do v.SqueezePast.Add((at = Find(at.WaitsFor)).Id); while (at != v);
         }

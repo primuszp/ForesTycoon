@@ -535,7 +535,7 @@ namespace ForesTycoon
             .Sum(m => m.Cargo + m.Source.Available(DestinationGrade(truck.Destination)));
 
         // Without a load to wait beside, it only stands in the way of one that has to get past.
-        private bool HoldsUp(Vehicle waiting) => Vehicles.Vehicles.Any(v => v.BlockingVehicle == waiting.Id && v.TrafficWait > VehicleSystem.KnotSeconds / 4);
+        private bool HoldsUp(Vehicle waiting) => Vehicles.Vehicles.Any(v => v.WaitsFor == waiting.Id && v.TrafficWait > VehicleSystem.KnotSeconds / 4);
 
         private bool SupplyApproaching(TimberStack source, int bay) =>
             Trucks.Exists(t => t.Target == source && t.Vehicle is { CargoAmount: > 0 } v && v.Route[^1] == bay) ||

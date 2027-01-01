@@ -914,8 +914,8 @@ namespace ForesTycoon
             if (world.Tuning[Tune.ForestWorkReach] > 0 && world.Career == null) return null;
             bool felled = l.Stacks.Exists(s => s.Volume > 1);
             string closed = !felled && ClosedSeason() is {} month ? $"A vágási idény zárva (nyitás: {month}). Addig építs utat, vagy telepíts erdőt." : null;
-            if (l.Mills.Count == 0) return "Építs fűrészmalmot út mellé: Épít · Ipari üzem.";
-            if (l.Depots.Count == 0) return "A gépeknek telephely kell út mellé: Épít · Telephely.";
+            if (l.Mills.Count == 0) return "Építs fűrészmalmot út mellé: Épít · Üzemek.";
+            if (l.Depots.Count == 0) return "A gépeknek telephely kell út mellé: Épít · Telephely és erdészet.";
             if (l.Sites.Exists(l.AwaitsCrew)) return "Indítsd el a munkát: Termel · Kitermelés · Brigád indítása.";
             if (l.PileAwaitsForwarder) return "Szabad kihordód van, az erdei rakás kihordásra vár: Termel · Kitermelés · Kihordó küldése.";
             if (l.LandingAwaitsTruck) return "Szabad teherautód van, a rakodón fa vár fuvarra: Termel · Kitermelés · Teherautó küldése.";

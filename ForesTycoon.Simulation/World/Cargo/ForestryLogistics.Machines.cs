@@ -463,7 +463,7 @@ namespace ForesTycoon
         private bool OutOfSeason(ForestMachine machine) =>
             Tuning[Tune.SeasonalForestry] >= .5 && machine.State == ForestMachineState.Parked && machine.Cargo <= .0001f &&
             Sites.TrueForAll(site => machine.Site != null && machine.Site != site ||
-                !new ForestWorkCalendar(forest.ForestYear).Allows(Gameplay, FellingSeason(site.Thinning)));
+                !InSeason(site));
         /// <param name="holdsWood">The carrier has wood to take now; with none it keeps waiting through a closed season.</param>
         private IEnumerable<int> BeingFedWork(TimberStack stack, WorkResult<bool> result, Dictionary<int, List<SupplyEdge>> index, bool holdsWood = false)
         {

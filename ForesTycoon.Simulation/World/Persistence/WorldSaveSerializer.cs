@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 
 namespace ForesTycoon
@@ -34,6 +35,17 @@ namespace ForesTycoon
                 if (save.RuntimeRulesVersion != "forestycoon-simulation/2026-12-31.1" && save.Checkpoint?.Tuning is { } tuning) {
                     if (tuning.GetValueOrDefault("SkidderCapacity") == 2.5) tuning.Remove("SkidderCapacity");
                     if (tuning.GetValueOrDefault("SkidderHourCost") == .1) tuning.Remove("SkidderHourCost");
+                }
+                // The plant prices of before the career, likewise.
+                if (save.Checkpoint?.Behaviors is { } behaviors) {
+                    var defaults = WorldBehaviorPolicy.DefaultDocument();
+                    void Renew(string hook, Func<BehaviorGraph, bool> old)
+                    {
+                        int at = behaviors.Graphs.FindIndex(g => g.Hook == hook && g.ObjectId == null && !g.Disabled && old(g));
+                        if (at >= 0) behaviors.Graphs[at] = defaults.Graphs.Find(g => g.Hook == hook && g.ObjectId == null);
+                    }
+                    Renew("industry.payout", g => g.Output == "n8" && g.Nodes.Where(n => n.Operation == BehaviorOperation.Constant).Select(n => n.Value).SequenceEqual([2, 8, 4]));
+                    Renew("industry.purchaseCost", g => g.Nodes.Count == 1 && g.Nodes[0].Key == "cargo.units");
                 }
                 save = new WorldSaveData {
                     Checkpoint = save.Checkpoint, Tick = save.Tick, Commands = save.Commands,

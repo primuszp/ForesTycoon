@@ -9,8 +9,11 @@ partial class SimulationWorld
 {
     internal CareerProgress Career { get => state.Career; private set => state.Career = value; }
 
-    internal void StartCareer(double funds) =>
+    internal void StartCareer(double funds)
+    {
         Career = new(funds, DevelopmentTree.Nodes.Where(n => n.Parent == null).Select(n => n.Id).ToHashSet(StringComparer.Ordinal));
+        estateYear = estateYear with { OpeningBalance = Balance };   // the starting money is not the first year's earning
+    }
 
     private void RestoreCareer(CareerCheckpoint saved)
     {

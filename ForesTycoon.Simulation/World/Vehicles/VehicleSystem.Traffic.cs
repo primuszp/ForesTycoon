@@ -288,7 +288,7 @@ sealed partial class VehicleSystem
                         double stop = a.Distance - BlockedLine(a, traffic[index], tile);
                         // Keeping clear of a turn here must not bring it to a stand in the junction it has claimed before this one.
                         if (claimedTo.TryGetValue(a.Truck, out double clear) && a.Distance - a.StopAt(false) >= clear - 1e-6) stop = Math.Max(stop, clear);
-                        Limit(a.Truck, stop, ExitWait, tile, Find(a.Truck.BlockingVehicle));
+                        Limit(a.Truck, stop, ExitWait, tile, ahead: Find(a.Truck.Ahead));
                     }
                     changed |= a.Truck.TrafficLimit < before;
                     yield return 1;
@@ -402,7 +402,9 @@ sealed partial class VehicleSystem
 
     private static bool ExitFree(Approach a) => !a.Truck.Broken && !a.Truck.RouteBlocked &&
         a.Truck.TrafficLimit >= a.Truck.RoutePosition + a.Distance + ExitLine(a.Truck) - 1e-6;   // as FindZone rounds
-    private static void Limit(Vehicle truck, double gap, string reason, int tile, Vehicle blocker = null)
+    /// <param name="blocker">The truck in the way; one that stands there long enough is driven round.</param>
+    /// <param name="ahead">The truck it waits for in line, when that one is not in the way itself.</param>
+    private static void Limit(Vehicle truck, double gap, string reason, int tile, Vehicle blocker = null, Vehicle ahead = null)
     {
         if (!InLine(reason) && SqueezesPast(truck, blocker)) return;
         if (truck.SqueezePast.Contains(Everyone) && Squeezes(truck.RoutePosition, truck.SqueezeUntil) && IsCourtesy(reason)) return;
@@ -417,5 +419,6 @@ sealed partial class VehicleSystem
         truck.TrafficReason = reason;
         truck.TrafficTile = tile;
         truck.BlockingVehicle = blocker?.Id ?? -1;
+        truck.Ahead = (ahead ?? blocker)?.Id ?? -1;
     }
 }

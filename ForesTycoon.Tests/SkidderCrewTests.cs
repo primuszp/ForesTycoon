@@ -352,6 +352,11 @@ public sealed class SkidderCrewTests
         Assert.Equal(CrewTask.Idle, s.Crew.Faller.Task);
         Assert.True(s.Skidder.Working);
         Assert.Equal("Idényen kívül szünetel", s.Logistics.SkidderWait(s.Skidder));
+
+        // Another felling, closed for the season as well, does not take it away: it would go to and fro between the two.
+        s.Logistics.Sites.Add(new HarvestSite { Tiles = [.. s.Site.Tiles[..2]], InitialVolume = 1 });
+        s.Site.Tiles = s.Site.Tiles[2..];
+        Assert.False(s.Logistics.AwaitsCrew(s.Logistics.Sites[1]));
     }
 
     private static double AllWood(Scene s) => s.Logistics.Sites.Sum(site => (double)s.Logistics.Volume(site)) + s.Skidder.Cargo

@@ -12,8 +12,8 @@ sealed partial class VehicleSystem
     /// <summary>Where the fire engines and foresters' cars on the road are, in metres.</summary>
     internal Func<IEnumerable<PlanPoint>> ServiceCars;
 
-    /// <summary>Lateral distance, in metres, at which a truck and a machine touch, with a hand's breadth to spare.</summary>
     internal const double BodyPass = 2.75;   // metres between the centre lines of a machine and a truck side by side, one of them standing
+    /// <summary>Lateral distance, in metres, at which a truck and a machine touch, with a hand's breadth to spare.</summary>
     internal const double MachineWidth = 3.3; // metres, including clearance
     /// <summary>A truck stops this far from the point where it would touch a machine.</summary>
     private const double MachineGap = .7;
