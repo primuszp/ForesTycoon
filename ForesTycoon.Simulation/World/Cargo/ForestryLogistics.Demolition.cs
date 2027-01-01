@@ -45,7 +45,7 @@ internal sealed partial class ForestryLogistics
         var lots = gone.Where(d => d.Hall != null && !gone.Contains(d.Hall)).ToArray();
         int moving = lots.Sum(Kept);
         if (moving == 0) return null;
-        int room = Depots.Where(d => d.Hall == null && !gone.Contains(d)).Sum(hall => {
+        int room = Depots.Where(d => Mine(d.Estate) && d.Hall == null && !gone.Contains(d)).Sum(hall => {
             var left = lots.Where(d => d.Hall == hall).ToArray();
             return Math.Max(0, Places(hall) - left.Length * Depot.Places - (Occupied(hall) - left.Sum(Kept)));
         });
@@ -64,7 +64,7 @@ internal sealed partial class ForestryLogistics
         {
             if (volume <= 0) return;
             var stack = preferred != null && Stacks.Contains(preferred) ? preferred : landing < 0 ? null : StackAt(landing);
-            if (stack == null && landing >= 0) Stacks.Add(stack = new TimberStack { Id = nextStackId++, Tile = landing });
+            if (stack == null && landing >= 0) Stacks.Add(stack = new TimberStack { Id = nextStackId++, Tile = landing, Estate = Acting.Number });
             stack?.Add(volume, value, grades);
         }
         foreach (var stack in stacks) Return(stack.Volume, stack.Value, stack.Grades, null);
@@ -146,7 +146,7 @@ internal sealed partial class ForestryLogistics
         }
         InvalidateOrderPreviews();
 
-        Depot Nearest(Depot old) => Depots.OrderBy(d => FreePlaces(d.Site) == 0 || Kept(d) >= Depot.Places).ThenBy(d => (d.Position - old.Position).LengthSquared).FirstOrDefault();
+        Depot Nearest(Depot old) => Depots.Where(d => d.Estate == old.Estate).OrderBy(d => FreePlaces(d.Site) == 0 || Kept(d) >= Depot.Places).ThenBy(d => (d.Position - old.Position).LengthSquared).FirstOrDefault();
         bool Stranded(Vehicle v) => v.Route.Any(t => !terrain.IsNetworkTile(t)) &&
             v.Route[Math.Clamp((int)Math.Round(VehicleRoadRoute.Directed(v.RoutePosition, v.Route.Length - 1, out _)), 0, v.Route.Length - 1)] is var tile && !terrain.IsNetworkTile(tile);
     }

@@ -4,7 +4,9 @@ namespace ForesTycoon
 {
     static class WorldCommandFactory
     {
-        public static IWorldCommand Create(WorldCommandRecord record) => record.Kind switch
+        public static IWorldCommand Create(WorldCommandRecord record) => record.Estate == 0 ? CreateOrder(record) : new EstateOrder(CreateOrder(record), record.Estate);
+
+        private static IWorldCommand CreateOrder(WorldCommandRecord record) => record.Kind switch
         {
             WorldCommandKind.TrafficPassage => new TrafficPassageCommand(System.Text.Json.JsonSerializer.Deserialize<TrafficPassage>(record.RuleJson)),
             WorldCommandKind.SetRuleProject => new SetRuleProjectCommand(RuleProject.FromJson(record.RuleJson)),

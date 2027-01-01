@@ -54,6 +54,7 @@ namespace ForesTycoon
         internal int TileId;
         internal int[] Footprint;
         internal Vector3 Position;
+        internal int Estate;
         internal DepotMove Move, PreviousMove;
         internal readonly Presented<DepotMove> ShownMove = new();
 
@@ -102,6 +103,7 @@ namespace ForesTycoon
     {
         internal int Id;
         internal Depot Home;
+        internal int Estate => Home?.Estate ?? 0;
         internal TruckKind Kind;
         /// <summary>A truck without a crane of its own: cheaper, but it needs a loader at the landing.</summary>
         internal bool Craneless { get => Kind is TruckKind.Semi or TruckKind.Old; set => Kind = value ? TruckKind.Semi : TruckKind.Crane; }
@@ -194,7 +196,7 @@ namespace ForesTycoon
             (Lots(hall) < Depot.MaxLots ? "Építs parkolót a csarnok mellé, vagy új telephelyet." : "Építs új telephelyet.");
 
         /// <summary>The hall beside this lot that can still take one, or null.</summary>
-        internal Depot HallBeside(int[] lot) => Depots.Find(d => d.Hall == null && Lots(d) < Depot.MaxLots && Beside(d, lot));
+        internal Depot HallBeside(int[] lot) => Depots.Find(d => Mine(d.Estate) && d.Hall == null && Lots(d) < Depot.MaxLots && Beside(d, lot));
         private bool Beside(Depot hall, int[] lot)
         {
             Span<int> next = stackalloc int[4];
@@ -249,7 +251,7 @@ namespace ForesTycoon
             }
             var hall = lot ? HallBeside(footprint) : null;
             if (lot && hall == null) {
-                site.Value = new(Depots.Exists(d => d.Hall == null && Beside(d, footprint))
+                site.Value = new(Depots.Exists(d => Mine(d.Estate) && d.Hall == null && Beside(d, footprint))
                     ? $"Ennek a csarnoknak már {Depot.MaxLots} parkolója van. Több járműhöz építs új telephelyet." : "A parkolónak közvetlenül egy csarnok mellé kell kerülnie."); yield break;
             }
             bool trees = false, harvest = false;
@@ -266,7 +268,7 @@ namespace ForesTycoon
                 if (harvest) break;
             }
             var inputs = new LogisticsInputs(SiteForest: trees ? 1 : 0, SiteHarvest: harvest ? 1 : 0,
-                SiteRoadAccess: terrain.FindRoadDocks(footprint).Count > 0 ? 1 : 0, DepotCount: Depots.Count(d => d.Hall == null));
+                SiteRoadAccess: terrain.FindRoadDocks(footprint).Count > 0 ? 1 : 0, DepotCount: Depots.Count(d => Mine(d.Estate) && d.Hall == null));
             bool allowed = rules.Evaluate(Behaviors, "depot.allow", "depot", (ulong)id, inputs) >= .5;
             site.Value = new(allowed ? null : inputs.SiteRoadAccess < .5 ? lot ? "A parkolónak közvetlenül út mellé is kell kerülnie." : "A telephelynek közvetlenül út mellé kell kerülnie."
                 : harvest ? "Kijelölt kitermelési területre nem épülhet telephely." : trees ? "Erdővel borított helyre nem épülhet telephely."
@@ -288,7 +290,7 @@ namespace ForesTycoon
             int processors = lot ? 0 : Count("depot.processors"), forwarders = lot ? 0 : Count("depot.forwarders"), trucks = lot ? 0 : Count("depot.trucks");
             yield return 1;
             if (trees) foreach (int unit in forest.ClearTerrainTilesWork(footprint)) yield return unit;
-            var depot = new Depot { TileId = id, Footprint = footprint, Position = site.Value.Position, Hall = site.Value.Hall, Front = terrain.FrontSide(footprint, front is >= 1 and <= 4 ? front : 0) + 1 };
+            var depot = new Depot { Estate = Acting.Number, TileId = id, Footprint = footprint, Position = site.Value.Position, Hall = site.Value.Hall, Front = terrain.FrontSide(footprint, front is >= 1 and <= 4 ? front : 0) + 1 };
             Depots.Add(depot); SetGates(depot); terrain.SetBuildingFootprint(footprint); yield return 1;
             if (!lot && StartingFleet is { } fleet) {
                 StartingFleet = null; processors = forwarders = trucks = 0;
@@ -361,7 +363,7 @@ namespace ForesTycoon
         {
             truck.DeliveredOnOrder = 0; truck.Dispatched = false;
             truck.Source = source; truck.Destination = destination; truck.Target = mill ? null : StackAt(destination); truck.HomeRequested = false;
-            if (truck.Target == null && !mill) { truck.Target = new TimberStack { Id = nextStackId++, Tile = destination }; Stacks.Add(truck.Target); InvalidateOrderPreviews(); }
+            if (truck.Target == null && !mill) { truck.Target = new TimberStack { Id = nextStackId++, Tile = destination, Estate = Acting.Number }; Stacks.Add(truck.Target); InvalidateOrderPreviews(); }
             if (approach.Length >= 2) {
                 foreach (int unit in TransitWork(truck, approach, TruckPhase.ToWork)) yield return unit;
             } else foreach (int unit in StartShuttleWork(truck, route)) yield return unit;
@@ -435,6 +437,7 @@ namespace ForesTycoon
             foreach (var truck in Trucks)
             {
                 yield return 1;
+                Act(truck.Estate);
                 truck.Control = Controllers?.Step("truck", (ulong)truck.Id, new(seconds, truck.Vehicle?.CargoAmount ?? 0,
                     TruckState(truck), truck.OnHaul, truck.Upkeep.Broken)) ?? BehaviorAction.Autonomous;
                 if (rules.Evaluate(Behaviors, "control.home", "truck", (ulong)truck.Id, TruckInputs(truck, seconds)) >= .5) SendHome(truck);

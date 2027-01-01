@@ -148,7 +148,7 @@ partial class ForestryLogistics
         // Stems trail behind in line only after a straight run along the road: right at the trail mouth they would lie across it.
         double Reached(int tile) => Distance(tile) + (stems ? Math.Max(0, 3.2 * TileMetres - Distance(tile)) * 4 : 0);
         var path = new WorkResult<int[]>();
-        foreach (var stack in Stacks.Where(s => !closed(s.Tile) && Distance(s.Tile) <= reach && IsRoadLanding(s.Tile)).OrderBy(s => Reached(s.Tile))) {
+        foreach (var stack in Stacks.Where(s => Mine(s.Estate) && !closed(s.Tile) && Distance(s.Tile) <= reach && IsRoadLanding(s.Tile)).OrderBy(s => Reached(s.Tile))) {
             foreach (int unit in FindPathWork(null, junction, DestinationDocks(stack.Tile).Contains, path, networkOnly: true)) yield return unit;
             if (path.Value != null) { result.Value = (stack.Tile, false); yield break; }
         }
@@ -192,7 +192,7 @@ partial class ForestryLogistics
     /// <summary>Where a skidder sent to <paramref name="tile"/> would work and put its wood. It changes nothing.</summary>
     internal IEnumerable<int> PlanSkidderWork(ForestMachine machine, int tile, WorkResult<SkidderPlan> result)
     {
-        var site = SiteAt(tile) ?? (CompartmentAt(tile) is { } parcel ? Sites.Find(s => s.CompartmentNumber == parcel.Number) : null);
+        var site = OwnSiteAt(tile) ?? (CompartmentAt(tile) is { } parcel ? OwnSites.FirstOrDefault(s => s.CompartmentNumber == parcel.Number) : null);
         var timber = new List<StandTimber>();
         if (site != null) foreach (int unit in StandTimberWork(site, timber)) yield return unit;
         if (timber.Count == 0) { result.Value = new(site != null && Volume(site) > .001f ? "Ezt az erdőrészt innen még nem éri el az erdőművelés." : MarkFirst); yield break; }

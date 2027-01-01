@@ -13,7 +13,9 @@ internal sealed record TrafficPassage(int TileId, TrafficVehicleKind Kind, int V
     }
 }
 
-internal sealed record RoadMaintenanceState(double Traffic, double Year);
+/// <param name="Estate">Who ordered the upkeep and pays for it.</param>
+internal sealed record RoadMaintenanceState(double Traffic, double Year,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)] int Estate = 0);
 
 partial class SimulationWorld
 {
@@ -31,14 +33,18 @@ partial class SimulationWorld
         double year = forest.ForestYear;
         var policy = behaviorPolicy.Gameplay;
         double traffic = policy.Evaluate("road.recentTraffic", state.Traffic, Math.Max(0, year - state.Year), passage.Fill);
-        roadMaintenance[tile] = new(traffic, year);
+        roadMaintenance[tile] = state with { Traffic = traffic, Year = year };
         float condition = map.GetRoadCondition(tile);
         float damage = 1 - condition;
         if (!TerrainMap.NeedsRepair(condition, Tuning[Tune.MinimumServiceCondition]) || policy.Evaluate("road.maintain", damage, traffic, Environment.LiquidRainAt(tile)) < .5) return;
         double cost = RoadTileRepairCost(tile, damage);
-        if (!Fundable(cost)) return;
+        int outside = Logistics.Acting.Number;
+        Logistics.Act(state.Estate);
+        bool paid = Fundable(cost);
+        if (paid) Expenses += cost;
+        Logistics.Act(outside);
+        if (!paid) return;
         map.SetRoadCondition(tile, 1);
-        Expenses += cost;
         RoadMaintained?.Invoke(tile, cost);
     }
 

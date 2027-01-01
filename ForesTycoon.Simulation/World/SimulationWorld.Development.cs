@@ -7,12 +7,12 @@ namespace ForesTycoon;
 /// <summary>The career: what the estate may already buy and build. Without one (free play, older saves) everything is open.</summary>
 partial class SimulationWorld
 {
-    internal CareerProgress Career { get => state.Career; private set => state.Career = value; }
+    internal CareerProgress Career { get => Logistics?.Acting.Career; private set => Logistics.Acting.Career = value; }
 
     internal void StartCareer(double funds)
     {
         Career = new(funds, DevelopmentTree.Nodes.Where(n => n.Parent == null).Select(n => n.Id).ToHashSet(StringComparer.Ordinal));
-        estateYear = estateYear with { OpeningBalance = Balance };   // the starting money is not the first year's earning
+        if (Logistics.Acting.Number == 0) estateYear = estateYear with { OpeningBalance = Balance };   // the starting money is not the first year's earning
     }
 
     private void RestoreCareer(CareerCheckpoint saved)
@@ -35,8 +35,8 @@ partial class SimulationWorld
     internal double DeedValue(DevelopmentNode node) => node.Deed switch {
         DevelopmentDeed.Delivered => DeliveredTimber,
         DevelopmentDeed.Planted => (Career?.PlantedTiles ?? 0) * TileArea / 10000,
-        DevelopmentDeed.Sawn => Logistics.Mills.Where(m => m.Kind == ForestIndustry.Sawmill).Sum(m => m.Shipped) + (Career?.Sawn ?? 0),
-        DevelopmentDeed.Paper => Logistics.Mills.Where(m => m.Kind == ForestIndustry.PaperMill).Sum(m => m.Shipped) + (Career?.Paper ?? 0),
+        DevelopmentDeed.Sawn => Logistics.Mills.Where(m => m.Kind == ForestIndustry.Sawmill && m.Estate == Logistics.Acting.Number).Sum(m => m.Shipped) + (Career?.Sawn ?? 0),
+        DevelopmentDeed.Paper => Logistics.Mills.Where(m => m.Kind == ForestIndustry.PaperMill && m.Estate == Logistics.Acting.Number).Sum(m => m.Shipped) + (Career?.Paper ?? 0),
         _ => 0 };
 
     /// <summary>Ready: only the fee is missing.</summary>
@@ -70,7 +70,7 @@ partial class SimulationWorld
         if (order.Kind == WorldCommandKind.PlaceSawmill) return "Üzemet csak saját beruházásként építhetsz: Épít · Üzemek.";
         return Locked(order.Kind switch {
             WorldCommandKind.BuyFleetVehicle => DevelopmentTree.For((FleetVehicleType)order.B),
-            WorldCommandKind.PlaceDepot => Logistics.Depots.Count > 0 ? DevelopmentTree.SecondDepot : null,
+            WorldCommandKind.PlaceDepot => Logistics.Depots.Exists(d => d.Estate == Logistics.Acting.Number) ? DevelopmentTree.SecondDepot : null,
             WorldCommandKind.PlaceParking or WorldCommandKind.BuildLandingSiding => DevelopmentTree.Yard,
             WorldCommandKind.PassingPlace => order.Flag ? null : DevelopmentTree.Yard,
             WorldCommandKind.RoadPath => order.Flag ? null : DevelopmentTree.For((RoadPaving)order.C),

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace ForesTycoon;
 
@@ -193,7 +194,7 @@ internal sealed partial class ForestryLogistics
             yield return 1;
         }
         var starts = new HashSet<int>();
-        foreach (var depot in Depots) {
+        foreach (var depot in Depots.Where(d => Mine(d.Estate))) {
             foreach (int start in terrain.FindRoadDocks(depot.Footprint))
                 if (Allowed(start)) starts.Add(start);
             yield return 1;
@@ -204,7 +205,7 @@ internal sealed partial class ForestryLogistics
         var route = new WorkResult<(int[] Path, float Cost)>();
         float Cost(int a, int b, float cost) => Allowed(b) ? RouteCost("truck", -1, units, units, a, b, cost) : float.PositiveInfinity;
         if (plant != null) {
-            var stocked = Mills.FindAll(m => (export ? m.Buys == plant.Kind : m.Product == cargo) && m.SourceStock >= units);
+            var stocked = Mills.FindAll(m => Mine(m.Estate) && (export ? m.Buys == plant.Kind : m.Product == cargo) && m.SourceStock >= units);
             var loading = new HashSet<int>();
             foreach (var source in stocked) {
                 foreach (int dock in terrain.FindNetworkDocks(source.Footprint)) if (Allowed(dock)) loading.Add(dock);

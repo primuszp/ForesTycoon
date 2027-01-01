@@ -82,7 +82,7 @@ partial class SimulationWorld
         if (plan.Empty) { Logistics.Status = "A kijelölésen nincs mit lebontani."; yield break; }
         if (plan.Roads.Any(BlocksPassingPlaceEdit)) { Logistics.Status = "A kitérő foglalt."; yield break; }
         // The first hall is free and brings the starting fleet; the foreign mill cannot be founded again.
-        if (Career != null && plan.Depots.Any() && Logistics.Depots.All(d => d.Hall != null || plan.Depots.Contains(d))) { Logistics.Status = "Az utolsó telephelyedet nem bonthatod le. Előbb építs másikat."; yield break; }
+        if (Career != null && plan.Depots.Any() && Logistics.Depots.All(d => d.Estate != Logistics.Acting.Number || d.Hall != null || plan.Depots.Contains(d))) { Logistics.Status = "Az utolsó telephelyedet nem bonthatod le. Előbb építs másikat."; yield break; }
         if (Career != null && plan.Mills.Any(m => m.Kind == ForestIndustry.EstateSawmill)) { Logistics.Status = "Ez az idegen fűrészmalom nem a tiéd, nem bonthatod le."; yield break; }
         if (Logistics.DepotsInUse(plan.Depots) is { } inUse) { Logistics.Status = inUse; yield break; }
         if (!CanAfford(plan.Cost)) { Logistics.Status = Economy.NoFunds; yield break; }

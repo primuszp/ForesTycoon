@@ -15,6 +15,8 @@ namespace ForesTycoon
         internal double ExtractedVolume;
         internal int CompartmentNumber;
         internal int Food;
+        /// <summary>The estate that fells here.</summary>
+        internal int Estate;
         internal long LastFedDay = -1;
     }
     internal sealed partial class Sawmill
@@ -32,6 +34,8 @@ namespace ForesTycoon
         internal float LogDiameter;
         /// <summary>Received since the estate year opened: above the yearly demand the price falls.</summary>
         internal double YearReceived;
+        /// <summary>The estate that built it; a mill that only buys belongs to nobody.</summary>
+        internal int Estate;
     }
     internal sealed partial class ForestryLogistics
     {
@@ -44,8 +48,8 @@ namespace ForesTycoon
         internal readonly List<HarvestSite> Sites=new();
         internal readonly List<Sawmill> Mills=new();
         internal ForestSystem Forest => forest;
-        internal string Status="Jelölj ki kitermelési területet, és helyezz el egy fűrészmalmot.";
         internal ForestryLogistics(TerrainMap terrain,ForestSystem forest){
+            Acting = Estates[0];
             Gameplay = GameplayProgram.Default;
             this.terrain=terrain;this.forest=forest;
             terrain.GroundReserved = id => StackAt(id) != null || GameFixtures.ContainsKey(id);
@@ -56,7 +60,7 @@ namespace ForesTycoon
         }
         /// <summary>Standing timber of a site still to fell, m³.</summary>
         internal float Volume(HarvestSite site){float result=0;foreach(int id in site.Tiles)result+=forest.AvailableTimber(id, site.MarkedTrees);return result;}
-        internal float DesignatedTimber(int tile) => SiteAt(tile) is { } site ? forest.AvailableTimber(tile, site.MarkedTrees) : 0;
+        internal float DesignatedTimber(int tile) => OwnSiteAt(tile) is { } site ? forest.AvailableTimber(tile, site.MarkedTrees) : 0;
 
         /// <summary>Timber not yet at a mill: standing in the sites, in stacks and on the machines, m³.</summary>
         internal float Remaining {get {float sum=0;foreach(var site in Sites)sum+=Volume(site);foreach(var s in Stacks)sum+=s.Volume;foreach(var m in Machines)sum+=m.Cargo+m.LogTransferVolume+LandedVolume(m);foreach(var t in Trucks)sum+=t.Vehicle?.CargoAmount??0;foreach(var train in Railways)sum+=train.Timber;return sum;}}
@@ -160,7 +164,7 @@ namespace ForesTycoon
                     LastSelection[parcel.Number] = forest.ForestYear;
                 yield return 1;
             }
-            if (selected.Count > 0) Sites.Add(new HarvestSite { Tiles = selected.ToArray(), InitialVolume = volume,
+            if (selected.Count > 0) Sites.Add(new HarvestSite { Estate = Acting.Number, Tiles = selected.ToArray(), InitialVolume = volume,
                 MarkedTrees = marked, Thinning = thinningPercent != 0, CompartmentNumber = compartmentNumber });
             Status = selected.Count > 0 ? $"{(thinningPercent == 0 ? "Kitermelés" : "Gyérítés")} kijelölve: {selected.Count} csempe, {volume:F1} m³." : "Nincs új kitermelhető erdő a kijelölésben.";
             if (prescription != null && prescription.Value.SurveyedTrees > 0)
@@ -289,7 +293,7 @@ namespace ForesTycoon
             foreach (int unit in CheckMillWork(id, kind, side, problem)) yield return unit;
             if (problem.Value != null) { Status = problem.Value; yield break; }
             terrain.TryGetBuildingFootprint(id, side, out var footprint, out var position);
-            var mill = new Sawmill { Kind = kind, Recipe = recipes[(int)kind], TileId = id, Footprint = footprint, Position = position, Front = front };
+            var mill = new Sawmill { Estate = Acting.Number, Kind = kind, Recipe = recipes[(int)kind], TileId = id, Footprint = footprint, Position = position, Front = front };
             if (FindLane(footprint, front) is { } lane) {
                 var paving = terrain.GetRoadPaving(lane.From);
                 if (kind == ForestIndustry.EstateSawmill && paving.TwoLanes()) paving = RoadPaving.Macadam;
@@ -389,6 +393,7 @@ namespace ForesTycoon
         {
             var truck=TruckOf(vehicle);
             if(truck!=null){
+                Act(truck.Estate);   // the vehicles move after the logistics, and put the player back when they are done
                 if (MillAt(truck.Destination) is { AcceptsWood: false } || !AtDock(vehicle, DestinationFootprint(truck.Destination))) {
                     vehicle.Load(amount); vehicle.RouteBlocked = true; return;
                 }
@@ -421,6 +426,7 @@ namespace ForesTycoon
         internal IEnumerable<int> UpdateWork(double seconds){
             if (Vehicles != null) foreach (int unit in UpdateIndustryFreightWork()) yield return unit;
             foreach(var mill in Mills){yield return 1;
+                Act(mill.Estate);
                 double input = mill.Stock + mill.Coal;
                 double cut = rules.Evaluate(Behaviors, "mill.process", "mill", (ulong)mill.TileId,
                     new(StepSeconds: seconds, MillStock: input, MillProcessed: mill.Processed));
@@ -445,12 +451,14 @@ namespace ForesTycoon
                 }
                 mill.Process(cut);
                 if (mill.Kind == ForestIndustry.PowerPlant && !mill.Recipe.Exportable && mill.Output > previousOutput) Income += Payout(mill, mill.Output - previousOutput);}
+            Act(0);
             var supply = new Dictionary<int, List<SupplyEdge>>();
             foreach (int unit in BuildSupplyIndexWork(supply)) yield return unit;
             foreach (var depot in Depots) depot.PreviousMove = depot.Move;
             Vehicles?.PrepareSharedRoad();
             foreach(int unit in UpdateMachinesWork(seconds, supply)) yield return unit;
             if(Vehicles!=null) foreach(int unit in UpdateTrucksWork(seconds, supply)) yield return unit;
+            Act(0);
             MarkSharedTrack();
             foreach (var line in Railways) { AdvanceTrain(line, seconds); yield return 1; }
             CloseCrossings();

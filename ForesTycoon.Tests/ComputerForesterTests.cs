@@ -25,6 +25,41 @@ public sealed class ComputerForesterTests
         Assert.True(world.Balance > 0, $"{world.Balance:0}");
     }
 
+    // Every machine, truck and plant keeps to its own estate's fellings, landings and plants, and a load changes nothing of that.
+    [Trait("Category", "Slow")]
+    [Fact]
+    public void TwoForestersWorkSideBySide()
+    {
+        using var world = Career();
+        int rows = world.Map.Settings.TileRows;
+        int rival = world.FoundEstate("Hegyaljai Erdészet", 3000, 42 * rows + 36, FleetVehicleType.Skidder, FleetVehicleType.CraneRear);
+        ComputerForester[] foresters = [new(world), new(world, rival)];
+        double Delivered(int estate) { world.Logistics.Act(estate); double wood = world.DeliveredTimber; world.Logistics.Act(0); return wood; }
+        void Run(double wood)
+        {
+            for (int i = 0; i < 60000 && Math.Min(Delivered(0), Delivered(rival)) < wood; i++) {
+                world.Update(1d / 30);
+                foreach (var forester in foresters) forester.Update();
+                if (i % 30 == 0) KeepApart(world.Logistics);
+            }
+            Assert.True(Delivered(0) >= wood && Delivered(rival) >= wood, $"{Delivered(0):0.0} and {Delivered(rival):0.0} m³: {world.Logistics.Status} | {world.Logistics.Estates[rival].Status}");
+        }
+        Run(6);
+        using var save = new MemoryStream();
+        world.Save(save); save.Position = 0; world.Load(save);
+        foresters = [new(world), new(world, rival)];
+        Run(14);
+        Assert.Contains(world.Logistics.Sites, s => s.Estate == rival);
+
+        static void KeepApart(ForestryLogistics l)
+        {
+            Assert.Equal(0, l.Acting.Number);
+            Assert.All(l.Machines, m => Assert.True((m.Site?.Estate ?? m.Estate) == m.Estate && (m.Source?.Estate ?? m.Estate) == m.Estate &&
+                (m.Target?.Estate ?? m.Estate) == m.Estate && (l.StackAt(m.Destination)?.Estate ?? m.Estate) == m.Estate, $"{m.Name} {m.Id}"));
+            Assert.All(l.Trucks, t => Assert.True((t.Source?.Estate ?? t.Estate) == t.Estate && (l.MillAt(t.Destination) is not { Works: not null } plant || plant.Estate == t.Estate), $"{t.Name} {t.Id}"));
+        }
+    }
+
     [Fact]
     public void ItBuysWhatTheWorkWaitsFor()
     {

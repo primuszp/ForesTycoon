@@ -58,9 +58,12 @@ partial class SimulationWorld
             tickStartDeer = PresentationDeer;
             tickProfiler.BeginTick(ProfileUpdates);
             updateWork = UpdateWork(fixedDeltaSeconds).GetEnumerator();
+            updateEstate = 0;
         }
         LastUpdateWorkUnits = 0;
         tickProfiler.Resume();
+        int outside = Logistics.Acting.Number;
+        Logistics.Act(updateEstate);
         try {
             while (LastUpdateWorkUnits < budget) {
                 SimulationWork.TakeWait();
@@ -82,6 +85,7 @@ partial class SimulationWorld
             return false;
         }
         catch when (updateWork != null) { updateWork.Dispose(); updateWork = null; faulted = true; throw; }
+        finally { updateEstate = Logistics.Acting.Number; Logistics.Act(outside); }
     }
 
     /// <summary>Requests a snapshot/operation at a complete tick, without draining unfinished work.</summary>
@@ -118,6 +122,7 @@ partial class SimulationWorld
         foreach (int unit in wildlife.UpdateWork(fixedDeltaSeconds * wildlifeTimeScale, map, forest, Environment)) yield return unit;
         tickProfiler.Enter(TickPhase.Systems);
         foreach (int unit in systems.UpdateWork(fixedDeltaSeconds)) yield return unit;
+        Logistics.Act(0);
         // VehicleSystem moves trucks here. Drain their passages before publishing the completed tick.
         foreach (int unit in TrafficWork()) yield return unit;
         tickProfiler.Enter(TickPhase.Presentation);

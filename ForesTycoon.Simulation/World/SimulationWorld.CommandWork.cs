@@ -24,6 +24,7 @@ partial class SimulationWorld
         CompleteForestDay();
         try { WithSpecies(() => { SimulationWork.Complete(ExecuteCommandWork(command)); return 0; }); }
         catch { faulted = true; throw; }
+        finally { Logistics.Act(0); }
     }
 
     private void RepairFence(ForestCompartment parcel)
@@ -41,11 +42,27 @@ partial class SimulationWorld
     // The only command dispatcher; callers choose a work budget, never a different gameplay implementation.
     private IEnumerable<int> ExecuteCommandWork(IWorldCommand command)
     {
+        if (command is not EstateOrder rival) {
+            Logistics.Act(0);
+            foreach (int unit in ExecuteOrderWork(command)) yield return unit;
+            yield break;
+        }
+        // What the player is told about the last forest work stays about the player's.
+        var told = (lastForestryAction, lastForestryArea);
+        Logistics.Act(rival.Estate);
+        foreach (int unit in ExecuteOrderWork(rival.Order)) yield return unit;
+        (lastForestryAction, lastForestryArea) = told;
+        Logistics.Act(0);
+    }
+
+    private IEnumerable<int> ExecuteOrderWork(IWorldCommand command)
+    {
         if (command is ForestCalendarCommand calendar) {
             ExecuteForestCalendar(calendar);
             yield break;
         }
         var record = command.ToRecord(worldTick);
+        if (ForeignOrder(command, record) is { } refusal) { Logistics.Status = refusal; yield break; }
         ForestCompartment parcel = null;
         TreatmentPlan issuing = null;
         if (command is TimberHaulOrder haul) {
@@ -59,9 +76,9 @@ partial class SimulationWorld
             if (parcel == null) { Logistics.Status = "A kijelölt csempe egyik erdőrészlethez sem tartozik."; yield break; }
             // Supervised estate: the order waits in the office queue until a forester has been on site.
             if (!record.Flag && Logistics.SupervisionActive && ForestryLogistics.NeedsForester((CompartmentWork)record.B)) {
-                string refusal = Logistics.QueueForesterOrder(parcel, record.A, record.B, record.C, record.RuleJson, forest.ForestYear);
-                if (refusal != null) {
-                    Logistics.Status = refusal;
+                string declined = Logistics.QueueForesterOrder(parcel, record.A, record.B, record.C, record.RuleJson, forest.ForestYear);
+                if (declined != null) {
+                    Logistics.Status = declined;
                     lastForestryAction = ForestryActionResult.NoAccess;
                     lastForestryArea = new(parcel.Tiles.Length, 0, 0);
                 }
@@ -243,8 +260,8 @@ partial class SimulationWorld
                     if (surveyed == null) { Logistics.Status = "A kijelölt csempe egyik erdőrészlethez sem tartozik."; break; }
                     if (!Logistics.SupervisionActive) { RecordStandSurvey(surveyed); break; }
                     if (Logistics.HasPendingSurvey(surveyed.Number)) { Logistics.Status = "A felmérés már sorban áll."; break; }
-                    string refusal = Logistics.QueueForesterOrder(surveyed, record.A, 0, 0, null, forest.ForestYear, ForesterJobKind.Survey);
-                    if (refusal != null) Logistics.Status = refusal;
+                    string declined = Logistics.QueueForesterOrder(surveyed, record.A, 0, 0, null, forest.ForestYear, ForesterJobKind.Survey);
+                    if (declined != null) Logistics.Status = declined;
                     break;
                 }
             case WorldCommandKind.SetBehaviors:
@@ -288,7 +305,7 @@ partial class SimulationWorld
                     var tended = new WorkResult<int>();
                     double perTended = TileArea / 10000 * Tuning[Tune.TendingCostPerHa];
                     foreach (int unit in forest.TendPlantationWork(tiles, tended, done => perTended == 0 || Fundable((done + 1) * perTended))) yield return unit;
-                    if (tended.Value > 0) estateYear = estateYear with { TendedTiles = estateYear.TendedTiles + tended.Value };
+                    if (tended.Value > 0 && Logistics.Acting.Number == 0) estateYear = estateYear with { TendedTiles = estateYear.TendedTiles + tended.Value };
                     Expenses += tended.Value * perTended;
                     lastForestryArea = new(requested, tended.Value, 0);
                     if (parcel != null) Logistics.Status = tended.Value > 0
@@ -358,8 +375,8 @@ partial class SimulationWorld
                 var route = new WorkResult<(int[] Path, float Cost)>();
                 foreach (int unit in map.MaintenancePathWork(record.A, record.B, route)) yield return unit;
                 foreach (int tile in route.Value.Path) {
-                    if (record.Flag) roadMaintenance.TryAdd(tile, new(0, forest.ForestYear));
-                    else roadMaintenance.Remove(tile);
+                    if (record.Flag) roadMaintenance.TryAdd(tile, new(0, forest.ForestYear, Logistics.Acting.Number));
+                    else if (roadMaintenance.TryGetValue(tile, out var kept) && kept.Estate == Logistics.Acting.Number) roadMaintenance.Remove(tile);
                     yield return 1;
                 }
                 Logistics.Status = route.Value.Path.Length == 0 ? "A két végpont között nincs összefüggő fuvarút."
@@ -739,8 +756,11 @@ partial class SimulationWorld
             } catch { faulted = true; throw; }
             if (supervisedWork != null) return 0;
         }
+        int outside = Logistics.Acting.Number;
+        Logistics.Act(commandEstate);
         try { completed = commands.Continue(ExecuteCommandWork, budget); }
         catch { faulted = true; throw; }
+        finally { commandEstate = Logistics.Acting.Number; Logistics.Act(outside); }
         if (!BoundaryPending) PublishBoundaryActions();
         return completed;
     }

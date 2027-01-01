@@ -13,6 +13,7 @@ partial class SimulationWorld
 
     internal IEnumerable<int> PublishPresentationWork()
     {
+        Logistics.Act(0);   // what is shown is the player's
         foreach (int unit in Logistics.PrepareInventoryWork()) yield return unit;
         // Keep the last complete count visible until the whole road survey has finished.
         var coverage = new CoverageVersion(map.NavigationVersion, map.NetworkWearVersion, Logistics.Depots.Count, Logistics.Compartments.Count,

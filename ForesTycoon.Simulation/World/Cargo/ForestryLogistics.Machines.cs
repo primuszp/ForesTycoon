@@ -25,6 +25,7 @@ namespace ForesTycoon
         internal string Name => Kind == ForestMachineKind.Harvester ? "Processzor" : Skidder ? "Vonszoló" : "Forwarder";
         /// <summary>Processor: the site it fells. Null while at (or on the way to) its depot.</summary>
         internal HarvestSite Site;
+        internal int Estate => Home?.Estate ?? 0;
         /// <summary>The people of a skidder; null on the other machines.</summary>
         internal SkidderCrew Crew;
         // Zero retains the original stack-only order, which can use any designated timber.
@@ -462,7 +463,7 @@ namespace ForesTycoon
         // A processor resting until the season reopens keeps its order, but wood already cut must not wait months for it.
         private bool OutOfSeason(ForestMachine machine) =>
             Tuning[Tune.SeasonalForestry] >= .5 && machine.State == ForestMachineState.Parked && machine.Cargo <= .0001f &&
-            Sites.TrueForAll(site => machine.Site != null && machine.Site != site ||
+            Sites.TrueForAll(site => site.Estate != machine.Estate || machine.Site != null && machine.Site != site ||
                 !InSeason(site));
         /// <param name="holdsWood">The carrier has wood to take now; with none it keeps waiting through a closed season.</param>
         private IEnumerable<int> BeingFedWork(TimberStack stack, WorkResult<bool> result, Dictionary<int, List<SupplyEdge>> index, bool holdsWood = false)
@@ -521,8 +522,8 @@ namespace ForesTycoon
 
         private System.Collections.Generic.IEnumerable<int> UpdateMachinesWork(double seconds, Dictionary<int, List<SupplyEdge>> supply)
         {
-            // Share the current road survey across processors and their substeps in this update.
-            ForestAccess access = null;
+            // Share the current road survey across an estate's processors and their substeps in this update.
+            var surveys = new ForestAccess[Estates.Count];
             // Drawing interpolates across the whole tick (all substeps); a new path resets the start to 0.
             foreach (var machine in Machines) { machine.BeginTrafficStep(); machine.PreviousPathPosition = machine.PathPosition; machine.PreviousRigPose = machine.Kinematics?.CapturePresentation(); yield return 1; }
             while (seconds > 1e-9)
@@ -532,6 +533,7 @@ namespace ForesTycoon
                 {
                     yield return 1;
                     var machine = Machines[i];
+                    Act(machine.Estate);
                     var actual = machine.State == ForestMachineState.Driving && machine.Goal == ForestMachineState.Unloading
                         ? machine.LastHaulActual : null;
                     if (actual is { Arrived: false } leg)
@@ -549,8 +551,9 @@ namespace ForesTycoon
                             };
                     }
                     else if (running && machine.Working && machine.Kind == ForestMachineKind.Harvester) {
+                        var access = surveys[machine.Estate];
                         if (access == null && Tuning[Tune.ForestWorkReach] > 0) {
-                            access = new ForestAccess(terrain, this);
+                            access = surveys[machine.Estate] = new ForestAccess(terrain, this);
                             foreach (int unit in access.SurveyWork()) yield return unit;
                         }
                         foreach (int unit in UpdateProcessorWork(machine, pace, access)) yield return unit;
@@ -1023,7 +1026,7 @@ namespace ForesTycoon
             bool deferred = false;
             float CollectibleTimber(int tile)
             {
-                if (!InTimberSource(tile, machine.SourceCompartment) || SiteAt(tile) is not { } site || machine.Site != null && machine.Site != site) return 0;
+                if (!InTimberSource(tile, machine.SourceCompartment) || OwnSiteAt(tile) is not { } site || machine.Site != null && machine.Site != site) return 0;
                 float volume = forest.AvailableTimber(tile, site.MarkedTrees);
                 if (volume <= 0) return 0;
                 if (access != null && !access.Serves(tile)) { deferred = true; return 0; }
@@ -1042,7 +1045,7 @@ namespace ForesTycoon
                     Fuel(machine, machine.Rule("machine.fuel", dt));
                     yield break;
                 }
-                if (!machine.HomeRequested && InTimberSource(tile, machine.SourceCompartment) && SiteAt(tile) is { } site) {
+                if (!machine.HomeRequested && InTimberSource(tile, machine.SourceCompartment) && OwnSiteAt(tile) is { } site) {
                     float available = CollectibleTimber(tile);
                     float request = Math.Min((float)machine.Rule("machine.felling", dt / OutdoorWorkTimeFactor(tile), available), Math.Max(0, machine.Capacity - machine.Cargo));
                     if (available > 0 && request > 0) {
@@ -1104,7 +1107,7 @@ namespace ForesTycoon
             bool collectible = false;
             if (operation is MachineWorkflowOperation.GoToWork or MachineWorkflowOperation.SearchForWork)
                 // Out of season nothing is collectible: the sites tell it without walking the whole map in every step.
-                foreach (int tile in Sites.SelectMany(s => s.Tiles)) { yield return 1; if (collectible = CollectibleTimber(tile) > 0) break; }
+                foreach (int tile in OwnSites.SelectMany(s => s.Tiles)) { yield return 1; if (collectible = CollectibleTimber(tile) > 0) break; }
             if (collectible)
                 foreach (int unit in FindPathWork(null, machine.Tile, t => CollectibleTimber(t) > 0, timberResult, agent: machine)) yield return unit;
             int[] timber = timberResult.Value;

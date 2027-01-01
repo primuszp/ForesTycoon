@@ -37,7 +37,7 @@ namespace ForesTycoon
         internal SoilLandscape Soils => ecosystem.Soils;
         private ref ForestryActionResult lastForestryAction => ref state.LastForestryAction;
         /// <summary>Money spent on building and repairing, thousand forints.</summary>
-        internal double Expenses { get => state.Expenses; private set => state.Expenses = value; }
+        internal double Expenses { get => Logistics?.Acting.Expenses ?? 0; private set => Logistics.Acting.Expenses = value; }
         private ref double roadWeatherSeconds => ref state.RoadWeatherSeconds;
         /// <summary>Audio events and positions published together at the last completed tick boundary.</summary>
         internal IReadOnlyList<ActorSoundSample> MachineSoundSnapshot { get => state.MachineSounds; private set => state.MachineSounds = value; }
@@ -115,7 +115,7 @@ namespace ForesTycoon
         internal WildlifeSystem Wildlife => wildlife;
         internal int ForestTreeCount => forest.IndividualTreeCount;
         internal float LastAnnualForestGrowth => forest.LastAnnualGrowthCubicMetres;
-        public double DeliveredTimber => timberCargo.Delivered;
+        public double DeliveredTimber => Logistics.Acting is { Number: > 0 } rival ? rival.Delivered : timberCargo.Delivered;
         public ForestryActionResult LastForestryAction => lastForestryAction;
         public ForestryAreaSummary LastForestryArea => lastForestryArea;
         public bool TryGetForestStand(int tileId, out ForestStand stand) => forest.TryGetStand(tileId, out stand);
@@ -192,7 +192,7 @@ namespace ForesTycoon
         internal bool IsSkidTrail(int tileId) => map.IsSkidTrail(tileId);
         internal float GetSkidTrailWear(int tileId) => map.GetSkidTrailWear(tileId);
         /// <summary>Why the last skid trail stroke built nothing, or null.</summary>
-        internal string TrailRefusal { get; private set; }
+        internal string TrailRefusal { get => Logistics.Acting.TrailRefusal; private set => Logistics.Acting.TrailRefusal = value; }
         internal int SkidTrailCount => map.SkidTrailCount;
         internal RoadPaving GetRoadPaving(int tileId) => map.GetRoadPaving(tileId);
         internal float GetRoadCondition(int tileId) => map.GetRoadCondition(tileId);
@@ -316,7 +316,7 @@ namespace ForesTycoon
             map.TryGetBuildingFootprint(PlantSite(tile, side), side, out var plot, out _) ? Logistics.NextPlantFront(plot, front) : front;
         public int NextFront(int tile, int side, int front) => map.TryGetBuildingFootprint(tile, side, out var area, out _) ? map.NextFront(area, front) : front;
         /// <summary>The first hall is free and brings the starting fleet.</summary>
-        internal double DepotPrice => Logistics.Depots.Count == 0 ? 0 : Tuning[Tune.DepotPrice];
+        internal double DepotPrice => !Logistics.Depots.Exists(d => d.Estate == Logistics.Acting.Number) ? 0 : Tuning[Tune.DepotPrice];
         internal void QueueSendVehicle(int vehicleId, int tileId, int destination, bool truck) =>
             Enqueue(new SendVehicleCommand(vehicleId, tileId, destination, truck));
         public void QueueStackSite(int tileId, bool remove) => Enqueue(new StackSiteCommand(tileId, remove));
@@ -360,6 +360,7 @@ namespace ForesTycoon
         private void Enqueue(IWorldCommand command)
         {
             EnsureAvailable();
+            if (Logistics?.Acting is { Number: > 0 } rival) command = new EstateOrder(command, rival.Number);
             if (GenerationPending) generationInputs.Add(command);
             commandJournal.Add(command.ToRecord(worldTick + (UpdatePending ? 1UL : 0UL)));
             commands.Enqueue(command);

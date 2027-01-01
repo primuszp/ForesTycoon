@@ -26,7 +26,7 @@ namespace ForesTycoon
                 estateYear.PlantedTiles == 0 && estateYear.TendedTiles == 0 && estateYear.OpeningDeliveries == DeliveredTimber
                     && estateYear.OpeningIncome == Income && estateYear.OpeningBalance == Balance
                     ? null : estateYear,
-                Career == null ? null : new(Career.Funds, [.. Career.Open.Order(StringComparer.Ordinal)], Career.PlantedTiles, Career.Sawn, Career.Paper));
+                CareerCheckpoint.Of(Career));
         }
 
         private void RestoreCheckpoint(WorldCheckpointData s, System.Threading.CancellationToken cancellation)
@@ -68,6 +68,7 @@ namespace ForesTycoon
             }
             foreach (int unit in ecosystem.RestoreWork(s.Ecology)) yield return unit;
             foreach (int unit in Logistics.RestoreWork(s.Logistics)) yield return unit; timberCargo.Restore(s.AvailableTimber, s.DeliveredTimber);
+            CheckpointGuard.Require(roadMaintenance.Values.All(r => (uint)r.Estate < (uint)Logistics.Estates.Count), "road upkeep");
             foreach (int unit in vehicles.RestoreWork(s.Vehicles, map.Tiles.Count)) yield return unit;
             foreach (int unit in Logistics.BindVehiclesWork(vehicles)) yield return unit;
             foreach (int unit in wildlife.RestoreWork(s.Wildlife, map.Tiles.Count)) yield return unit; effects.Restore(s.Effects);
@@ -92,6 +93,8 @@ namespace ForesTycoon
             var compiled = programs.GetAwaiter().GetResult();
             dynamics = compiled.Dynamics; ruleEngine = compiled.Engine; behaviorPolicy = compiled.Policy;
             RestoreCareer(s.Career);
+            for (int i = 0; i < (s.Logistics.Estates?.Length ?? 0); i++) { Logistics.Act(i + 1); RestoreCareer(s.Logistics.Estates[i].Career); }
+            Logistics.Act(0);
             RestoreEstateYear(s.EstateYear); // Reads the balance, so it follows the money and the balance rule.
             foreach (int unit in ruleEngine.MigrateCustomValuesWork(this)) yield return unit;
             ruleProjectName = s.RuleProjectName ?? "ForesTycoon szabályrendszer";

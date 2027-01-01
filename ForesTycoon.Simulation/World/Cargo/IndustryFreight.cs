@@ -51,7 +51,7 @@ internal sealed partial class ForestryLogistics
             if (path.Value.Path.Length == 0) { Status = "A szállítmányhoz nincs engedélyezett útvonal."; yield break; }
             int dock = export ? path.Value.Path[^1] : path.Value.Path[0];
             // A load from a source or for a buyer names that plant where one through the yard names the depot.
-            int origin = sources == null ? Depots.Find(d => terrain.FindRoadDocks(d.Footprint).Contains(dock)).TileId : LoadedAt(sources, dock).TileId;
+            int origin = sources == null ? Depots.Find(d => Mine(d.Estate) && terrain.FindRoadDocks(d.Footprint).Contains(dock)).TileId : LoadedAt(sources, dock).TileId;
             double fee = Gameplay.Evaluate("industry.freightCost", path.Value.Cost) * load / units;
             plans.Add(load, (path.Value.Path, origin, fee));
         }
@@ -87,6 +87,7 @@ internal sealed partial class ForestryLogistics
             var truck = Vehicles.Vehicles[i];
             if (truck.Freight is not { } order) continue;
             yield return 1;
+            Act(MillAt(order.Mill)?.Estate ?? 0);
             if (truck.LocalCargo) {
                 if (truck.TransferProgress < 1) continue;
                 // The loaded one keeps its stand until the way to the next is its own.
@@ -151,7 +152,7 @@ internal sealed partial class ForestryLogistics
     private HashSet<int> DepotDocks(Func<int, bool> allowed)
     {
         var docks = new HashSet<int>();
-        foreach (var depot in Depots) foreach (int dock in terrain.FindRoadDocks(depot.Footprint)) if (allowed(dock)) docks.Add(dock);
+        foreach (var depot in Depots.Where(d => Mine(d.Estate))) foreach (int dock in terrain.FindRoadDocks(depot.Footprint)) if (allowed(dock)) docks.Add(dock);
         return docks;
     }
 

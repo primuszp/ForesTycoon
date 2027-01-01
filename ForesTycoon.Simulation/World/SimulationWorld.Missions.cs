@@ -58,7 +58,7 @@ partial class SimulationWorld
     private void CountPlanted(int tiles)
     {
         if (tiles <= 0) return;
-        estateYear = estateYear with { PlantedTiles = estateYear.PlantedTiles + tiles };
+        if (Logistics.Acting.Number == 0) estateYear = estateYear with { PlantedTiles = estateYear.PlantedTiles + tiles };
         if (Career != null) Career.PlantedTiles += tiles;
     }
 

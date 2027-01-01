@@ -65,7 +65,9 @@ namespace ForesTycoon
         int C,
         int D,
         bool Flag,
-        string RuleJson = null);
+        string RuleJson = null,
+        // The estate that gave the order; 0, the player, is not written.
+        [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)] int Estate = 0);
 
     sealed class TerrainSettingsData
     {

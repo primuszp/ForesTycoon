@@ -22,11 +22,11 @@ partial class ForestryLogistics
         }
         foreach (int tile in candidates) {
             yield return 1;
-            if (StackAt(tile) != null) { result.Value = tile; yield break; }
+            if (StackAt(tile) is { } own && Mine(own.Estate)) { result.Value = tile; yield break; }
         }
         foreach (int tile in candidates) {
             yield return 1;
-            if (reserved?.Contains(tile) != true && !terrain.IsNetworkTile(tile) && terrain.CanCarrySkidTrail(tile)) { result.Value = tile; yield break; }
+            if (reserved?.Contains(tile) != true && StackAt(tile) == null && !terrain.IsNetworkTile(tile) && terrain.CanCarrySkidTrail(tile)) { result.Value = tile; yield break; }
         }
     }
 
@@ -37,7 +37,7 @@ partial class ForestryLogistics
         if (stack == null) {
             if (terrain.IsNetworkTile(tile) || !terrain.CanCarrySkidTrail(tile) || forest.HasPhysicalObjects(tile))
                 throw new InvalidOperationException("Az építési faanyag saranghelye foglalt vagy nem járható.");
-            stack = new TimberStack { Id = nextStackId++, Tile = tile }; Stacks.Add(stack); InvalidateOrderPreviews();
+            stack = new TimberStack { Id = nextStackId++, Tile = tile, Estate = Acting.Number }; Stacks.Add(stack); InvalidateOrderPreviews();
         }
         double price = TimberPrice(item.Species);
         stack.Add(item.Volume, item.Volume * price, Classify(item.Diameter, item.Volume, price));

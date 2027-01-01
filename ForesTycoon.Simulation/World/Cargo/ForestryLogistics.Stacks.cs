@@ -12,6 +12,7 @@ namespace ForesTycoon
     {
         internal int Id;
         internal int Tile;
+        internal int Estate;
         // Keep sub-step withdrawals precise even when the landing holds thousands of cubic metres.
         internal double StoredVolume;
         internal float Volume { get => (float)StoredVolume; set => StoredVolume = value; }
@@ -104,10 +105,6 @@ namespace ForesTycoon
     {
         internal readonly List<TimberStack> Stacks = new();
         private int nextStackId = 1;
-        /// <summary>Money earned at the sawmills, thousand forints.</summary>
-        internal double Income;
-        /// <summary>Running costs of the fleet (fuel, repairs, service), thousand forints.</summary>
-        internal double RunningCosts;
         /// <summary>Diesel price, thousand forints per litre.</summary>
         internal const double DieselPrice = 0.62;
 
@@ -145,7 +142,7 @@ namespace ForesTycoon
         {
             if (StackAt(tile) != null) { Status = "Itt már van sarang."; return false; }
             if (!CanPlaceStack(tile, railAccess)) { Status = "A sarang nyom vagy út mellé, szabad talajra kerülhet."; return false; }
-            Stacks.Add(new TimberStack { Id = nextStackId++, Tile = tile });
+            Stacks.Add(new TimberStack { Id = nextStackId++, Tile = tile, Estate = Acting.Number });
             InvalidateOrderPreviews();
             Status = "Sarang helye kijelölve.";
             return true;
@@ -197,7 +194,7 @@ namespace ForesTycoon
         internal IEnumerable<int> BuildSidingWork(int tile, (int Landing, int[] Tiles, int From, int To, RoadPaving Paving) plan)
         {
             var stack = StackAt(tile);
-            if (stack == null) Stacks.Add(stack = new TimberStack { Id = nextStackId++ });
+            if (stack == null) Stacks.Add(stack = new TimberStack { Id = nextStackId++, Estate = Acting.Number });
             stack.Tile = plan.Landing;
             foreach (int unit in terrain.BuildLaneWork(plan.Tiles, plan.From, plan.To, plan.Paving)) yield return unit;
             stack.Siding = plan.Tiles;
@@ -237,11 +234,11 @@ namespace ForesTycoon
                         Income += earned = Gameplay.Evaluate("economy.sale", value, Tuning[Tune.TimberPriceFactor], volume,
                             Math.Clamp((mill.YearReceived + volume - demand) / volume, 0, 1));
                     mill.YearReceived += volume;
-                    Vehicles?.ReceiveAtMill(volume);
+                    if (Mine(0)) Vehicles?.ReceiveAtMill(volume); else Acting.Delivered += volume;
                     return earned;
                 }
             var stack = StackAt(tile);
-            if (stack == null) { stack = new TimberStack { Id = nextStackId++, Tile = tile }; Stacks.Add(stack); InvalidateOrderPreviews(); }
+            if (stack == null) { stack = new TimberStack { Id = nextStackId++, Tile = tile, Estate = Acting.Number }; Stacks.Add(stack); InvalidateOrderPreviews(); }
             stack.Add(volume, value, grades, piece);
             return 0;
         }

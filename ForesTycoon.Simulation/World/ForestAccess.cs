@@ -26,6 +26,7 @@ internal sealed class ForestAccess(TerrainMap map, ForestryLogistics logistics)
         var depots = logistics.Depots;
         for (int i = 0; i < depots.Count; i++) {
             var depot = depots[i];
+            if (depot.Estate != logistics.Acting.Number) continue;
             foreach (int dock in map.FindNetworkDocks(depot.Footprint)) Visit(dock);
             yield return 1;
         }

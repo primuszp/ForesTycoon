@@ -20,6 +20,9 @@ internal static class CareerProbe
         if (tuning.Length > 0) world.QueueTuning(tuning.Select(t => t.Split('=')).ToDictionary(t => t[0], t => double.Parse(t[1], System.Globalization.CultureInfo.InvariantCulture)));
         // CAREER_FROM=<save>: goes on from there.
         if (Environment.GetEnvironmentVariable("CAREER_FROM") is { Length: > 0 } from) using (var file = File.OpenRead(from)) world.Load(file);
+        // CAREER_RIVAL=<tile>: a second computer forester starts beside the road nearest to it.
+        if (Environment.GetEnvironmentVariable("CAREER_RIVAL") is { Length: > 0 } near)
+            world.FoundEstate("Rivális", world.Career.Funds, int.Parse(near), FleetVehicleType.Skidder, FleetVehicleType.CraneRear);
         new CareerProbePlayer(world).Play(hours);
     }
 }
@@ -40,11 +43,13 @@ internal sealed class CareerProbePlayer(SimulationWorld world)
         Say($"start: {string.Join(", ", L.Machines.Select(m => m.Name).Concat(L.Trucks.Select(t => t.Name)))}; standing {world.ForestStatistics.TotalTimber:0} m3");
         double report = .5;
         var forester = new ComputerForester(world) { Say = Say };
+        var rivals = Enumerable.Range(1, L.Estates.Count - 1).Select(i => new ComputerForester(world, i) { Say = text => Say($"[{i}] {text}") }).ToArray();
         bool idle = Environment.GetEnvironmentVariable("CAREER_IDLE") != null;   // the forest alone
         while (Hours < hours) {
-            for (int i = 0; i < 60; i++) { world.Update(Step); if (!idle) forester.Update(); step++; Count(); }
+            for (int i = 0; i < 60; i++) { world.Update(Step); if (!idle) forester.Update(); foreach (var rival in rivals) rival.Update(); step++; Count(); }
             Pace(); Stuck();
             if (Hours >= report) {
+                foreach (var e in L.Estates.Skip(1)) { L.Act(e.Number); Say($"  [{e.Number}] {e.Name}: {L.Machines.Count(m => m.Estate == e.Number)} + {L.Trucks.Count(t => t.Estate == e.Number)}, {e.Status}"); L.Act(0); }
                 // CAREER_SAVES=<folder>: a save every half hour, to open in the game.
                 if (Environment.GetEnvironmentVariable("CAREER_SAVES") is { Length: > 0 } saves) using (var file = File.Create(Path.Combine(saves, FormattableString.Invariant($"{report:0.0}.json")))) world.Save(file);
                 Forest(); report += .5; Say($"  standing {world.ForestStatistics.TotalTimber:0} m3, sites {L.Sites.Count}, stock {L.Stacks.Sum(s => s.Volume):0.0} m3, working {L.Machines.Count(m => m.Working)}/{L.Machines.Count} + {L.Trucks.Count(t => t.Phase != TruckPhase.Parked)}/{L.Trucks.Count}, {L.Status}"); Machines(); }
