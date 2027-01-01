@@ -16,7 +16,7 @@ internal sealed class ComputerForester(SimulationWorld world)
     private const double Reserve = 800;          // kept for wages, fuel and repairs
     private const int CutSide = 5, CutReach = 16; // a trail to the middle of such a square serves every corner of it
     private const double CutVolume = 12;
-    private static readonly ForestIndustry[] Plants = [ForestIndustry.Sawmill, ForestIndustry.TimberMerchant, ForestIndustry.CoalMine, ForestIndustry.PowerPlant, ForestIndustry.PaperMill,
+    private static readonly ForestIndustry[] Plants = [ForestIndustry.Sawmill, ForestIndustry.TimberMerchant, ForestIndustry.PowerPlant, ForestIndustry.CoalMine, ForestIndustry.PaperMill,
         ForestIndustry.KaolinPit, ForestIndustry.ChemicalWorks, ForestIndustry.PrintWorks];
 
     /// <summary>What it has just done, for a log or the news of the day.</summary>
@@ -24,6 +24,10 @@ internal sealed class ComputerForester(SimulationWorld world)
     // Tried in vain since it took over: it does not try the same again at every look.
     private readonly HashSet<HarvestSite> cutOff = new();
     private readonly HashSet<int> cut = new();
+    private readonly HashSet<ForestMachine> mended = new();
+    private readonly HashSet<TimberStack> lostPiles = new();
+    private readonly HashSet<ForestIndustry> noPlace = new();
+    private bool noParking;
     private int month = -1;
 
     private ForestryLogistics L => world.Logistics;
@@ -41,6 +45,8 @@ internal sealed class ComputerForester(SimulationWorld world)
         if (date.Month == month) return;
         month = date.Month;
         if (month is 3 or 9) Replant();
+        KeepRoads();
+        ReopenTrail();
         Invest();
         foreach (var mill in L.Mills.Where(m => m.Works != null).ToArray()) Supply(mill);
     }
@@ -48,22 +54,82 @@ internal sealed class ComputerForester(SimulationWorld world)
     private void SendCrews()
     {
         int crews = L.Machines.Count(m => (m.Skidder || m.Kind == ForestMachineKind.Harvester) && (!m.Working || m.Skidder && L.WaitsForSeason(m)) && !m.HomeRequested && !m.Upkeep.Broken);
-        if (crews > 0 && FellingSeason && !L.Sites.Any(Awaits)) MarkFelling();
+        // Felled wood nobody carries earns nothing: first it clears what lies there.
+        if (crews > 0 && FellingSeason && !L.Sites.Any(Awaits) && L.Stacks.Where(Reached).Sum(s => s.Volume) < 4 * L.Trucks.Sum(t => t.Capacity)) MarkFelling();
         foreach (var site in L.Sites.Where(Awaits).ToArray()) {
             if (crews <= 0) break;
-            Do(() => world.QueueDispatchCrew(site.Tiles[0]));
+            if (!Sent(site)) {
+                // Its trail has grown over, or the nearest one lies too far: a new one goes to its middle.
+                int middle = site.Tiles[site.Tiles.Length / 2];
+                if (NearestNetwork(middle) is { Away: <= CutReach } from) Do(() => world.QueueSkidTrailPath(from.Tile, middle, false));
+                if (!Sent(site)) cutOff.Add(site);
+            }
+            if (!cutOff.Contains(site)) crews--;
             Say($"{(site.Thinning ? "thin" : "fell")} {site.Tiles.Sum(L.DesignatedTimber):0} m3: {L.Status}");
-            if (L.AwaitsCrew(site) && !L.Machines.Exists(m => m.Crew?.Next is { } next && Array.IndexOf(site.Tiles, next) >= 0)) cutOff.Add(site); else crews--;
         }
-        if (L.LandingAwaitsTruck || L.PileAwaitsForwarder) Do(() => world.QueueDispatchCrew(-1));
+        HelpCutOffSkidders();
+        FreeIdleTruck();
+        if (L.WoodLeftBehind) {
+            Do(() => world.QueueDispatchCrew(-1));
+            // The fullest pile's trail has grown over: without a way out it would keep the forwarder from the others too.
+            if (L.WoodLeftBehind && L.Stacks.Where(s => L.IsForestPile(s) && !L.Machines.Exists(m => m.Source == s)).MaxBy(s => s.Volume) is { } pile &&
+                NearestNetwork(pile.Tile, road: true) is { Away: <= CutReach } from) Do(() => world.QueueSkidTrailPath(from.Tile, pile.Tile, false));
+        }
 
+        bool Sent(HarvestSite site)
+        {
+            Do(() => world.QueueDispatchCrew(site.Tiles[0]));
+            return !L.AwaitsCrew(site) || L.Machines.Exists(m => m.Crew?.Next is { } next && Array.IndexOf(site.Tiles, next) >= 0);
+        }
         bool Awaits(HarvestSite site) => !cutOff.Contains(site) && L.CampOpen(site) && L.AwaitsCrew(site);
+    }
+
+    /// <summary>One whose trail has grown over under it gets a new one; when that does not help either, it comes home.</summary>
+    private void HelpCutOffSkidders()
+    {
+        mended.RemoveWhere(m => !m.PathBlocked);
+        foreach (var m in L.Machines.FindAll(m => m is { Skidder: true, PathBlocked: true, HomeRequested: false, Crew.Stand: >= 0 })) {
+            int stand = m.Crew.Stand;
+            if (mended.Add(m)) Do(() => world.QueueSkidTrailPath(NearestNetwork(stand, road: true).Tile, stand, false));
+            else Do(() => world.QueueSendHome(m.Id, truck: false));
+        }
+    }
+
+    /// <summary>A truck that waits at an empty landing while wood lies at another is called home: from there the next order sends it on.</summary>
+    private void FreeIdleTruck()
+    {
+        var left = L.Stacks.FindAll(s => s.Volume >= 12 && L.IsRoadLanding(s.Tile) && !L.Trucks.Exists(t => t.Source == s));
+        if (left.Count == 0 || L.Trucks.Exists(t => t.Phase == TruckPhase.Parked && !t.Upkeep.Broken && !t.Craneless)) return;
+        if (L.Trucks.Find(t => t is { HomeRequested: false, Vehicle.CargoAmount: 0, Source.Volume: < 1 } && (t.YieldingBay || t is { Phase: TruckPhase.Working, Vehicle.TransportState: VehicleTransportState.Waiting }) &&
+            (!t.Craneless || left.Exists(s => s.Loader))) is { } idle) Do(() => world.QueueSendHome(idle.Id, truck: true));
+    }
+
+    /// <summary>A worn road cuts off what lies beyond it: every road is under maintenance, and one that wore down before gets mended.</summary>
+    private void KeepRoads()
+    {
+        for (int t = 0; t < world.Map.Tiles.Count; t++) {
+            if (!world.Map.IsRoadTile(t)) continue;
+            int tile = t;
+            if (!world.IsMaintainedRoad(t)) Do(() => world.QueueRoadMaintenance(tile, tile, true));
+            if (world.Map.GetRoadCondition(t) < .5 && world.Balance > Reserve) Do(() => world.QueueRoadRepair(tile, tile));
+        }
+    }
+
+    private bool Reached(TimberStack stack) => L.IsRoadLanding(stack.Tile) || L.IsForestPile(stack);
+
+    /// <summary>A trail grows over in a few years, and the pile beside it with it: the fullest one gets a new trail.</summary>
+    private void ReopenTrail()
+    {
+        if (L.Stacks.Where(s => s.Volume >= 6 && !Reached(s) && !lostPiles.Contains(s) && !L.Machines.Exists(m => m.Source == s)).MaxBy(s => s.Volume) is not { } lost) return;
+        var from = NearestNetwork(lost.Tile);
+        if (from.Away <= 2 * CutReach) Do(() => world.QueueSkidTrailPath(from.Tile, lost.Tile, false));
+        if (!Reached(lost)) lostPiles.Add(lost);
+        Say($"trail to {lost.Volume:0} m3 at {lost.Tile / Rows},{lost.Tile % Rows}: {L.Status}");
     }
 
     /// <summary>The fullest square for its distance from the network; a trail is drawn to its middle first.</summary>
     private void MarkFelling()
     {
-        var network = Enumerable.Range(0, world.Map.Tiles.Count).Where(world.Map.IsNetworkTile).ToArray();
         (double Score, int U, int V, int Road) best = default;
         for (int u = 2; u < Columns - CutSide - 2; u += 2)
             for (int v = 2; v < Rows - CutSide - 2; v += 2) {
@@ -73,8 +139,7 @@ internal sealed class ComputerForester(SimulationWorld world)
                     volume += world.Forest.AvailableTimber(tile);
                 }
                 if (volume < CutVolume) continue;
-                int road = -1, away = int.MaxValue;
-                foreach (int r in network) { int d = Math.Abs(r / Rows - u - CutSide / 2) + Math.Abs(r % Rows - v - CutSide / 2); if (d < away) { away = d; road = r; } }
+                var (road, away) = NearestNetwork((u + CutSide / 2) * Rows + v + CutSide / 2);
                 double score = volume / (6 + away);
                 if (away <= CutReach && score > best.Score) best = (score, u, v, road);
             }
@@ -83,6 +148,16 @@ internal sealed class ComputerForester(SimulationWorld world)
         if (!world.Map.IsNetworkTile(middle)) Do(() => world.QueueSkidTrailPath(best.Road, middle, false));
         Do(() => world.QueueHarvestForestArea(best.U * Rows + best.V, (best.U + CutSide - 1) * Rows + best.V + CutSide - 1));
         cut.UnionWith(Square(best.U, best.V));
+    }
+
+    private (int Tile, int Away) NearestNetwork(int tile, bool road = false)
+    {
+        (int Tile, int Away) best = (-1, int.MaxValue);
+        for (int t = 0; t < world.Map.Tiles.Count; t++) {
+            int away = Math.Abs(t / Rows - tile / Rows) + Math.Abs(t % Rows - tile % Rows);
+            if (away < best.Away && (road ? world.Map.IsRoadTile(t) : world.Map.IsNetworkTile(t))) best = (t, away);
+        }
+        return best;
     }
 
     private IEnumerable<int> Square(int u, int v)
@@ -109,7 +184,7 @@ internal sealed class ComputerForester(SimulationWorld world)
         double free = world.Balance - Reserve;
         if (WantedMachine() is { } type && Spend(L.PurchasePrice(type))) Buy(type);
         // One building site at a time, and the next only when the last one works.
-        if (L.Mills.TrueForAll(m => m.Works?.Operational != false) && Plants.Where(k => !L.Mills.Exists(m => m.Kind == k)).Cast<ForestIndustry?>().FirstOrDefault() is { } plant &&
+        if (L.Mills.TrueForAll(m => m.Works?.Operational != false) && Plants.Where(k => !noPlace.Contains(k) && !L.Mills.Exists(m => m.Kind == k)).Cast<ForestIndustry?>().FirstOrDefault() is { } plant &&
             world.Opened(DevelopmentTree.For(plant)) && Spend(L.PlantPrice(plant))) Found(plant);
         foreach (var node in DevelopmentTree.Nodes.Where(n => world.StateOf(n) == DevelopmentState.Ready).OrderBy(n => n.Fee))
             if (Spend(node.Fee)) { Do(() => world.QueueOpenDevelopment(node.Id)); Say("OPEN " + node.Name); }
@@ -128,17 +203,19 @@ internal sealed class ComputerForester(SimulationWorld world)
         if (fellers.Length == 0) return FleetVehicleType.Skidder;
         if (truck != FleetVehicleType.OldTruck && L.Trucks.TrueForAll(t => t.Craneless)) return truck;
         if (world.Opened(DevelopmentTree.Forwarder) && Waiting(road: false) > 20 * (1 + forwarders.Length) && forwarders.All(m => m.Working) && forwarders.Length < 3) return FleetVehicleType.Forwarder;
-        // A round and a half for every truck may wait; more than that and they fall behind.
-        if (Waiting(road: true) > 1.5 * L.Trucks.Sum(t => t.Capacity) && L.Trucks.TrueForAll(t => t.Phase != TruckPhase.Parked || t.Upkeep.Broken) && L.Trucks.Count < 6) return truck;
-        if (fellers.Length < 5 && fellers.All(m => m.Working) && Waiting(road: true) < L.Trucks.Sum(t => t.Capacity))
-            return world.Opened(DevelopmentTree.Processor) && !Array.Exists(fellers, m => !m.Skidder) ? FleetVehicleType.Processor : FleetVehicleType.Skidder;
-        return null;
+        // Three rounds for every truck may wait, as when a crew asks for a second truck; more than that and they fall behind.
+        if (Waiting(road: true) > 3 * L.Trucks.Sum(t => t.Capacity) && L.Trucks.TrueForAll(t => t.Phase != TruckPhase.Parked || t.Upkeep.Broken) && L.Trucks.Count < 6) return truck;
+        if (fellers.Length >= 5 || !fellers.All(m => m.Working) || Waiting(road: true) >= L.Trucks.Sum(t => t.Capacity)) return null;
+        // A processor leaves its wood beside the trail: without the money for a forwarder as well, what it fells stays there.
+        bool pair = world.Opened(DevelopmentTree.Forwarder) && !Array.Exists(fellers, m => !m.Skidder) &&
+            world.Balance - Reserve >= L.PurchasePrice(FleetVehicleType.Processor) + (forwarders.Length > 0 ? 0 : L.PurchasePrice(FleetVehicleType.Forwarder));
+        return pair ? FleetVehicleType.Processor : fellers.Count(m => m.Skidder) < 3 ? FleetVehicleType.Skidder : null;
     }
 
     private void Buy(FleetVehicleType type)
     {
         if (L.Depots.Find(d => d.Hall == null && L.FreeYard(d) != null) is { } depot) { Do(() => world.QueuePurchase(depot.TileId, type)); Say($"BUY {type}: {L.Status}"); }
-        else if (world.Opened(DevelopmentTree.Yard)) Park(L.Depots[0]);
+        else if (!noParking && world.Opened(DevelopmentTree.Yard)) Park(L.Depots[0]);
     }
 
     private void Park(Depot depot)
@@ -152,17 +229,25 @@ internal sealed class ComputerForester(SimulationWorld world)
             }
             if (L.Lots(depot) > lots) { Say($"PARKING at {tile / Rows},{tile % Rows}"); return; }
         }
+        noParking = true;
         Say("no place for parking: " + L.Status);
     }
 
     private void Found(ForestIndustry kind)
     {
-        int side = kind.PlotSide(), depot = L.Depots[0].TileId, count = L.Mills.Count;
+        int side = kind.PlotSide(), depot = L.Depots[0].TileId, count = L.Mills.Count, tried = 0;
         foreach (int tile in Enumerable.Range(0, world.Map.Tiles.Count).OrderBy(t => Math.Abs(t / Rows - depot / Rows) + Math.Abs(t % Rows - depot % Rows))) {
-            if (world.PlantLane(tile, side, 0) == 0) continue;
+            // Trees are no obstacle here: the plot and the row its receiving lane takes are cleared.
+            if (!world.Map.TryGetBuildingFootprint(tile, side, out var plot, out _) || Array.Exists(plot, t => L.StackAt(t) != null || L.SiteAt(t) != null) ||
+                world.Map.FindLane(plot, t => L.StackAt(t) == null) is not { } lane) continue;
+            int[] site = [.. plot, .. lane.Tiles];
+            if (Array.Exists(site, world.Forest.HasPhysicalObjects))
+                Do(() => world.QueueBulldoze(site.Min(t => t / Rows) * Rows + site.Min(t => t % Rows), site.Max(t => t / Rows) * Rows + site.Max(t => t % Rows), BulldozeFilter.Trees));
             Do(() => world.QueuePlantInvestment(tile, kind));
             if (L.Mills.Count > count) { Say($"FOUND {kind} at {tile / Rows},{tile % Rows}"); return; }
+            if (++tried == 8) break;   // no clearing of half the estate for one plot
         }
+        noPlace.Add(kind);
         Say($"no place for {kind}: {L.Status}");
     }
 

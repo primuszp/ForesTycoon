@@ -35,6 +35,7 @@ internal sealed partial class RigPathFollower
         AppliedSpeed = motion.Speed;
         return travel;
     }
+    internal void KeepTurning(long leg) => Leg = leg;
     internal void NewLeg(long leg = 0) { gear = 0; Rig.CancelTurn(); Leg = leg; BlockedReason = null; }
 
     // Gear and parking pass are saved with the rig, including a reverse approach.

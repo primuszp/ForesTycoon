@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 
 namespace ForesTycoon
 {
@@ -13,6 +14,8 @@ namespace ForesTycoon
         internal ulong? FreightNavigationVersion;
         internal GameplayProgram FreightRules;
         /// <summary>A contract lorry on its way to a stand of a receiving lane, where it will load or unload.</summary>
+        /// <summary>A freight lorry that has done its work at a plant's stand, like a log truck in its bay: until its way is clear it stands off the lane.</summary>
+        internal bool LeavesStand => Freight is { Leg: FreightLeg.Leave } && SpecSource?.Terrain?.IsLaneTile(Route[0]) == true;
         internal bool HeadsForStand => Freight is { Leg: not FreightLeg.Leave } && SpecSource?.Terrain?.IsLaneTile(Route[^1]) == true;
         public Vehicle(int id, int[] route, double speedTilesPerSecond, float cargoCapacity = StandardCapacity,
             VehicleRoadRoute roadRoute = null, bool roadPhysics = true, bool stationary = false)
@@ -90,7 +93,10 @@ namespace ForesTycoon
         internal bool RouteBlocked;
         internal double TrafficLimit = double.PositiveInfinity;
         internal double TrafficWait;
-        internal double SqueezeUntil;   // route position up to which it drives past machines that block it
+        internal double SqueezeUntil;   // route position up to which it drives past machines that block it, and the trucks
+        internal readonly HashSet<int> SqueezePast = new();
+        internal int WaitsFor = -1;     // the truck that held it in the last step, and whether it stood in line behind it
+        internal bool WaitsInLine;
         internal double DetourCooldown;
         internal int RouteChanges;
         internal PassingMove Passing;
@@ -125,6 +131,7 @@ namespace ForesTycoon
         {
             DepartureHeld = DockQueued && TrafficReason != null;
             TrafficLimit = double.PositiveInfinity;
+            (WaitsFor, WaitsInLine) = (BlockingVehicle, VehicleSystem.InLine(TrafficReason));
             TrafficTile = BlockingVehicle = -1;
             TrafficReason = null;
             Leader = null;
@@ -162,12 +169,21 @@ namespace ForesTycoon
             if (route == null || route.Length < (LocalCargo || Transit ? 1 : 2) || geometry != null && geometry.Last != route.Length - 1)
                 throw new ArgumentException("Replacement route geometry does not match.");
             bool inBay = LocalCargo && RoutePosition % Math.Max(1, Route.Length - 1) == 0;
+            long leg = (long)Math.Floor(position / Math.Max(1, route.Length - 1));
+            // One that is turning round goes on with it when it still leaves the same way: across the road it could not start again.
+            bool turns = inBay && Kinematics?.Turning == true && WayOut(Route, RoutePosition) == WayOut(route, position);
             Route = route; RoadRoute = geometry;
             Passing = null; Correction = null; failedOn = null;
             // Another leg number makes a rig in its bay turn to the new way out before it departs.
-            SteeringDriver?.NewLeg((long)Math.Floor(position / Math.Max(1, route.Length - 1)) + (inBay ? 1 : 0));
+            if (turns) SteeringDriver.KeepTurning(leg); else SteeringDriver?.NewLeg(leg + (inBay ? 1 : 0));
             RoutePosition = PreviousRoutePosition = position;
             RouteBlocked = false; wornTile = -1; Hold();
+        }
+        private static int WayOut(int[] route, double position)
+        {
+            if (route.Length < 2) return -1;
+            int at = (int)Math.Round(VehicleRoadRoute.Directed(position, route.Length - 1, out int sign));
+            return route[Math.Clamp(at + sign, 0, route.Length - 1)];
         }
         internal void BeginLoading(float amount)
         {

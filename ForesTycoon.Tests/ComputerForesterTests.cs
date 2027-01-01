@@ -38,6 +38,11 @@ public sealed class ComputerForesterTests
         Assert.Equal(FleetVehicleType.OldTruck, forester.WantedMachine());
         world.Career.Open.Add(DevelopmentTree.CraneRear);
         Assert.Equal(FleetVehicleType.CraneRear, forester.WantedMachine());
+        // A processor only together with a forwarder that clears its piles.
+        landing.Take(60); world.Logistics.Trucks.Add(new FleetTruck { Id = 9, Kind = TruckKind.CraneRear, Home = world.Logistics.Depots[0] });
+        world.Logistics.Machines[0].Source = landing;   // at work
+        world.Career.Open.UnionWith([DevelopmentTree.Processor, DevelopmentTree.Forwarder]);
+        Assert.Equal(FleetVehicleType.Skidder, forester.WantedMachine());
         world.Logistics.Machines.Clear();
         Assert.Equal(FleetVehicleType.Skidder, forester.WantedMachine());
     }

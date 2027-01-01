@@ -25,12 +25,14 @@ partial class ForestryLogistics
     internal bool AwaitsCrew(HarvestSite site) => (WorkingProcessor is not { } busy || FreeSkidder != null && !site.Tiles.Any(t => TilesApart(busy.Target.Tile, t) <= CrewLandingReach)) && !Machines.Exists(m => m.Skidder && m.Site == site) && site.Tiles.Any(t => DesignatedTimber(t) > 0);
 
     /// <summary>The crew went out while every truck was busy, and one stands free now: the same order sends it.</summary>
-    internal bool LandingAwaitsTruck => WaitingLanding != null && Mills.Exists(TakesTimber);
+    internal bool LandingAwaitsTruck => AwaitsTruck(!Sites.Exists(AwaitsCrew));
+    private bool AwaitsTruck(bool left) => WaitingLanding(left) != null && Mills.Exists(TakesTimber);
     private const float WaitingLoad = 6;
-    // Wood left behind at a landing waits its turn: a marked felling that has no crew yet comes first.
-    private TimberStack WaitingLanding => Machines.Where(m => m.Skidder && m.Site != null).Select(m => StackAt(m.Destination)).Prepend(CrewLanding)
-        .Concat(Stacks.Where(s => s.Volume >= WaitingLoad && IsRoadLanding(s.Tile) && !Sites.Exists(AwaitsCrew)))
-        .FirstOrDefault(landing => landing != null && FreeTruck(landing) != null && NeedsTruck(landing));
+    // Wood left behind at a landing waits its turn: a marked felling that has no crew yet comes first, unless the order asks for that wood.
+    private TimberStack WaitingLanding(bool left) => Machines.Where(m => m.Skidder && m.Site != null).Select(m => StackAt(m.Destination)).Prepend(CrewLanding)
+        .Concat(Stacks.Where(s => s.Volume >= WaitingLoad && left && IsRoadLanding(s.Tile)))
+        .Where(landing => landing != null).OrderByDescending(landing => landing.Volume)   // where most wood lies; a crew's landing that is still empty last
+        .FirstOrDefault(landing => FreeTruck(landing) != null && NeedsTruck(landing));
     // A crew whose felling is out of season stands idle in it: it goes to a job whose season is on, and that felling waits for its own.
     private ForestMachine FreeSkidder => Machines.Find(m => m.Skidder && !m.Working && !m.HomeRequested && !m.Upkeep.Broken) ??
         Machines.Find(m => m.Skidder && !m.HomeRequested && !m.Upkeep.Broken && WaitsForSeason(m));
@@ -38,8 +40,11 @@ partial class ForestryLogistics
         machine.Crew is { Phase: SkidderPhase.AwaitStems, NoTree: true, Next: < 0 };
     private ForestMachine FreeForwarder => FreeMachine(ForestMachineKind.Forwarder);
     /// <summary>The processor piles beside a trail, nothing clears the pile, and a forwarder stands free: the same order sends it.</summary>
-    internal bool PileAwaitsForwarder => WaitingPile != null && FreeForwarder != null;
-    private TimberStack WaitingPile => Stacks.Where(s => s.Volume >= WaitingLoad && !Sites.Exists(AwaitsCrew)).OrderByDescending(s => s.Volume).Prepend(WorkingProcessor?.Target)
+    internal bool PileAwaitsForwarder => AwaitsForwarder(!Sites.Exists(AwaitsCrew));
+    private bool AwaitsForwarder(bool left) => WaitingPile(left) != null && FreeForwarder != null;
+    /// <summary>Wood lies somewhere and a vehicle for it stands free, whatever felling waits for a crew: an order without a tile sends it.</summary>
+    internal bool WoodLeftBehind => AwaitsTruck(true) || AwaitsForwarder(true);
+    private TimberStack WaitingPile(bool left) => Stacks.Where(s => left && s.Volume >= WaitingLoad).OrderByDescending(s => s.Volume).Prepend(WorkingProcessor?.Target)
         .FirstOrDefault(pile => pile != null && IsForestPile(pile) && !Carried(pile));
     /// <summary>The stack the crew's truck serves: the processor's own beside a road, else the one its forwarder carries to.</summary>
     private TimberStack CrewLanding => WorkingProcessor?.Target is not { } pile ? null : !IsForestPile(pile) ? pile
@@ -55,8 +60,9 @@ partial class ForestryLogistics
     internal IEnumerable<int> DispatchCrewWork(int tile)
     {
         var carrier = new WorkResult<string>();
-        if (PileAwaitsForwarder) {
-            var pile = WaitingPile;
+        bool left = tile < 0 || !Sites.Exists(AwaitsCrew);
+        if (AwaitsForwarder(left)) {
+            var pile = WaitingPile(left);
             var upper = new WorkResult<(TimberStack Landing, bool Placed)>();
             foreach (int unit in UpperLandingWork(pile, upper)) yield return unit;
             if (upper.Value.Landing != null) {
@@ -64,10 +70,10 @@ partial class ForestryLogistics
                 Status = $"{StackName(pile)} · {carrier.Value}.";
             }
             // A pile cut off from the road does not keep the trucks at home.
-            if (upper.Value.Landing != null || !LandingAwaitsTruck) yield break;
+            if (upper.Value.Landing != null || !AwaitsTruck(left)) yield break;
         }
-        if (LandingAwaitsTruck) {
-            var waitingLanding = WaitingLanding;
+        if (AwaitsTruck(left)) {
+            var waitingLanding = WaitingLanding(left);
             foreach (int unit in SendCrewTruckWork(waitingLanding, carrier)) yield return unit;
             Status = $"#{waitingLanding.Id} sarang · {carrier.Value}.";
             yield break;

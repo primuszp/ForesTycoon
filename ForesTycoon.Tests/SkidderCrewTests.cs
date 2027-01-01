@@ -592,6 +592,32 @@ public sealed class SkidderCrewTests
         Assert.True(all.Count(x => x.Skidder.Ledger.Moved > 5) > 1 && s.Logistics.Stacks.Sum(x => x.Volume) > 50, string.Join(" || ", all.Select(Where)));
     }
 
+    // The road goes on past the trail: whoever waits there for its turn stands on the verge.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ATruckGetsPastASkidderThatWaitsForItsTrail(bool fromTheWest)
+    {
+        int[] large = [.. from u in Enumerable.Range(9, 5) from v in Enumerable.Range(10, 5) select Tile(u, v)];
+        var s = Build(trail: true, stand: large);
+        var other = Second(s);
+        Assert.True(Send(s, Tile(11, 12)) && Send(other, Tile(11, 12)), s.Logistics.Status);
+        bool Waits(Scene x) => !x.Skidder.AtHome && x.Crew is { Backing: true, Phase: SkidderPhase.ToStand } && x.Skidder.State == ForestMachineState.Parked && s.Map.IsRoadTile(x.Skidder.Tile);
+        Assert.True(RunUntil(s, 3000, () => Waits(s) || Waits(other)), Where(s) + " || " + Where(other));
+        int[] way = [.. Enumerable.Range(2, 20).Select(u => Tile(u, Road))];
+        var truck = s.Vehicles.SpawnTransit(fromTheWest ? way : [.. way.Reverse()]);
+        s.Vehicles.IsNarrow = _ => true;   // as at a junction
+        bool met = false; double held = 0; string why = null;
+        for (int i = 0; i < 300 * 30 && !truck.TransitArrived; i++) {
+            Step(s);
+            foreach (var x in new[] { s, other }) met |= Waits(x) && (x.Skidder.Kinematics.Units[0].Axle - truck.BodyPoint(0)).Length < 5;
+            if (truck.TrafficWait > held) (held, why) = (truck.TrafficWait, $"{truck.TrafficReason} at {truck.RoutePosition:F2} {truck.BodyPoint(0)}, {Where(s)} {s.Skidder.Kinematics?.Units[0].Axle} || {Where(other)} {other.Skidder.Kinematics?.Units[0].Axle}");
+        }
+        Assert.True(held < 30, $"held up for {held:F0} s: {why}");
+        Assert.True(truck.TransitArrived, $"truck {truck.RoutePosition:F2} {truck.TrafficReason} {truck.TrafficWait:F0}, {Where(s)} || {Where(other)}");
+        Assert.True(met || !fromTheWest, "nobody was in the way");
+    }
+
     [Fact]
     public void ABrokenSkidderLeavesTwoLoadsAtMost()
     {

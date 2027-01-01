@@ -338,6 +338,23 @@ public sealed class RoadMannersTests
         Assert.True(ticks > 120 * 30, "they never stood");
     }
 
+    // One lost its turn halfway across the road, in front of the nose of the other.
+    [Fact]
+    public void TwoTrucksThatBlockEachOtherGetApart()
+    {
+        var s = Build();
+        var straight = s.Fleet.SpawnTransit(Road);
+        var across = s.Fleet.SpawnTransit([.. Road.Reverse()]);
+        for (int i = 0; i < 6000 && straight.RoutePosition < 4; i++) { s.Logistics.Update(4d / 30); s.Fleet.Update(1d / 30); }
+        var (axle, yaw) = straight.Kinematics.Units[0];
+        across.SteeringDriver = new(new VehicleKinematics(across.Spec.Geometry, axle + PlanPoint.Forward(yaw) * 7.3 + PlanPoint.Left(yaw) * 1.7, yaw + 95 * Math.PI / 180), 1);
+        across.ReplaceRoute(across.Route, across.RoadRoute, across.Route.Length - 1 - straight.RoutePosition - .47);
+        double held = 0;
+        for (int i = 0; i < 9000 && !(straight.TransitArrived && across.TransitArrived); i++) { s.Logistics.Update(4d / 30); s.Fleet.Update(1d / 30); held = Math.Max(held, Math.Min(straight.TrafficWait, across.TrafficWait)); }
+        Assert.True(straight.TransitArrived && across.TransitArrived, $"{straight.RoutePosition:F2} {straight.TrafficReason} {straight.TrafficWait:F0} | {across.RoutePosition:F2} {across.TrafficReason} {across.TrafficWait:F0} {across.SteeringBlockedReason}");
+        Assert.True(held > 60, $"they never stood: {held:F0} s");
+    }
+
     // The bay lies in the mouth of the trail: the loaded machine waits for the bay, the one that stands there for the trail.
     [Fact]
     public void AForwarderGetsToABayWhereAnotherMachineWaitsForItsTrail()
@@ -436,6 +453,27 @@ public sealed class RoadMannersTests
         truck.Broken = false;
         for (int i = 0; i < 1500 && !truck.TransitArrived; i++) { s.Logistics.Update(4d / 30); s.Fleet.Update(1d / 30); m.State = ForestMachineState.Driving; }
         Assert.True(truck.TransitArrived, $"truck {truck.RoutePosition:F2} {truck.TrafficReason}, machine {m.PathPosition:F2}");
+    }
+
+    // Halfway round a standing machine it would wait for its bay on the wrong side of the road, where the truck in that bay has to get out.
+    [Fact]
+    public void ASkidderDoesNotPullOutWhileItsBayIsTaken()
+    {
+        var s = Build();
+        int[] way = Road[9..21].Reverse().ToArray();
+        int pile = PileBeside(s.Logistics, way[^1]);
+        var parked = Machine(s.Logistics, way[..7]);
+        for (int i = 0; i < 1500 && !parked.Arrived; i++) s.Logistics.Update(4d / 30);
+        parked.State = ForestMachineState.Parked;
+        var truck = s.Fleet.SpawnTransit(way.Reverse().ToArray()[..^2]);
+        s.Logistics.Trucks.Add(new FleetTruck { Id = 1, Phase = TruckPhase.ToHome, Vehicle = truck });
+        truck.Broken = true;   // it stands in the bay until the skidder has come up
+        var m = Machine(s.Logistics, way);
+        (m.Skidder, m.Crew, m.Goal, m.Destination, m.Cargo) = (true, new SkidderCrew(), ForestMachineState.Unloading, pile, 5);
+        for (int i = 0; i < 900; i++) { s.Logistics.Update(4d / 30); s.Fleet.Update(1d / 30); m.State = ForestMachineState.Driving; }
+        truck.Broken = false;
+        for (int i = 0; i < 2500 && !truck.TransitArrived; i++) { s.Logistics.Update(4d / 30); s.Fleet.Update(1d / 30); m.State = ForestMachineState.Driving; }
+        Assert.True(truck.TransitArrived, $"truck {truck.RoutePosition:F2} {truck.TrafficReason}, skidder {m.PathPosition:F2} {m.Passing}");
     }
 
     // On a short trail the skidder has its bay from the first tile on: a truck that comes later waits for it, never both for each other.

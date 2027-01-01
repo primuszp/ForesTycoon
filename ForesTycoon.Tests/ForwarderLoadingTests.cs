@@ -2,6 +2,21 @@ using OpenTK.Mathematics;
 namespace ForesTycoon.Tests;
 public class ForwarderLoadingTests
 {
+    // Rounding once made a log half a micrometre too long, and the saved game refused to load.
+    [Fact]
+    public void NoCrosscutIsLongerThanALogAndOlderSavesLoadAllTheSame()
+    {
+        for (int i = 0; i < 4000; i++) {
+            var tree = new ForestTree(7, 42, ForestSpecies.Oak, .3f, .4f, 1337, 0, 80, new(.12f + i % 37 * .011f, 9 + i * .0053f, 3.8f), default, 1);
+            var stem = new GroundTimber(tree, ForestTree.Volume(tree.Dimensions));
+            var pieces = Array.Empty<CutLog>();
+            CutLog.Feed(ref pieces, stem, new(new(stem.Volume, stem.Volume * 40, stem.Volume * tree.Dimensions.Diameter), default, default));
+            Assert.All(pieces, p => Assert.True(p.Length <= CutLog.Metres, $"{p.Length:R} m"));
+        }
+        CutLog[] saved = [new(7, 0, MathF.BitIncrement(CutLog.Metres), new(new(.5, 20, .15), default, default))];
+        Assert.Equal(CutLog.Metres, CutLog.Restore(saved, .5, 20)[0].Length);
+    }
+
     [Fact]
     public void TakingTheLastCutLogLeavesASaveableEmptyStack()
     {

@@ -13,6 +13,7 @@ sealed partial class VehicleSystem
     internal Func<IEnumerable<PlanPoint>> ServiceCars;
 
     /// <summary>Lateral distance, in metres, at which a truck and a machine touch, with a hand's breadth to spare.</summary>
+    internal const double BodyPass = 2.75;   // metres between the centre lines of a machine and a truck side by side, one of them standing
     internal const double MachineWidth = 3.3; // metres, including clearance
     /// <summary>A truck stops this far from the point where it would touch a machine.</summary>
     private const double MachineGap = .7;
@@ -116,7 +117,7 @@ sealed partial class VehicleSystem
             }
             foreach (var (machine, points) in contacts) {
                 if (machine.YieldsTo == truck.Id || (points[0] - here).Length > range) continue;
-                var (contact, nearest) = Contact(truck, points);
+                var (contact, nearest) = Contact(truck, points, machine.State == ForestMachineState.Parked ? BodyPass : MachineWidth);
                 yield return 1;
                 if (double.IsNaN(contact)) continue;
                 bool driving = machine.State == ForestMachineState.Driving && !machine.Standing && machine.YieldsTo < 0;

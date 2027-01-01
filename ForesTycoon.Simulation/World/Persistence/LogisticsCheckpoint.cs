@@ -92,8 +92,10 @@ namespace ForesTycoon
             { yield return 1;
                 CheckpointGuard.Require(m != null && terrain.IsValidTileId(m.TileId) && destinations.Add(m.TileId) &&
                     m.Footprint != null && (m.Footprint.Length == 4 || Enum.IsDefined(m.Kind) && m.Footprint.Length == m.Kind.PlotSide() * m.Kind.PlotSide()) && Array.IndexOf(m.Footprint, m.TileId) >= 0, "sawmill footprint");
-                foreach (int id in m.Footprint) { yield return 1; CheckpointGuard.Require(terrain.IsValidTileId(id) && terrain.IsBuildingTile(id) &&
-                    footprints.Add(id) && !used.Contains(id), "sawmill tile"); }
+                foreach (int id in m.Footprint) { yield return 1;
+                    // Saves from when a plant could be built on a marked felling: its plot leaves the felling.
+                    if (used.Remove(id) && sites.Find(x => Array.IndexOf(x.Tiles, id) >= 0) is { Tiles.Length: > 1 } felling) felling.Tiles = Array.FindAll(felling.Tiles, t => t != id);
+                    CheckpointGuard.Require(terrain.IsValidTileId(id) && terrain.IsBuildingTile(id) && footprints.Add(id) && !sites.Exists(x => Array.IndexOf(x.Tiles, id) >= 0), "sawmill tile"); }
                 int plot = (int)Math.Round(Math.Sqrt(m.Footprint.Length));
                 CheckpointGuard.Require(m.Front is >= 0 and <= 4, "plant front");
                 // The first saves with a lane did not name the side: it is the one the lane runs along.

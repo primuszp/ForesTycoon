@@ -7,7 +7,6 @@ namespace ForesTycoon;
 internal sealed partial class ForestryLogistics
 {
     private const double MachineLookAhead = .9;
-    private const double BodyPass = 2.75;   // metres between the centre lines of a machine and a truck side by side
     private double RoadLane => WorldScale.LaneOffset / terrain.TileWidth;
     internal double TileMetres => terrain.TileWidth / Engine.WorldScale.MetresToWorld;
 
@@ -38,6 +37,8 @@ internal sealed partial class ForestryLogistics
         // The work place decides where the machine stands at the end.
         if (machine.Goal is ForestMachineState.Loading or ForestMachineState.Unloading && i >= last - 1 ||
             machine.Goal == ForestMachineState.Felling && i == last) return 0;
+        // A skidder that is to back into a trail waits for it on the verge, where the trucks get past.
+        if (machine.Crew is { Backing: true, Phase: SkidderPhase.ToStand } && i == (terrain.IsRoadTile(machine.Path[last]) ? last : 0)) return 3;
         if (i == 0 || i == last) return 1;
         var into = (DrivingCentre(machine.Path[i]) - DrivingCentre(machine.Path[i - 1])).Xy;
         var away = (DrivingCentre(machine.Path[i + 1]) - DrivingCentre(machine.Path[i])).Xy;
@@ -126,7 +127,7 @@ internal sealed partial class ForestryLogistics
                     continue;
                 }
                 // Past a truck that stands it only has to keep the bodies apart: both would wait for each other otherwise.
-                double reach = truck.CurrentSpeed > .001 ? touch : BodyPass;
+                double reach = truck.CurrentSpeed > .001 ? touch : VehicleSystem.BodyPass;
                 if (Touches(truck, machine.PathPosition, touch) || !Touches(truck, machine.PathPosition + .3, reach) &&
                     !Touches(truck, machine.PathPosition + .6, reach) && !Touches(truck, machine.PathPosition + MachineLookAhead, reach)) continue;
                 machine.YieldsTo = truck.Id;
@@ -149,7 +150,7 @@ internal sealed partial class ForestryLogistics
                     machine.PathPosition + ahead > last || Math.Abs((pose.Axle - lane).Dot(left)) >= touch) continue;
                 // Truck ids are positive. Keep a machine pass distinct even after a reload.
                 var detour = new PassingMove(-other.Id, machine.PathPosition + ahead);
-                if (CanPass(machine.Path, detour) && LaneFree(here, pose.Axle, forward, left, machine, null, obstacle: other)) {
+                if (CanPass(machine.Path, detour) && !WaitsBeside(detour) && LaneFree(here, pose.Axle, forward, left, machine, null, obstacle: other)) {
                     machine.Passing = detour;
                     aside = detour.Offset(machine.PathPosition);
                 } else free = Math.Min(free, along - PassingMove.HalfLength * tile);
@@ -164,6 +165,9 @@ internal sealed partial class ForestryLogistics
         }
         return free;
 
+        // It would have to stop for its bay while still on the wrong side, in the way of the truck that is to leave that bay.
+        bool WaitsBeside(PassingMove pass) => machine.Goal is ForestMachineState.Loading or ForestMachineState.Unloading &&
+            machine.PathPosition <= BayWait(machine) && pass.Centre + PassingMove.HalfLength > BayWait(machine) && BayUnavailable(machine, machine.Path[^1]);
         bool Near(Vehicle truck) => (truck.BodySample(.5) - here).Length < 5 * tile;
         bool Touches(Vehicle truck, double position, double reach)
         {

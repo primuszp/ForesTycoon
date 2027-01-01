@@ -38,7 +38,7 @@ sealed partial class VehicleSystem
 
     private static bool Transferring(Vehicle v) => !v.Transit && (v.LocalCargo || v.CargoStopsEnabled) &&
         v.TransportState is not (VehicleTransportState.Hauling or VehicleTransportState.Returning);
-    private static bool LeavesBay(Vehicle v) => v.LocalCargo && !v.Transit || v.FleetOwner?.Phase == TruckPhase.ToHome;
+    private static bool LeavesBay(Vehicle v) => v.LocalCargo && !v.Transit || v.LeavesStand || v.FleetOwner?.Phase == TruckPhase.ToHome;
     private static bool NeedsBay(Vehicle v) => (v.LocalCargo || v.FleetOwner != null || v.HeadsForStand) && v.FleetOwner?.Phase != TruckPhase.ToHome;
     private static bool NoSpace(Vehicle v) => v.TransportState == VehicleTransportState.Hauling &&
         v.FleetOwner?.Target is {} target && target.FreeSpace < v.CargoAmount;
@@ -140,7 +140,7 @@ sealed partial class VehicleSystem
             if (p.At <= .01 && LeavesBay(p.Truck) && (InboundNextDoor(p) is {} owner ||
                 waiting.ContainsKey(p.Truck) && (claimedBays.TryGetValue(p.Tile(0), out owner) | usedBays.Contains(p.Tile(0))))) {
                 Limit(p.Truck, 0, "Rakodóra vár", p.Tile(0), owner);
-                p.Truck.DockQueued = true;
+                p.Truck.DockQueued = !SqueezesPast(p.Truck, owner);
             }
     }
 
@@ -302,7 +302,7 @@ sealed partial class VehicleSystem
             }
         }
         blocker = null;
-        reason = "Nincs hely a kereszteződés után";
+        reason = RoomWait;
         // Everyone ahead may have to queue between this zone and the next one.
         return p.Bay || p.Clear <= Math.Min(p.Room - Spacing * ahead, stopped - Spacing * (1 + moving)) + 1e-6;
     }

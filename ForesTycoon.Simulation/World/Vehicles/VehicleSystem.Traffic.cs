@@ -137,12 +137,13 @@ sealed partial class VehicleSystem
         cargoDocks.Clear();
         crossings.Clear();
         foreach (var truck in vehicles) truck.BeginTrafficStep();
+        UntieKnots();
         foreach (var v in vehicles) {
             if (!v.AtDepotGate) continue;
             foreach (var lead in vehicles) {
                 if (!BlocksDeparture(v, lead) && !Passing(lead, v.Route[0])) continue;
                 v.DockQueued = true;
-                Limit(v, 0, "A telephely kijáratára vár", v.Route[0], lead);
+                Limit(v, 0, GateWait, v.Route[0], lead);
                 break;
             }
             yield return 1;
@@ -283,7 +284,7 @@ sealed partial class VehicleSystem
                 foreach (var a in traffic[index]) {
                     double before = a.Truck.TrafficLimit;
                     if (a.From >= 0 && a.To >= 0 && a.Distance >= a.StopAt(false) - .01 && !ExitFree(a))
-                        Limit(a.Truck, a.Distance - BlockedLine(a, traffic[index], tile), "A kijárat foglalt", tile);
+                        Limit(a.Truck, a.Distance - BlockedLine(a, traffic[index], tile), ExitWait, tile, Find(a.Truck.BlockingVehicle));
                     changed |= a.Truck.TrafficLimit < before;
                     yield return 1;
                 }
@@ -398,6 +399,7 @@ sealed partial class VehicleSystem
         a.Truck.TrafficLimit >= a.Truck.RoutePosition + a.Distance + ExitLine(a.Truck) - 1e-6;   // as FindZone rounds
     private static void Limit(Vehicle truck, double gap, string reason, int tile, Vehicle blocker = null)
     {
+        if (!InLine(reason) && SqueezesPast(truck, blocker)) return;
         double stop = truck.RoutePosition + Math.Max(0, gap);
         if (stop > truck.TrafficLimit) return;
         // Follow already chose the nearer leader (or the lower ID). Two gaps can give the same hard stop.

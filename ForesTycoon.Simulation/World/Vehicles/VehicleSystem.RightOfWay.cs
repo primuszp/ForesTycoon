@@ -168,7 +168,7 @@ sealed partial class VehicleSystem
                 if (!dock && inside) continue;
                 Limit(v, gap - line, noSpace ? "A fogadó sarang megtelt" :
                     dock ? "Rakodóra vár" : "Kitér a szűkület előtt", tile, blocker);
-                if (dock && gap == 0 && v.LocalCargo) v.DockQueued = true;
+                if (dock && gap == 0 && v.LocalCargo && !SqueezesPast(v, blocker)) v.DockQueued = true;
                 continue;
             }
             if (dock && gap > 3) continue;

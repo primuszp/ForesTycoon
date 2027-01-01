@@ -159,7 +159,7 @@ namespace ForesTycoon
                 }
                 if (vehicle.Freight != null && vehicle.RoutePosition == 0 && !vehicle.TransitArrived &&
                     vehicles.Exists(other => other.Id < vehicle.Id && other.Freight != null && other.Route[0] == vehicle.Route[0]
-                        && other.RoutePosition < 1 && !other.TransitArrived)) {
+                        && other.RoutePosition < 1 && !other.TransitArrived && !(other.LeavesStand && other.DockQueued))) {   // that one stands off the lane and lets this one go
                     vehicle.Hold();
                     return;
                 }

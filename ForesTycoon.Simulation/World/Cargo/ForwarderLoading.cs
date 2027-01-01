@@ -30,7 +30,7 @@ namespace ForesTycoon
                     last.Start + last.Length >= at - .001f && end - last.Start <= Metres + .0001f) {
                     pieces = (CutLog[])pieces.Clone();
                     pieces[^1] = last with { Length = Math.Min(Metres, end - last.Start), Grades = last.Grades + part };
-                } else pieces = [..pieces, new(stem.Tree.Id, at, end - at, part)];
+                } else pieces = [..pieces, new(stem.Tree.Id, at, Math.Min(Metres, end - at), part)];
                 if (amount >= grades.Total.Volume) break;
                 grades -= part;
                 at = boundary;
@@ -65,12 +65,13 @@ namespace ForesTycoon
             TimberGrades sum = default;
             foreach (var log in pieces) {
                 CheckpointGuard.Require(log.TreeId != 0 && float.IsFinite(log.Start) && log.Start >= 0 &&
-                    log.Length is > 0 and <= Metres && log.Volume > 0 && log.Diameter > 0 && log.Grades.Total.Girth > 0, "cut log");
+                    log.Length is > 0 and <= Metres + .0001f && log.Volume > 0 && log.Diameter > 0 && log.Grades.Total.Girth > 0, "cut log");
                 log.Grades.Validate(volume, value);
                 sum += log.Grades;
             }
             sum.Validate(volume, value);
-            return pieces;
+            // Saves from before the crosscut was clamped hold logs that rounding made a hair too long.
+            return Array.ConvertAll(pieces, log => log with { Length = Math.Min(Metres, log.Length) });
         }
     }
 

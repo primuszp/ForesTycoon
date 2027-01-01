@@ -265,7 +265,7 @@ sealed partial class VehicleSystem
                 other.RoutePosition % (other.Route.Length - 1) == 0) continue;
             if ((other.Kinematics.Units[0].Axle - v.Kinematics.Units[0].Axle).Length > 4 * v.MetresPerTile) continue;
             var occupied = road[..other.RoadBoxes(road)];
-            if (!RigBox.Touch(rig, occupied) && !RigBox.Touch(incoming, occupied)) continue;
+            if (!RigBox.Touch(rig, occupied) && !RigBox.Touch(incoming, occupied) || SqueezesPast(v, other)) continue;
             Limit(v, 0, RigWait, -1, other);
             return false;
         }
@@ -301,7 +301,7 @@ sealed partial class VehicleSystem
         int count = 0, boxesPerPose = 0;
         Span<RigBox> road = stackalloc RigBox[MaxRigBoxes];
         foreach (var other in vehicles) {
-            if (other == v || other.Kinematics == null || (front.Axle - other.Kinematics.Units[0].Axle).Length > 5 * v.MetresPerTile) continue;
+            if (other == v || other.Kinematics == null || SqueezesPast(v, other) || (front.Axle - other.Kinematics.Units[0].Axle).Length > 5 * v.MetresPerTile) continue;
             // Adjacent doors share an apron. The first rig may still sweep back
             // across the second door even when its cab is currently clear.
             if (through && !turning && other.LocalCargo && other.Route.Length > 1 &&
@@ -386,6 +386,7 @@ sealed partial class VehicleSystem
             foreach (var other in vehicles) {
                 if (other == v || !OnRoad(other)) continue;
                 if ((other.Kinematics.Units[0].Axle - v.Kinematics.Units[0].Axle).Length > (4 + v.CurrentSpeed * dt) * v.MetresPerTile) continue;
+                if (SqueezesPast(v, other)) continue;
                 CheckPair(v, other, dt);
                 yield return 1;
             }

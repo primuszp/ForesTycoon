@@ -476,7 +476,7 @@ namespace ForesTycoon
                 foreach (int unit in RefreshTruckNavigationWork(truck)) yield return unit;
                 if (!v.Broken && !truck.HomeRequested && truck.Phase == TruckPhase.Working &&
                     v.TransportState is VehicleTransportState.Waiting or VehicleTransportState.Loading &&
-                    v.CargoAmount == 0 && AvailableFor(truck) <= 0 && SupplyApproaching(truck.Source, v.Route[0])) {
+                    v.CargoAmount == 0 && AvailableFor(truck) <= 0 && (SupplyApproaching(truck.Source, v.Route[0]) || HoldsUp(v))) {
                     foreach (int unit in ReturnWork(truck, v.Route[0], yieldBay: true)) yield return unit;
                     continue;
                 }
@@ -533,6 +533,9 @@ namespace ForesTycoon
         private float CutWoodComing(FleetTruck truck) => Machines
             .Where(m => m.Kind == ForestMachineKind.Forwarder && m.Source != null && m.Destination == truck.Source.Tile && !m.HomeRequested && m.State != ForestMachineState.Parked)
             .Sum(m => m.Cargo + m.Source.Available(DestinationGrade(truck.Destination)));
+
+        // Without a load to wait beside, it only stands in the way of one that has to get past.
+        private bool HoldsUp(Vehicle waiting) => Vehicles.Vehicles.Any(v => v.BlockingVehicle == waiting.Id && v.TrafficWait > VehicleSystem.KnotSeconds / 4);
 
         private bool SupplyApproaching(TimberStack source, int bay) =>
             Trucks.Exists(t => t.Target == source && t.Vehicle is { CargoAmount: > 0 } v && v.Route[^1] == bay) ||

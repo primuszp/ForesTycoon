@@ -1,4 +1,4 @@
-namespace ForesTycoon.Tests;
+﻿namespace ForesTycoon.Tests;
 
 [SpeciesBook]
 public sealed class CrewDispatchTests
@@ -206,7 +206,11 @@ public sealed class CrewDispatchTests
         Assert.True(l.AwaitsCrew(l.Sites[0]));
         Assert.False(l.LandingAwaitsTruck);
 
-        l.Sites.Clear();   // that felling is done
+        // That felling is done. A crew at work elsewhere has brought nothing to its landing yet: the truck goes where the wood lies.
+        int empty = Enumerable.Range(0, world.Map.Tiles.Count).First(t => l.CanPlaceStack(t) && l.IsRoadLanding(t) && t != tile);
+        Assert.True(l.PlaceStack(empty), l.Status);
+        l.Machines.Add(new ForestMachine { Id = 90, Kind = ForestMachineKind.Forwarder, Skidder = true, Crew = new(), Site = l.Sites[0], Destination = empty, Path = [tile], TuningSource = l });
+        l.Sites.Clear();
         Assert.True(l.LandingAwaitsTruck);
         world.QueueDispatchCrew(-1); world.ExecutePendingCommands();
         Assert.True(l.Trucks.Single().OnHaul && l.Trucks.Single().Source.Tile == tile, l.Status);
@@ -309,17 +313,20 @@ public sealed class CrewDispatchTests
         Assert.False(l.PileAwaitsForwarder);
     }
 
-    [Fact]
-    public void APileLeftBesideATrailIsOfferedToTheFreeForwarder()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]   // the felling may be cut off: it does not keep the pile waiting for good
+    public void APileLeftBesideATrailIsOfferedToTheFreeForwarder(bool marked)
     {
         using var world = Mountain();
         var l = world.Logistics;
         MarkFellingOnATrail(world);
-        l.Sites.Clear();   // the processor has finished there and moved on
+        if (!marked) l.Sites.Clear();   // the processor has finished there and moved on
         int tile = Enumerable.Range(0, world.Map.Tiles.Count).Last(t => l.CanPlaceStack(t) && !l.IsRoadLanding(t));
         Assert.True(l.PlaceStack(tile), l.Status);
         l.StackAt(tile).Add(10, 1000);
-        Assert.True(l.PileAwaitsForwarder);
+        Assert.Equal(!marked, l.PileAwaitsForwarder);
+        Assert.True(l.WoodLeftBehind);
         world.QueueDispatchCrew(-1); world.ExecutePendingCommands();
         Assert.True(l.Machines.Single(m => m.Kind == ForestMachineKind.Forwarder) is { Working: true } forwarder && forwarder.Source.Tile == tile, l.Status);
     }
