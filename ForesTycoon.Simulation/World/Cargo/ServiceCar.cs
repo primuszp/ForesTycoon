@@ -430,7 +430,7 @@ internal sealed partial class ForestryLogistics
         return LaneFree(axle.Axle, limit, forward, left, null, null, car);
     }
 
-    private static double Lane(TerrainMap map, int id) => map.IsRoadTile(id) && (map.GetRoadPaving(id) != RoadPaving.Dirt || map.HasPassingWidth(id))
+    private static double Lane(TerrainMap map, int id) => map.IsRoadTile(id)
         ? WorldScale.LaneOffset / WorldScale.MetresToWorld : .5;
 
     internal static bool CarPose(TerrainMap map, ServiceCar car, float alpha, out Vector3 at, out Vector3 heading)

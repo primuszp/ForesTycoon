@@ -12,7 +12,7 @@ A rajz és a szimuláció **ugyanazt** a méretet használja (`TerrainMap.Surfac
 | Padka oldalanként | 1,5 m | 1,5 m | 1,8 m |
 | **Korona** | **10,6 m** | **9,6 m** | **7,6 m** |
 | Választható burkolat | aszfalt | aszfalt | aszfalt, makadám, földút |
-| Szembejövő | elfér a sávjában | elfér a sávjában | makadámon és aszfalton a padkára húzódva; földúton csak kitérőben |
+| Szembejövő | elfér a sávjában | elfér a sávjában | minden burkolaton a padkára húzódva |
 | Felfestés | középvonal, szélvonal | középvonal | nincs |
 | Építés, eFt/csempe | 1040 | 650 | aszfalt 390, makadám 200, földút 70 |
 

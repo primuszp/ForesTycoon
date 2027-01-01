@@ -48,7 +48,7 @@ A térkép egy lencse is: a menedzsmentnézetben színezve mutatja az osztályok
 | Elem | Ár (kód) | Szerep | Korlát |
 |---|---|---|---|
 | Közelítőnyom | 30 eFt/csempe | A kihordó útja a részletben, a sarangig. | Csak gép járhat rajta. Kopik, esőben nyomot vág. |
-| Földút | 70 eFt/csempe | Olcsó első feltárás. | Egysávos, egyszerre csak egy irányból járható. Időjárásfüggő. |
+| Földút | 70 eFt/csempe | Olcsó első feltárás. | Egysávos, a szembejövők a szélére húzódva férnek el. Időjárásfüggő. |
 | Makadám | 200 eFt/csempe | A birtok gerince, a rakodók bekötése. | Közepesen kopik. |
 | Aszfalt | 650 eFt/csempe | Nagy forgalmú főút a malomig. | Drága, keveset kopik. |
 | Vasút | a makadám 1,5-szerese, lejtőn +150 eFt alapozás | Tömeges, nagy távolságú fuvar a rakodóállomástól a malomig. | Csak állomástól állomásig visz. Váltó 400 eFt. Szintbeni kereszteződésnél vár. |

@@ -647,7 +647,10 @@ namespace ForesTycoon
         private bool BayUnavailable(ForestMachine machine, int tile)
         {
             if (machine.Goal == ForestMachineState.Unloading && IncomingSpace(null, StackAt(machine.Destination)) <= 0) return true;
-            if (Machines.Exists(other => other != machine && UsesBay(other, tile))) return true;
+            // One that only crosses the bay may be waiting there for this very machine to come off the trail.
+            bool knot = machine.WorkTime > VehicleSystem.KnotSeconds;
+            if (Machines.Exists(other => other != machine && UsesBay(other, tile) &&
+                !(knot && other.State == ForestMachineState.Driving && other.Standing && other.Path[^1] != tile))) return true;
             // The processor's delivery comes first: the forwarder waits one tile short until the pile is its own.
             // Not for one that a full pile, or this very queue on the trail, keeps from getting there.
             if (machine.Goal == ForestMachineState.Loading && machine.Source.FreeSpace > .0001f) {

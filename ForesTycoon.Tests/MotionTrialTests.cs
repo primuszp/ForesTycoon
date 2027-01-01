@@ -108,8 +108,7 @@ public sealed class MotionTrialTests
             if (driver.RoutePosition + other.RoutePosition >= driver.Route.Length - 1) meeting ??= driver.RoutePosition;
         }
         Assert.All(trucks, t => Assert.True(t.TransitArrived, $"{t.Id} at {t.RoutePosition:F2} / {t.Route.Length - 1} {t.TrafficReason}"));
-        if (name == "PassingPlace") Assert.InRange(meeting ?? -1, 3.5, 9.5);
-        if (name == "SingleTrack") Assert.False(meeting is > 3.5 and < 9.5);
+        if (name is "PassingPlace" or "SingleTrack") Assert.InRange(meeting ?? -1, 3.5, 9.5);
         if (name == "Crossing") Assert.True(closed && stopped);
         if (name is "Breakdown" or "BlockedExit") Assert.True(broken);
         if (name == "Braking") Assert.True(slowed && stopped && queue, $"slow={slowed}, stop={stopped}, queue={queue}");
@@ -204,6 +203,22 @@ public sealed class MotionTrialTests
         Assert.True(trucks[0].CargoAmount > 0 && trucks[1].CargoAmount == 0);
         Assert.All(trucks, t => Assert.True(t.TransitArrived));
         Assert.Empty(trial.Warnings);
+    }
+
+    // On a single-lane dirt road both draw over to the edge and drive on: nobody waits at the far end.
+    [Fact]
+    public void TwoTrucksPassEachOtherOnADirtRoadWithoutStopping()
+    {
+        using var rules = new MotionRules(RuleProject.CreateDefault());
+        using var trial = new MotionTrial(MotionTrial.Truck, TrialMotion.SingleTrack, rules);
+        var trucks = trial.World.Logistics.Vehicles.Vehicles;
+        Span<RigBox> left = stackalloc RigBox[5], right = stackalloc RigBox[5];
+        while (trial.Time < trial.Duration) {
+            trial.Advance(MotionTrial.Step);
+            Assert.False(RigBox.Touch(left[..trucks[0].RoadBoxes(left)], right[..trucks[1].RoadBoxes(right)]), $"Contact at {trial.Time:F2} s");
+            Assert.All(trucks, t => Assert.True(t.TransitArrived || t.RoutePosition < 1 || t.CurrentSpeed > 0, $"{t.TrafficReason} at {t.RoutePosition:F1}"));
+        }
+        Assert.All(trucks, t => Assert.True(t.TransitArrived));
     }
 
     [Theory]

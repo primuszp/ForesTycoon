@@ -338,6 +338,26 @@ public sealed class RoadMannersTests
         Assert.True(ticks > 120 * 30, "they never stood");
     }
 
+    // The bay lies in the mouth of the trail: the loaded machine waits for the bay, the one that stands there for the trail.
+    [Fact]
+    public void AForwarderGetsToABayWhereAnotherMachineWaitsForItsTrail()
+    {
+        var s = Build();
+        int x = Enumerable.Range(4, 6).First(u => s.Logistics.CanPlaceStack(u * Side + 6));
+        s.Map.MarkSkidTrailPath(x * Side + 7, x * Side + 15);
+        int[] trail = Enumerable.Range(7, 9).Select(y => x * Side + y).ToArray();
+        Assert.True(s.Logistics.PlaceStack(x * Side + 6), s.Logistics.Status);
+        s.Fleet.IsNarrow = s.Map.IsSkidTrail;
+        var loaded = Machine(s.Logistics, trail.Reverse().ToArray());
+        (loaded.Goal, loaded.Destination, loaded.Cargo) = (ForestMachineState.Unloading, x * Side + 6, 5);
+        for (int i = 0; i < 1500 && loaded.PathPosition < 5; i++) s.Logistics.Update(4d / 30);
+        var enters = Machine(s.Logistics, [(x - 1) * Side + 7, .. trail]);
+        enters.PathPosition = .9;
+        bool arrived = false;
+        for (int i = 0; i < 9000 && !(arrived |= loaded.Arrived); i++) { s.Logistics.Update(4d / 30); s.Fleet.Update(1d / 30); }
+        Assert.True(arrived, $"loaded {loaded.PathPosition:F2} {loaded.WorkTime:F0}, the one that enters {enters.PathPosition:F2}");
+    }
+
     // Three tiles leave room for exactly one truck between two junctions: rounding must not take it away.
     [Theory]
     [InlineData(5)]

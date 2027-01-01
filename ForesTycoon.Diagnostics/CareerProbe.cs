@@ -8,7 +8,7 @@ namespace ForesTycoon;
 
 /// <summary>
 /// Plays a career scene with the game's own orders and prints when each element was opened and bought, in hours at normal speed.
-/// The player it stands for is steady, not clever: fells the best wood in reach, replants, opens what it can and buys in a fixed order.
+/// The computer forester plays; the probe only jumps over the closed months, saves, and tells who stands in whose way.
 /// </summary>
 internal static class CareerProbe
 {
@@ -31,29 +31,18 @@ internal sealed class CareerProbePlayer(SimulationWorld world)
     private int Rows => world.Map.Settings.TileRows;
     private int Columns => world.Map.Settings.TileColumns;
     private long step;
-    private readonly HashSet<int> felled = new();
-    private readonly HashSet<HarvestSite> shut = new();   // no crew can get there
-    private readonly HashSet<string> noted = new();
-    private static readonly FleetVehicleType[] Wishes = [FleetVehicleType.CraneRear, FleetVehicleType.Skidder, FleetVehicleType.Truck, FleetVehicleType.Processor,
-        FleetVehicleType.Forwarder, FleetVehicleType.Truck, FleetVehicleType.Semi];
-    private static readonly ForestIndustry[] Plants = [ForestIndustry.Sawmill, ForestIndustry.TimberMerchant, ForestIndustry.PowerPlant, ForestIndustry.PaperMill,
-        ForestIndustry.KaolinPit, ForestIndustry.ChemicalWorks, ForestIndustry.PrintWorks];
-    private int bought, founded;
-
     private double Hours => step / StepsPerHour;
     private void Say(string text) => Console.WriteLine(FormattableString.Invariant(
         $"{Hours,6:0.00} h  year {world.Forest.ForestYear,5:0.0}  {world.DeliveredTimber,7:0.0} m3  {world.Balance,8:0} eFt  {text}"));
-    private void Do(Action order) { order(); world.ExecutePendingCommands(); }
 
     internal void Play(double hours)
     {
         Say($"start: {string.Join(", ", L.Machines.Select(m => m.Name).Concat(L.Trucks.Select(t => t.Name)))}; standing {world.ForestStatistics.TotalTimber:0} m3");
-        int month = -1; double report = .5;
+        double report = .5;
+        var forester = new ComputerForester(world) { Say = Say };
         while (Hours < hours) {
-            for (int i = 0; i < 60; i++) { world.Update(Step); step++; Count(); }   // eight seconds of play between two looks
-            Orders(); Stuck();
-            var date = new ForestWorkCalendar(world.Forest.ForestYear);
-            if (date.Month != month) { month = date.Month; Monthly(date); }
+            for (int i = 0; i < 60; i++) { world.Update(Step); forester.Update(); step++; Count(); }
+            Pace(); Stuck();
             if (Hours >= report) {
                 // CAREER_SAVES=<folder>: a save every half hour, to open in the game.
                 if (Environment.GetEnvironmentVariable("CAREER_SAVES") is { Length: > 0 } saves) using (var file = File.Create(Path.Combine(saves, FormattableString.Invariant($"{report:0.0}.json")))) world.Save(file);
@@ -121,115 +110,11 @@ internal sealed class CareerProbePlayer(SimulationWorld world)
         foreach (var m in L.Machines.Where(m => m.Skidder && m.Site != null)) Add($"faller {m.Id} {m.Crew.Faller.Task}");
     }
 
-    private void Orders()
+    // The closed months are jumped over once the machines have nothing left to do, as the player's button does.
+    private void Pace()
     {
-        int crews = L.Machines.Count(m => (m.Skidder || m.Kind == ForestMachineKind.Harvester) && (!m.Working || m.Skidder && L.WaitsForSeason(m)) && !m.HomeRequested && !m.Upkeep.Broken);
-        bool waiting = L.Sites.Any(s => !shut.Contains(s) && L.CampOpen(s) && s.Tiles.Any(t => L.DesignatedTimber(t) > 0) && L.AwaitsCrew(s));
         bool fell = new ForestWorkCalendar(world.Forest.ForestYear).Allows(world.Forest.Gameplay, "forest.fellSeason");
-        // The closed months are jumped over once the machines have nothing left to do, as the player's button does.
         int pace = !fell && L.Stacks.Sum(s => s.Volume) < 6 && L.Machines.All(m => !m.Working || m.Skidder && L.WaitsForSeason(m)) ? 48 : 1;
-        if (world.EffectiveCalendarSpeed != pace) Do(() => world.QueueCalendarSpeed(pace));
-        if (crews > 0 && !waiting) Mark();
-        foreach (var site in L.Sites.ToArray())
-            if (crews > 0 && !shut.Contains(site) && L.CampOpen(site) && L.AwaitsCrew(site)) {
-                Do(() => world.QueueDispatchCrew(site.Tiles[0])); Say($"{(site.Thinning ? "thin" : "fell")} {site.Tiles.Sum(L.DesignatedTimber):0} m3: {L.Status}");
-                if (L.AwaitsCrew(site) && !L.Machines.Exists(m => m.Crew?.Next is { } next && Array.IndexOf(site.Tiles, next) >= 0)) shut.Add(site); else crews--;
-            }
-        if (L.LandingAwaitsTruck || L.PileAwaitsForwarder) Do(() => world.QueueDispatchCrew(-1));
+        if (world.EffectiveCalendarSpeed != pace) { world.QueueCalendarSpeed(pace); world.ExecutePendingCommands(); }
     }
-
-    // The fullest square near the network; a trail is drawn to its middle first.
-    private void Mark()
-    {
-        bool fell = new ForestWorkCalendar(world.Forest.ForestYear).Allows(world.Forest.Gameplay, "forest.fellSeason");
-        if (!fell) return;
-        const int Side = 5;   // the trail to its middle serves every corner
-        var roads = Enumerable.Range(0, world.Map.Tiles.Count).Where(world.Map.IsNetworkTile).ToArray();
-        (double Score, int Start, int End, int Middle, int Road) best = default;
-        for (int u = 2; u < Columns - Side - 2; u += 2)
-            for (int v = 2; v < Rows - Side - 2; v += 2) {
-                double volume = 0; bool free = true;
-                for (int du = 0; du < Side && free; du++) for (int dv = 0; dv < Side; dv++) {
-                    int tile = (u + du) * Rows + v + dv;
-                    if (felled.Contains(tile) || L.SiteAt(tile) != null || world.Map.HasDynamicWater(world.Map.Tiles[tile])) { free = false; break; }
-                    volume += world.Forest.AvailableTimber(tile);
-                }
-                if (!free || volume < 12) continue;
-                int mu = u + Side / 2, mv = v + Side / 2, road = -1, away = int.MaxValue;
-                foreach (int r in roads) { int d = Math.Abs(r / Rows - mu) + Math.Abs(r % Rows - mv); if (d < away) { away = d; road = r; } }
-                double score = volume / (6 + away);
-                if (away <= 16 && score > best.Score) best = (score, u * Rows + v, (u + Side - 1) * Rows + v + Side - 1, mu * Rows + mv, road);
-            }
-        if (best.Score == 0) { Once("no wood", "no wood in reach"); return; }
-        if (!world.Map.IsNetworkTile(best.Middle)) Do(() => world.QueueSkidTrailPath(best.Road, best.Middle, false));
-        Do(() => world.QueueHarvestForestArea(best.Start, best.End));
-        for (int u = best.Start / Rows; u <= best.End / Rows; u++) for (int v = best.Start % Rows; v <= best.End % Rows; v++) felled.Add(u * Rows + v);
-        if (L.Sites.Count == 0) Once("mark " + L.Status, L.Status);
-    }
-
-    private void Monthly(ForestWorkCalendar date)
-    {
-        // With the forest's own machines bought, an open plant is what it saves for.
-        bool saves = bought >= 5 && founded < Plants.Length && world.Opened(DevelopmentTree.For(Plants[founded]));
-        if (!saves) foreach (var node in DevelopmentTree.Nodes)
-            if (world.StateOf(node) == DevelopmentState.Ready && world.Balance - node.Fee > 600) { Do(() => world.QueueOpenDevelopment(node.Id)); Say("OPEN " + node.Name); }
-        if (date.Month is 3 or 9) Replant();
-        var depot = L.Depots[0];
-        if (!saves && bought < Wishes.Length && world.Opened(DevelopmentTree.For(Wishes[bought]))) {
-            if (L.FreeYard(depot) == null) { if (world.Opened(DevelopmentTree.Yard) && world.Balance > 2500) Park(depot); }
-            else if (world.Balance - L.PurchasePrice(Wishes[bought]) > 800) { var type = Wishes[bought++]; Do(() => world.QueuePurchase(depot.TileId, type)); Say($"BUY {type}: {L.Status}"); }
-        }
-        if (founded < Plants.Length && world.Opened(DevelopmentTree.For(Plants[founded])) && world.Balance - L.PlantPrice(Plants[founded]) > 2000) Found(Plants[founded]);
-        foreach (var mill in L.Mills.Where(m => m.Works != null).ToArray()) Serve(mill);
-    }
-
-    private void Serve(Sawmill mill)
-    {
-        foreach (var cargo in Enum.GetValues<IndustrySupply>()) {
-            if (!mill.Accepts(cargo)) continue;
-            int level = cargo == IndustrySupply.ConstructionMaterials ? mill.Works.MaterialNeeded > 0 ? 0 : 99 : cargo == IndustrySupply.Export ? 0 : L.Inventory.Mills[mill.TileId].SupplyLevel(cargo);
-            for (int i = 0; i < 4 && level + L.InTransit(mill.TileId, cargo) < 24; i++) {
-                int before = L.InTransit(mill.TileId, cargo);
-                Do(() => world.QueueIndustrySupply(mill.TileId, cargo));
-                if (L.InTransit(mill.TileId, cargo) == before) break;
-            }
-        }
-    }
-
-    private void Found(ForestIndustry kind)
-    {
-        int side = kind.PlotSide(), depot = L.Depots[0].TileId, count = L.Mills.Count;
-        foreach (int tile in Enumerable.Range(0, world.Map.Tiles.Count).OrderBy(t => Math.Abs(t / Rows - depot / Rows) + Math.Abs(t % Rows - depot % Rows))) {
-            if (world.PlantLane(tile, side, 0) == 0) continue;
-            Do(() => world.QueuePlantInvestment(tile, kind));
-            if (L.Mills.Count > count) { founded++; Say($"FOUND {kind} at {tile}"); return; }
-        }
-        Once("plant " + kind, $"no place for {kind}: {L.Status}");
-    }
-
-    private void Park(Depot depot)
-    {
-        int lots = L.Lots(depot);
-        foreach (int tile in Enumerable.Range(0, world.Map.Tiles.Count).Where(t => Math.Abs(t / Rows - depot.TileId / Rows) <= 4 && Math.Abs(t % Rows - depot.TileId % Rows) <= 4)) {
-            Do(() => world.QueuePlaceParking(tile));
-            if (L.Status.Contains("buldózer")) { Do(() => world.QueueBulldoze(tile, tile + Rows + 1, BulldozeFilter.Trees)); Do(() => world.QueuePlaceParking(tile)); }
-            if (L.Lots(depot) > lots) { Say($"PARKING at {tile / Rows},{tile % Rows}"); return; }
-            if (!L.Status.Contains("egy csarnok")) Once($"parking {tile}", $"parking {tile / Rows},{tile % Rows}: {L.Status}");
-        }
-        Once("parking", $"no place for parking beside {string.Join(' ', depot.Footprint.Select(t => $"{t / Rows},{t % Rows}"))}");
-    }
-
-    private void Replant()
-    {
-        int planted = 0;
-        foreach (int tile in felled.ToArray()) {
-            if (world.Balance < 700 || planted >= 40) break;
-            if (world.Map.IsNetworkTile(tile) || L.SiteAt(tile) != null || world.Forest.AvailableTimber(tile) > 0) continue;
-            double before = world.Expenses; Do(() => world.QueuePlantForest(tile, ForestSpecies.Spruce));
-            if (world.Expenses > before) { planted++; felled.Remove(tile); }
-        }
-        if (planted > 0) Once("plant", $"planted {planted} tiles");
-    }
-
-    private void Once(string key, string text) { if (noted.Count < 60 && noted.Add(key)) Say(text); }
 }

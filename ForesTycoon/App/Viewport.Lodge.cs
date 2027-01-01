@@ -680,7 +680,7 @@ namespace ForesTycoon
                 void Button(RoadPaving paving, GameIcon icon, string label, string text) =>
                     SurfaceButton(paving, icon, $"{label} · {RoadCosts.Build(paving, world.Tuning):0} eFt", $"{RoadCosts.Name(paving)} · {RoadCosts.Build(paving, world.Tuning):0} eFt/csempe\n{text}");
                 const string narrow = "Egy sáv, széles padkával: a szembejövők a padkára húzódva, lassan férnek el. ";
-                Button(RoadPaving.Dirt, GameIcon.DirtRoad, "II. földút", "Egy sáv, egyszerre egy irányból járható; szembejövőnek kitérő kell. Esőben a talaj korlátozza.");
+                Button(RoadPaving.Dirt, GameIcon.DirtRoad, "II. földút", narrow + "Esőben a talaj korlátozza.");
                 ImGui.SameLine();
                 Button(RoadPaving.Macadam, GameIcon.Macadam, "II. makadám", narrow + "Gyorsan romlik, főleg esőben és vizes talajon.");
                 if (panelWidth > 540) ImGui.SameLine();

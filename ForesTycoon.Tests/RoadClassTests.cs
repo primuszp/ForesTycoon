@@ -50,6 +50,7 @@ public sealed class RoadClassTests
     };
 
     [Theory]
+    [InlineData(RoadPaving.Dirt)]
     [InlineData(RoadPaving.Macadam)]
     [InlineData(RoadPaving.NarrowAsphalt)]
     [InlineData(RoadPaving.Asphalt)]
