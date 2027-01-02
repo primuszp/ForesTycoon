@@ -105,8 +105,8 @@ partial class SimulationWorld
             WorldCommandKind.EditElevation => (Brush(order.A, order.C), null),
             WorldCommandKind.DigCanal => (Stroke(), null),
             WorldCommandKind.RailBuild => (((RailBuildCommand)command).Plan.Tiles, null),
-            WorldCommandKind.RoadPath when !order.Flag => (null, Stroke((RoadBend)order.D)),
-            WorldCommandKind.SkidTrailPath or WorldCommandKind.PassingPlace when !order.Flag => (null, Stroke()),
+            WorldCommandKind.RoadPath => (null, Stroke((RoadBend)order.D)),
+            WorldCommandKind.SkidTrailPath or WorldCommandKind.PassingPlace => (null, Stroke()),
             WorldCommandKind.StackSite when !order.Flag => (null, [order.A]),
             WorldCommandKind.BuildLandingSiding => (null, Logistics.FindSiding(order.A) is { } siding ? siding.Tiles.Append(siding.Landing) : [order.A]),
             _ => ((IEnumerable<int>)null, (IEnumerable<int>)null) };

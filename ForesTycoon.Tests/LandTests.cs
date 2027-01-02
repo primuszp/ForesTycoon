@@ -86,6 +86,30 @@ public sealed class LandTests
     }
 
     [Fact]
+    public void ARivalsRoadsAndTrailsStay()
+    {
+        using var world = Estate(out var l);
+        world.QueueRoadPath(At(5, 4), At(5, 20), false, RoadPaving.Dirt); world.QueueSkidTrailPath(At(5, 20), At(2, 20), false);
+        world.ExecutePendingCommands();
+        l.Estates.Add(new(1, "Hegyaljai Erdészet"));
+        l.Land.Owners[l.Land.ParcelOf(At(5, 20))] = 1;
+        // Begun on the state's land, the stroke ends on the rival's: none of it is taken up.
+        world.QueueRoadPath(At(5, 14), At(5, 20), true); world.QueueSkidTrailPath(At(4, 20), At(2, 20), true);
+        world.ExecutePendingCommands();
+        Assert.Contains("másik erdészeté", l.Status);
+        Assert.All([At(5, 14), At(5, 17), At(5, 20)], t => Assert.True(world.Map.IsRoadTile(t)));
+        Assert.All([At(4, 20), At(2, 20)], t => Assert.True(world.Map.IsSkidTrail(t)));
+        world.QueuePassingPlace(At(5, 17), At(5, 20), true);
+        l.Status = ""; world.ExecutePendingCommands();
+        Assert.Contains("másik erdészeté", l.Status);
+        // The state's and one's own may go.
+        world.QueueRoadPath(At(5, 6), At(5, 14), true);
+        world.ExecutePendingCommands();
+        Assert.All([At(5, 7), At(5, 13)], t => Assert.False(world.Map.IsRoadTile(t)));
+        Assert.True(world.Map.IsRoadTile(At(5, 14))); // the end of the road that goes on
+    }
+
+    [Fact]
     public void TheStateKeepsTheWoodOfItsRoadsides()
     {
         using var world = Estate(out var l);
