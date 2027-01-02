@@ -25,9 +25,9 @@ A képek a valódi játékablakból, ugyanarról a közeli nézetről származna
 - **Vadállatok:** élőhelyhez igazodó szarvasmozgás, járási és legelési animáció; a vízben úszó halak.
 - **Megfigyelés és mentés:** birtoktérkép, gazdálkodási nézetek, környezeti adatok, játékmentés és determinisztikus szimulációs folytatás.
 
-Az alap 1× időben a szarvasok és járművek természetes mozgási ütemet kapnak. Új világban egy erdőév 900 szimulációs másodperc: 1×-en ez körülbelül egy valós óra, 48×-on elméletileg 75 másodperc. A sebesség 1×, 4×, 16× vagy 48× lehet, az évhosszt minden pálya maga adja meg. A tényleges előrehaladást a gép terhelése is befolyásolhatja.
+Az alap 1× időben a szarvasok és járművek természetes mozgási ütemet kapnak. Új világban egy erdőév 1×-en 15 valós perc, 48×-on elméletileg 19 másodperc. A sebesség 1×, 4×, 16× vagy 48× lehet, az évhosszt minden pálya maga adja meg. A tényleges előrehaladást a gép terhelése is befolyásolhatja.
 
-Közeli nézetben a háttérben készülő geometria mellett is megmaradnak a részletes famodellek. Az évszakos lombszín és lombtalanság a GPU-n követi a naptárat. A `0caaa28` revízió rögzített próbája két év és 1633 képkocka alatt minden látható chunkot Near részletességen tartott 256× mellett, de nem történt közben háló-újraépítés. A tényleges modellváltások próbája szerepel a [generátorkiváltási tervben](docs/own-tree-generator-plan.md).
+Közeli nézetben a háttérben készülő geometria mellett is megmaradnak a részletes famodellek. Az évszakos lombszín és lombtalanság a GPU-n követi a naptárat.
 
 ### Erdészeti idényrend és ipari ellátás
 
@@ -67,7 +67,7 @@ Egy csörlős vonszoló brigáddal, egy régi teherautóval, egy rakodógépes r
 - **Brigád indítása (Termel · Kitermelés):** a kijelölt vágásba vonszolót vagy processzort küld. Ha nincs brigádra váró vágás, a szabad teherautót küldi a rakodón váró fáért.
 - **Ugrás az idényig:** a naptár gomb a következő munkaidényig szalad előre, aztán visszaáll 1×-re. Június és július a döntés szünete.
 
-A fa küszöbei és díjai a `ForesTycoon.Simulation/World/Development.cs` fájlban vannak, a tervük a [jatekhurok-fejlodes-design.md](docs/superpowers/specs/2027-01-01-jatekhurok-fejlodes-design.md) leírásban. A tempót a gépi erdész (`ComputerForester`) méri: `ForesTycoon.Diagnostics --play-career <pálya> <óra>`. Ugyanazokat a parancsokat adja ki, mint a játékos: kijelöl, brigádot küld, gépet vesz, utat tart fenn, üzemet alapít. Földet is vesz, ha a sajátja elfogyott.
+A fa küszöbei és díjai a `ForesTycoon.Simulation/World/Development.cs` fájlban vannak, a tervük a [jatekhurok-fejlodes-design.md](docs/superpowers/specs/2027-01-01-jatekhurok-fejlodes-design.md) leírásban. A tempót a gépi erdész (`ComputerForester`) méri: `ForesTycoon.Diagnostics --play-career <pálya> <óra>`. Ugyanazokat a parancsokat adja ki, mint a játékos: kijelöl, brigádot küld, gépet és földet vesz, utat tart fenn, üzemet alapít.
 
 ### Verseny – a Kettős-gerinc
 
@@ -130,7 +130,7 @@ A hegyaljai birtokon a rakodó és a fűrésztelep között már áll egy szerel
 
 Az **Erdőnapló → Erdei kisvasút → Járatok** ablakban követheted a szerelvényt, a vagon töltését, a rakodó készletét és az üzemnek már átadott mennyiséget. A **Mutasd** gomb a vonathoz visz. A **Járat indítása** önmagában is elég a rakodón lévő fa elszállításához. Az üres szerelvény vár a következő rakományra. A 12 m³-es vagon és a teherautók ugyanabból a készletből vesznek át fát. A vonat mozgása üzemanyagköltséggel jár.
 
-**Új vonal** alatt válassz szabad rakodót és faanyagot fogadó üzemet. A térképen ellenőrizd a nyomvonalat, majd az árat a szerelvénnyel együtt. A **Vonal megépítése** után külön indíthatod a járatot. Egy rakodóhoz egy önálló szerelvény tartozik, a birtokon legfeljebb 32 vonal üzemelhet. Nincsenek váltók és szintbeli keresztezések. Hagyj szabad, száraz, enyhe lejtésű sávot a pályának az erdőrészleteken és az úthálózaton kívül. Az erdőműveléshez a vasút mellett is szükség van a gépudvari útkapcsolatra.
+**Új vonal** alatt válassz szabad rakodót és faanyagot fogadó üzemet. A térképen ellenőrizd a nyomvonalat, majd az árat a szerelvénnyel együtt. A **Vonal megépítése** után külön indíthatod a járatot. Egy rakodóhoz egy önálló szerelvény tartozik, a birtokon legfeljebb 32 vonal üzemelhet. Hagyj szabad, száraz, enyhe lejtésű sávot a pályának az erdőrészleteken és az úthálózaton kívül. Az erdőműveléshez a vasút mellett is szükség van a gépudvari útkapcsolatra.
 
 Az editor **Térkép → Utak és kisvasút → Erdei kisvasút** eszközével kattints a rakodóra vagy egy út melletti üres csempére, majd a fogadóüzemre. A kezdőpályán a vonal ingyenes. A listában áthelyezheted, törölheted és kipróbálhatod a jelenethez adott vonalakat. A **Ctrl+Z** visszavonja a módosítást. A rögzített világba már beágyazott vonalak megmaradnak.
 
@@ -226,6 +226,7 @@ A megvásárolt, helyileg telepített modellek opcionálisak. A játék a repób
 | Megfigyelés / gondozás / építés | Q / W / R |
 | Termelés / szállítás | E / T |
 | Járművek / erdészet | V / F |
+| Fejlődés / birtokok / rangsor | J / N / L |
 | Környezet / gazdálkodás / grafika | K / M / G |
 | Mentés / betöltés | Ctrl vagy Cmd + S / L |
 | Súgó / fejlesztői eszközök | F1 / F12 |
@@ -242,9 +243,10 @@ C# és .NET 8, OpenTK 4.9.4, OpenGL 3.3 core, GLSL és ImGui.NET. A fix lépése
 
 | Projekt | Feladat |
 | --- | --- |
-| [ForesTycoon](ForesTycoon) | A játék indítása és futtatható diagnosztikája |
+| [ForesTycoon](ForesTycoon) | A játék indítása |
 | [ForesTycoon.Desktop](ForesTycoon.Desktop) | A játék és az editor közös jelenete, grafikus erőforrásai, bemenete és hangja |
 | [ForesTycoon.Engine](ForesTycoon.Engine) | Órák, fix lépések, rendszerek, feladatütemezés és animációs időzítés |
+| [ForesTycoon.Simulation](ForesTycoon.Simulation) | A játékvilág grafika nélkül: parancsok, gépek, gazdaság, birtokok, mentés |
 | [ForesTycoon.Ecology](ForesTycoon.Ecology) | Erdő, fajok, növekedés, talaj, víz, regionális klíma és időjárás |
 | [ForesTycoon.Map](ForesTycoon.Map) | Terepadatok, generálás, hidrológia, utak és szerkesztési szabályok |
 | [ForesTycoon.TreeModels](ForesTycoon.TreeModels) | Fafajspecifikus ágváz, törzs, korona és részletességi szintek |
@@ -253,7 +255,8 @@ C# és .NET 8, OpenTK 4.9.4, OpenGL 3.3 core, GLSL és ImGui.NET. A fix lépése
 | [ForesTycoon.Models](ForesTycoon.Models) | glTF/GLB modellek, csontvázak, animáció és megjelenítés |
 | [ForesTycoon.Effects](ForesTycoon.Effects) | Csapadék, felhőzet, köd, villámlás és vizuális effektek |
 | [ForesTycoon.Rules](ForesTycoon.Rules) | Verziózott szabálykatalógus és szerkeszthető szabálymodellek |
-| [ForesTycoon.Editor](ForesTycoon.Editor) | Önálló szabályrendszer-editor |
+| [ForesTycoon.Editor](ForesTycoon.Editor), [Editor.Core](ForesTycoon.Editor.Core) | Önálló világ- és szabályszerkesztő, illetve a grafika nélküli szerkesztési szolgáltatásai |
+| [ForesTycoon.Diagnostics](ForesTycoon.Diagnostics) | Próbák, mérések és előnézetek parancssorból |
 | [ForesTycoon.Tests](ForesTycoon.Tests) | Szimulációs, architektúra-, mentési és erőforrás-tesztek |
 
 ```sh
@@ -290,9 +293,9 @@ A közeli, két erdőéves, valódi 48× játékbeli évszakpróba képkockánk�
 dotnet run --project ForesTycoon -c Release -- --capture-seasons artifacts/seasonal-48x
 ```
 
-A `0caaa28` revízió 2026. október 10-i ellenőrzésében **1589 egységteszt és a Windows natív csomag sikeres**, a Release build figyelmeztetés és hiba nélkül készült. Az újabb revízióknál a hivatkozott CI-futások és a fenti parancsok mérvadók. A tiszta GPU-n futó új teljesítménykapu-mérés még hátralévő feladat.
+A teljes készlet 2027. január 2-án 3912 tesztből állt, és kb. fél óráig fut. Terhelt gépen néhány időkorlátos teszt elbukhat; ezeket külön kell újrafuttatni. A tiszta GPU-n futó teljesítménykapu-mérés még hátralévő feladat.
 
-A [dokumentációs tartalomjegyzék](docs/README.md) rendezi az aktuális útmutatókat, review-kat, terveket és a generált fájlok takarítását. Előnézet és takarítás a repó gyökeréből:
+A [dokumentációs tartalomjegyzék](docs/README.md) rendezi az aktuális útmutatókat, a nyitott terveket és a generált fájlok takarítását. Előnézet és takarítás a repó gyökeréből:
 
 ```powershell
 ./tools/clean-generated.ps1 -WhatIf

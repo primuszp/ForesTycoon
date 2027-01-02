@@ -1,7 +1,5 @@
 # UI/UX terv – „Erdei csend”
 
-[A meglévő elrendezés finomítása, terepi kijelölések és figyelmeztetések, natív képekkel és kipróbálható mintával (2026-11-30)](jatekfelulet-terv.hu.md)
-
 Látványterv (6 tábla): https://claude.ai/artifact/REr848rNGNybEBFHWsgNqQ
 
 ## 1. Hangulat és alapelvek
@@ -127,4 +125,3 @@ szimulációtól független (szünetben is fut, nem befolyásolja a determiniszt
 **Visszajelzés**
 - Végrehajtott parancs: a cél csempén egyetlen kifelé táguló, halványuló körvonal (0,7 s) a művelet színével.
 - Ugyanez a jel minden igére: ültetés, kitermelés, út, épület, sarang, terepformálás.
-

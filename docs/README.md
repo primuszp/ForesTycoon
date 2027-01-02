@@ -1,53 +1,49 @@
-﻿# Documentation / Dokumentáció
+# Documentation / Dokumentáció
 
 [English project overview](../README.md) | [Magyar projektáttekintés](../README.hu.md)
 
-## Current guides / Aktuális útmutatók
+Only documents that describe the current game, or plans still open, are kept here. Finished plans, dated
+reviews and measurement logs are in the Git history.
+
+Itt csak a mai játékot leíró dokumentumok és a még nyitott tervek vannak. A lezárt tervek, a dátumozott
+felülvizsgálatok és a mérési naplók a Git-történetben maradtak meg.
+
+## Game / Játék
 
 | Topic / Téma | Document / Dokumentum |
 | --- | --- |
-| Project structure / Projektfelépítés | [Architecture](architecture.md) |
-| Közúti forgalom és fuvarozás | [Szimulátorok, cikkek, mérés és fejlesztési hiányok](kozlekedesi-szimulacio.md) |
-| Erdőgazdasági motor és mentett birtokok | [Képességek, üzemi ellenőrzés és nyitott kiadási feltételek](motor-allapot-2026-11-28.hu.md) |
-| Műszaki motorfelülvizsgálat | [Réteghatárok, tick, világcsere és ellenőrzés](motor-keretrendszer.hu.md) |
-| Engine systems / Motorrendszerek | [Engine architecture](engine-architecture.md) |
-| World editor / Világszerkesztő | [Editor guide / Útmutató](rule-editor.md) |
-| Játékfelület és játékosélmény | [A meglévő HUD olvashatósága, terepi kijelölések és figyelmeztetések](jatekfelulet-terv.hu.md) |
-| Editor architecture / Editor architektúra | [Komponensek, szerkesztési parancsok és ellenőrzés](editor-architecture.md) |
-| Executable rule project / Futtatható szabályprojekt | [System dynamics and AI interface](system-dynamics.md) |
-| Model import / Modellimport | [Import contract](model-import-contract.md), [animation](animated-models.md) |
-| Local purchased assets / Helyi megvásárolt modellek | [Asset guide](logging-facility-assets.md) |
-| Known issues / Ismert hibák | [Nyitott hibák és nem ellenőrzött területek](ismert-hibak.hu.md) |
-| Tree models / Famodellek | [Shape system](tree-shape-system.md), [generation literature](tree-generation-literature.md) |
-| Forest and environment / Erdő és környezet | [Forest implementation](tree-individual-implementation.md), [environment coupling](environment-forest-coupling.md) |
-| Vadgazdálkodás és csemetevédelem | [Magasles, etető, sózó, csemetevédő cső](vadgazdalkodas.hu.md) |
-| Weather / Időjárás | [Rain, storms and snow research](rain-storm-cloud-research.md) |
-| Performance / Teljesítmény | [Large-world plan and gates](large-world-performance.md) |
+| Fejlődési fa és játékhurok | [Terv](superpowers/specs/2027-01-01-jatekhurok-fejlodes-design.md) |
+| Verseny, földvásárlás, rivális erdészet | [Terv](superpowers/specs/2027-01-01-konkurens-erdeszet-design.md) |
+| Erdőgazdálkodás és erdőrészlet | [Tevékenységek](erdogazdalkodasi-tevekenysegek.hu.md), [részlet](erdoreszlet-terv.hu.md), [játékhurka](erdoreszlet-jatekhurok-terv.hu.md), [erdészet épület](superpowers/specs/2026-12-16-forestry-office-design.md) |
+| Gazdálkodási nézet és felület | [Menedzsmentnézet](management-view-design.md), [UI/UX](ui-ux-design.md) |
+| Erdei gépek | [Gépek és rönkmozgatás](erdei-daruk.hu.md), [csörlős vonszoló és brigádja](superpowers/specs/2026-12-31-csorlos-vonszolo-brigad-design.md), [telephely](vehicle-depot-design.md), [férőhelyek](superpowers/specs/2026-12-28-telephely-ferohelyek-design.md) |
+| Szállítóhálózat | [A hálózat szerepe](halozat-jatekhurok-terv.hu.md), [erdőfeltárás](superpowers/specs/2026-12-25-erdofeltaras-design.md), [fuvarszervezés](superpowers/specs/2026-12-24-fuvarszervezes-design.md), [útkategóriák](superpowers/specs/2026-12-28-utkategoriak-design.md), [udvarok és nyomok](superpowers/specs/2026-12-28-udvarok-es-kozelitonyomok-design.md), [vasútállomás](superpowers/specs/2026-12-17-rail-stations-design.md) |
+| Forgalom | [Forgalmi szimuláció](kozlekedesi-szimulacio.md), [kereszteződések](keresztezodesek.md), [járműmozgás](superpowers/specs/2026-12-27-jarmumozgas-es-forgalom-design.md) |
+| Üzemek | [Fogadóutak](fogadoutak-terv.hu.md), [a lánc modelljei](szallitasi-lanc-modellek.hu.md) |
+| Természet | [Állóvizek és talajvíz](allovizek-talajviz-terv.hu.md), [katasztrófák](termeszeti-katasztrofak.hu.md), [vadgazdálkodás](vadgazdalkodas.hu.md) |
+| Ismert hibák | [Nyitott hibák és nem ellenőrzött területek](ismert-hibak.hu.md) |
+
+## Engine / Motor
+
+| Topic / Téma | Document / Dokumentum |
+| --- | --- |
+| Project structure / Projektfelépítés | [Architecture](architecture.md), [engine as a product](superpowers/specs/2026-12-24-egyseges-motor-design.md) |
+| Engine systems / Motorrendszerek | [Engine architecture](engine-architecture.md), [render environments](render-environments.md) |
+| Ecosystem / Ökoszisztéma | [Simulation design](ecosystem-simulation-design.md), [environment coupling](environment-forest-coupling.md), [rain, storms and snow](rain-storm-cloud-research.md), [SILVA](silva-szabalyok.hu.md) |
+| Vehicles / Járművek | [Kinematics](vehicle-kinematics-model.md) |
+| Tree models / Famodellek | [Shape system](tree-shape-system.md), [literature](tree-generation-literature.md), [Arbaro sets](arbaro-parameter-sets.md), [EZ-Tree](ez-tree-integration.md), [asset review](tree-asset-candidates.md) |
+| Models, sound / Modellek, hang | [Import contract](model-import-contract.md), [animated models](animated-models.md), [purchased assets](logging-facility-assets.md), [content library](superpowers/specs/2026-12-23-kulso-tartalomkonyvtar-design.md), [sound and music](superpowers/specs/2026-12-23-hangok-es-zene-design.md), [nature audio](nature-audio.md) |
+| Performance / Teljesítmény | [Large-world gate](large-world-performance.md), [effect budgets](effect-budgets.md) |
 | Licensing / Licenc | [Current status](../LICENSING.md), [deferred generator replacement](own-tree-generator-plan.md) |
 
-## Reviews and plans / Review-k és tervek
+## Editor and rules / Szerkesztő és szabályok
 
-[A szállítóhálózat mint a játékhurok középpontja (2026-12-18)](halozat-jatekhurok-terv.hu.md)
-
-[A szabály-, küldetés- és pályaszerkesztő vizsgálata (2026-12-15)](editor-review-2026-12-15.hu.md)
-
-[Faanyagfuvar A és B között, részrakomány és közúti forgalom (2026-12-15)](superpowers/specs/2026-12-15-timber-routes-design.md)
-
-[Az erdődioráma motor- és látványterve, két jelenet natív méréseivel és művészeti célképekkel (2026-11-27)](forest-diorama-architecture.hu.md)
-
-[Editor–játék–motor felülvizsgálat és javítások (2026-11-13)](editor-game-review-2026-11-13.md)
-
-[2026-10-10 engine review](engine-review-2026-10-10.md) and
-[2026-09-13 engine review](engine-review-2026-09-13.md) describe the revisions reviewed
-at those dates. Other `*-plan.md`, `*-design.md` and study documents record design
-decisions and proposed work; their presence does not mean every item is implemented.
-
-[2026-10-26 codebase and render review](codebase-render-review-2026-10-26.md)
-records the duplicate-code cleanup, render preparation changes and their validation.
-
-A dátumozott review-k az akkori revíziók ellenőrzését dokumentálják. A terv-, design-
-és tanulmányfájlok döntéseket és tervezett munkát is tartalmaznak; nem helyettesítik
-a jelenlegi forrás és CI állapotának ellenőrzését.
+| Topic / Téma | Document / Dokumentum |
+| --- | --- |
+| World editor / Világszerkesztő | [Guide / Útmutató](rule-editor.md), [architecture](editor-architecture.md), [animations and sound events](presentation-bindings.md) |
+| Rule project / Szabályprojekt | [System dynamics and AI interface](system-dynamics.md), [rule coverage](rule-runtime-audit.md) |
+| Forest rules / Erdő | [Initial size](tree-initial-size-rules.md), [growth](tree-growth-rules.md), [competition](tree-competition-rules.md), [vitality](tree-vitality-rules.md), [regeneration](natural-regeneration-rules.md), [plantations](forest-plantation-dynamics.md), [site and water](site-water-response-rules.md) |
+| Environment and transport / Környezet és szállítás | [Environment](environment-rules.md), [logistics](logistics-rules.md), [vehicles](vehicle-response-rules.md), [traffic wear](traffic-rules.md) |
 
 ## Generated files / Generált fájlok
 
@@ -67,23 +63,11 @@ From the repository root / A repó gyökeréből:
 ```
 
 The cleanup removes diagnostic outputs older than two hours, preserving the local
-GitHub runner, recent work, seasonal reference captures, the latest engine-validation
-directory, performance reports and solid-crown validation logs. It does not remove
-build directories used by an open game or IDE. Review retained evidence periodically.
+GitHub runner, recent work, the latest engine-validation directory and performance
+reports. It does not remove build directories used by an open game or IDE. Review retained
+evidence periodically.
 
 A takarítás a két óránál régebbi diagnosztikai kimeneteket törli. Megőrzi a helyi
-GitHub-runnert, a friss munkát, az évszakos referenciaképeket, az engine-validation
-könyvtárat, a teljesítményriportokat és a tömör koronák ellenőrzési naplóit.
+GitHub-runnert, a friss munkát, az engine-validation könyvtárat és a teljesítményriportokat.
 A nyitott játék vagy IDE buildmappáit nem törli. A megtartott bizonyítékokat időnként
 érdemes újra áttekinteni.
-
-- [Animációk és hangesemények szerkesztése](presentation-bindings.md) — közös projektadat, natív előnézet és előhallgatás.
-
-- [Megjelenítés és hang konszolidációja](consolidation-2026-11-13.md) — felelősségek, megszüntetett ismétlődések és mért korlátok.
-
-- [Játékmotor alapjainak felülvizsgálata](engine-foundation-review-2026-11-13.md) — közös tickmag, parancsvégrehajtás, hosthatár és stabilitási javítások.
-
-- [Hosszú szimuláció és tesztelakadás](stability-stress-2026-11-13.md) — GC-várakozás reprodukciója, anyagmérleg-javítás és újrafuttatható stresszpróbák.
-
-- [Memória és teljesítmény](memory-performance-2026-11-13.md) — objektumélettartam, allokációcsökkentés és hosszú futású ellenőrzések.
-- [Editor: karbantarthatósági teljesítménymérés](editor-maintenance-performance.md) – megismételhető CPU-/foglalásmérés és az optimalizálás eredményei.

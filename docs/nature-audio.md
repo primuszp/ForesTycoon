@@ -69,11 +69,3 @@ git ls-files -- ForesTycoon/Assets/Licensed/Audio
 ```
 
 Az utolsó parancs kimenetének üresnek kell lennie. A `.gitignore` nem véd a `git add -f` ellen. Nyilvános CI-be ne tölts fel vásárlási linket vagy hangarchívumot. A kész, hangokat tartalmazó játékot saját kiadási folyamatban csomagold; a nyers WAV-okat ne önálló hangtárként vagy nyilvános forráscsomagként add közre. Kézi próba: napsütés → eső → vihar → hó; évszakváltás 256× sebességgel; szünet, fókuszvesztés, némítás és ablakbezárás.
-
-### Ebben a fejlesztési környezetben elvégzett ellenőrzés
-
-- A játék és a tesztprojekt sikeresen fordult .NET SDK 8.0.427-tel.
-- A hangkezelő és az architektúra 42 xUnit-tesztesete közvetlen metódusfuttatással hibamentesen lefutott. A környezet folyamatinformációs korlátja miatt a VSTest tesztgazdája hibával leállt; ez nem teljes, szabványos tesztcsomag-futtatás.
-- Az `--audio-smoke-test` sikeres volt az OpenAL Soft `null` meghajtójával: nyolc hang, két kontextus, egyszeri effekt, loop, hangerő, némítás és erőforrás-felszabadítás.
-- A Python-telepítő 24 bites sztereó tesztfájllal, manifestkészítéssel és hibás útvonal elutasításával ellenőrizve.
-- A vásárolt hangokkal történő meghallgatás, illetve a Windows/macOS célgépes próba még szükséges.

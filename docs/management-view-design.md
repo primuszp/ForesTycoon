@@ -209,4 +209,4 @@ csak a tarvágás fizet.
 - A Teendők lencse ikonjai a 3D nézetben is megjelennek a csempék fölött, zoomtól függően ritkítva.
 - Képernyőképek: `--capture-frame <könyvtár>` 08–11. kép.
 
-A gyérítés hatása harminc erdőéven keresztül követhető a [párosított kísérletben](thinning-trial.md). Az M3/M4 további tervezett beavatkozásai közé tartozik az egészségügyi termelés és az árok.
+Az M3/M4 további tervezett beavatkozásai közé tartozik az egészségügyi termelés és az árok.

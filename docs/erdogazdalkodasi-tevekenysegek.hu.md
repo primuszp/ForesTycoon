@@ -45,7 +45,7 @@ A rakodó, gépudvar, műhely és üzem ugyanazt az építési folyamatot haszn�
 | Papírüzem | Papírfa, megfelelő faapríték és a recept szerinti segédanyag | A bejövő fuvarokat a kész papír kiszállításával kell összehangolni. Teli készáruraktár vagy egyetlen hiányzó segédanyag az egész termelést feltarthatja. |
 | Fűtőmű vagy biomassza-hőerőmű | Energetikai fa, apríték és hasznosítható üzemi melléktermék | A tüzelőanyag-készlet, szezonális hőigény és szállítási távolság alapján dönthető el, mikor éri meg az alacsonyabb értékű anyagot is kihozni. A nedvesség szerinti átvételt a recept szabályozza. |
 
-Saját üzembe mozgatáskor belső készletátadás történik. Külső vevőnél az átvett mennyiség, saját üzemben a később értékesített késztermék eredményez árbevételt. A malmi megrendelés erre a már követhető láncra épül. [Malmi megrendelések és járatok részletes terve](erdogazdasag-jatekmenet.hu.md)
+Saját üzembe mozgatáskor belső készletátadás történik. Külső vevőnél az átvett mennyiség, saját üzemben a később értékesített késztermék eredményez árbevételt. A malmi megrendelés erre a már követhető láncra épül.
 
 ## Megvalósítási sorrend és játszhatósági próbák
 

@@ -25,9 +25,9 @@ These screenshots come from the actual game window, using the same close-up view
 - **Wildlife:** deer movement adapted to habitat, walking and grazing animations, and fish swimming in the water.
 - **Observation and saves:** estate map, management views, environmental data, game saves, and deterministic simulation continuation.
 
-At the default 1× speed, deer and vehicles move at a natural pace. In a new world, one forest year spans 900 simulated seconds: approximately one real hour at 1×, or a theoretical 75 seconds at 48×. The speed steps are 1×, 4×, 16× and 48×, and every scene sets its own year length. Actual progress can also depend on machine load.
+At the default 1× speed, deer and vehicles move at a natural pace. In a new world, one forest year takes 15 real minutes at 1×, or a theoretical 19 seconds at 48×. The speed steps are 1×, 4×, 16× and 48×, and every scene sets its own year length. Actual progress can also depend on machine load.
 
-Close-up views retain detailed tree models while background geometry is prepared. Seasonal colors and leaflessness follow the calendar on the GPU. The recorded `0caaa28` check kept all visible chunks at Near detail for two years and 1,633 frames at 256×; it did not exercise mesh rebuilds. Actual model-transition checks are included in the [generator replacement plan](docs/own-tree-generator-plan.md).
+Close-up views retain detailed tree models while background geometry is prepared. Seasonal colors and leaflessness follow the calendar on the GPU.
 
 ## Playable demo
 
@@ -59,6 +59,7 @@ You can also open the solution in Visual Studio. Purchased models installed loca
 | Observe / tend / build | Q / W / R |
 | Produce / transport | E / T |
 | Vehicles / forestry | V / F |
+| Development / land / standings | J / N / L |
 | Environment / management / graphics | K / M / G |
 | Save / load | Ctrl or Cmd + S / L |
 | Help / developer tools | F1 / F12 |
@@ -75,9 +76,10 @@ C# and .NET 8, OpenTK 4.9.4, OpenGL 3.3 core, GLSL, and ImGui.NET. The fixed-ste
 
 | Project | Responsibility |
 | --- | --- |
-| [ForesTycoon](ForesTycoon) | Game entry point and executable diagnostics |
+| [ForesTycoon](ForesTycoon) | Game entry point |
 | [ForesTycoon.Desktop](ForesTycoon.Desktop) | Shared desktop scene, graphics resources, input and sound |
 | [ForesTycoon.Engine](ForesTycoon.Engine) | Clocks, fixed steps, systems, job scheduling, and animation timing |
+| [ForesTycoon.Simulation](ForesTycoon.Simulation) | The game world without graphics: orders, machines, economy, estates, saves |
 | [ForesTycoon.Ecology](ForesTycoon.Ecology) | Forest, species, growth, soil, water, regional climate, and weather |
 | [ForesTycoon.Map](ForesTycoon.Map) | Terrain data, generation, hydrology, roads, and editing rules |
 | [ForesTycoon.TreeModels](ForesTycoon.TreeModels) | Species-specific skeletons, trunks, crowns, and levels of detail |
@@ -86,7 +88,8 @@ C# and .NET 8, OpenTK 4.9.4, OpenGL 3.3 core, GLSL, and ImGui.NET. The fixed-ste
 | [ForesTycoon.Models](ForesTycoon.Models) | glTF/GLB models, skeletons, animation, and rendering |
 | [ForesTycoon.Effects](ForesTycoon.Effects) | Precipitation, clouds, fog, lightning, and visual effects |
 | [ForesTycoon.Rules](ForesTycoon.Rules) | Versioned rule catalog and editable rule models |
-| [ForesTycoon.Editor](ForesTycoon.Editor) | Standalone rule-system editor |
+| [ForesTycoon.Editor](ForesTycoon.Editor), [Editor.Core](ForesTycoon.Editor.Core) | Standalone world and rule editor, and its editing services without graphics |
+| [ForesTycoon.Diagnostics](ForesTycoon.Diagnostics) | Command-line probes, measurements and previews |
 | [ForesTycoon.Tests](ForesTycoon.Tests) | Simulation, architecture, save, and resource tests |
 
 ```sh
@@ -123,9 +126,9 @@ The actual in-game seasonal check runs for two forest years at 48× in close-up,
 dotnet run --project ForesTycoon -c Release -- --capture-seasons artifacts/seasonal-48x
 ```
 
-The recorded `0caaa28` validation on 2026-10-10 passed **1,589 unit tests and the Windows native suite**, with no Release build warnings or errors. For later revisions, use the linked CI runs and the commands above. A performance-gate run with an otherwise idle GPU remains pending.
+The full suite held 3,912 tests on 2027-01-02 and takes about half an hour. On a loaded machine a few time-limited tests can fail; rerun those alone. A performance-gate run with an otherwise idle GPU remains pending.
 
-The [documentation index](docs/README.md) groups current guides, reviews, plans and generated-file cleanup. Preview or run the cleanup from the repository root:
+The [documentation index](docs/README.md) groups current guides, open plans and generated-file cleanup. Preview or run the cleanup from the repository root:
 
 ```powershell
 ./tools/clean-generated.ps1 -WhatIf

@@ -135,7 +135,6 @@ GPU timer query külön az esőhöz, felhőhöz, becsapódásokhoz és fényudva
 
 Elfogadási feltételek: nulla időjárás miatti terep/erdő mesh-rebuild; stabil világkoordinátás részecskék; nincs fedetlen eső az oldalfalon; a korona mélységi takarása helyes; a megvilágítás és takarás együtt kapcsolható; az eredeti shaderkép visszaállítható. A hó a normál játékban és az automatikus ciklusban továbbra is tiltott.
 
-
 ## Megvalósított első lépcső (2026-10-03)
 
 A Nézet menü új Vihar módja esőt, erősebb, időben változó szelet és determinisztikus kettős villámfényt kapcsol össze. A Felhőzet és Villámlás külön kapcsolható; az eredeti színalapú mód és az önálló textúrakapcsoló megmaradt. Az automatikus ciklusban a korábbi második esős szakasz vihar lett. Hó továbbra sincs a normál játékban.
@@ -147,9 +146,6 @@ A Nézet menü új Vihar módja esőt, erősebb, időben változó szelet és de
 
 Ez a kutatási terv első, egyszerűsített implementációja. Nem Garg–Nayar mért esőatlasza, nem a Horizon teljes felhőrendszere, és nem fizikai villámcsatorna-szimuláció. A felhőárnyék kétdimenziós közelítés, nem a háttér térfogati sűrűségének pontos integrálja. A lombkorona eltakarása továbbra is állományszintű magasságtérképre épül; fánkénti esőmélység, talajra rajzolt fröccsenés, szélben hajló fák, villámgeometria és időbeli felhő-rekonstrukció későbbi lépcső.
 
-Ellenőrzés: 116 egységteszt sikeres; a grafikai OpenGL ellenőrzés az eső/vihar/felhő kapcsolókat, a szünet alatt változatlan képet, a geometriai cache megőrzését és az eredeti kép visszaállítását is vizsgálja. Az erdő grafikai és a teljes játék indítási ellenőrzése is sikeres. A játék normál, napos ellenőrzésében a simított teljes képkocka CPU-ideje 3,94 ms volt; ez nem viharos GPU-teljesítménymérés.
-
-
 ### Második lépcső: villámcsatorna és erdei köd
 
 A villámfényhez most eseményenként azonos, determinisztikus, cikkcakkos és oldalágakkal kiegészített csatorna tartozik. Világkoordinátákban fut a felhőréteg magasságától egy látható fa koronájának csúcsáig; a koronacsúcsot ugyanaz a faj-, méret- és lombkorona-modell számítja, amely a fákat kirajzolja. Vékony világos mag és szélesebb áttetsző kék fényudvar teszi olvashatóvá. Ez továbbra is procedurális közelítés, nem dielektromos áttörés numerikus modellje.
@@ -158,11 +154,9 @@ A talajköd erdős csempék földfelszínéhez igazított, kamera felé forduló
 
 A grafikai ellenőrzés külön képpel vizsgálja a köd kikapcsolását, a villámcsatorna/fény kikapcsolását és a villámlás alatt szüneteltetett kép változatlanságát. A 116 egységteszt és az OpenGL ellenőrzés sikeres; a statikus geometria nem épül újra az effektusok miatt.
 
-
 ### Aktiválás javítása
 
 A Talajköd immár kézi kapcsoló: napsütésben is azonnal látszik, nem függ a felhőzet erősségétől. Alapból ki van kapcsolva. A Villám most gomb vihar és várakozás nélkül is létrehoz egy látható csatornát és fényimpulzust; szünetben a megjelenő kisülés is megáll. A rendszeres viharvillám kettős impulzusa lassabban halványul el (legfeljebb 0,65 másodperc), hogy jobban észrevehető legyen.
-
 
 ### Soft particle köd
 
@@ -174,11 +168,8 @@ A soft particle elv forrása: [NVIDIA Soft Particles](https://developer.download
 
 Kijavítottuk a korábbi billboard irányhibáját: 45 fokos döntésnél a ködfoltok a kamera felé fordulás helyett gyakorlatilag élükkel látszottak. A kamera felé fordulást három különböző nézetre egységteszt ellenőrzi. A grafikai ellenőrzés már legalább 5000 érdemben megváltozott képpontot vár el a ködtől, így puszta kerekítési eltérés nem jelent sikert. A szüneteltetett köd és a viewport újraméretezése is ellenőrzött.
 
-
 ### Foltos köd és környezeti viselkedés
 
 A ködforrások erdős csempékhez, vízhez/vízparthoz vagy helyi mélyedésekhez kapcsolódnak. A völgyesség a szomszédos csempék átlagmagasságából számított relatív mélység. Egy folytonos, világkoordinátás, lassan sodródó zajmező választja ki az aktív foltokat, így nem minden alkalmas hely ködös egyszerre. A talaj alapnedvessége és az eső után megmaradó Wetness növeli a ködöt; a szél erőssége és a napsütés csökkenti. A ködkapcsoló ezt a természetes eloszlást engedélyezi, a sűrűségcsúszka annak erősségét szabályozza.
 
 A meteorológiai alap: [Met Office – ködtípusok és képződés](https://weather.metoffice.gov.uk/learn-about/weather/types-of-weather/fog), [NWS – völgyköd](https://www.weather.gov/safety/fog-mountain-valley). A vízközelség/nedvesség, a völgyek és a gyenge szél szerepét használjuk. Teljes hőmérsékleti, harmatpont- vagy nappal/éjszaka-modell még nincs; ez szemléletes közelítés.
-
-125 teszt sikeres: az új vizsgálatok ellenőrzik a ködfoltok és tiszta területek együttes jelenlétét, az esőnedvesség erősítő és a szél gyengítő hatását, valamint a nagy erdők összefüggőségét, determinisztikusságát, fajösszetételét, tiltott területeit és mentési beállításait.

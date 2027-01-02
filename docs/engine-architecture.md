@@ -152,8 +152,7 @@ csak explicit diagnosztikai/fixture célra maradt meg, az első játék-képkock
 sem kapcsolja be.
 
 A kezdeti korlátokat és a még beégetett játékszabályokat az
-[audit](rule-runtime-audit.md), a méréseket az
-[engine-performance.md](engine-performance.md) sorolja fel.
+[audit](rule-runtime-audit.md) sorolja fel.
 
 The current raster/ecosystem plan and local terrain-edit semantics are documented in
 [ecosystem-simulation-design.md](ecosystem-simulation-design.md). Terrain edits preserve unmodified
@@ -208,18 +207,6 @@ This separation keeps input responsive, makes commands replayable, and lets simu
 - CPU-heavy background jobs run as `Task.Run` work that the sliced simulation polls through `SimulationWork.TaskPending`/`Wait`; results are applied by the polling work unit, never from the worker thread.
 - Saves serialize versioned DTOs and a tick-stamped command journal, never runtime objects.
 
-## Review findings and next milestones
-
-The current foundation has deterministic ticking, command batching, chunk culling, cross-platform execution, replay saves, performance counters, an OpenGL 3.3 core renderer and partial terrain updates. The highest remaining technical risks are:
-
-1. Dynamic terrain overlays, water and roads use streamed core-profile batches. Promote stable chunk geometry to persistent dirty-chunk VBOs when profiling shows upload bandwidth is the bottleneck.
-2. Picking uses cached CPU-side matrices. Further avoid repeated hover queries when pointer, camera and terrain are unchanged.
-3. Hydrology and road planning have resumable paths. Continue measuring the largest individual work unit and keep background inputs isolated from live mutable state.
-4. Versioned saves restore validated checkpoints and replay the subsequent journal through an isolated candidate world. Large-world serialization/IO latency still needs dedicated measurements.
-5. Split ImGui panel composition out of `Viewport` as the tool count grows.
-
-The original depot/route/economy/checkpoint milestones above have since been delivered. Current motor consolidation and verification: [2026-11-13 foundation review](engine-foundation-review-2026-11-13.md).
-
 ## Forest GPU cache and LOD (2026-09-13)
 
 Forest wood and crowns now live in persistent triangle VBOs per visible terrain chunk. Stable frames only submit cached draw calls; they do not regenerate stems, expand primitives or upload forest vertices. CPU scratch lists are reused during rebuilds. Each visited chunk retains one LOD, released with its terrain.
@@ -244,41 +231,9 @@ dotnet run --project ForesTycoon/ForesTycoon.csproj -- --smoke-test
 
 The dedicated forest smoke test creates a hidden OpenGL window and checks stable-frame reuse, LOD transitions, plant/harvest invalidation, terrain edits, clear, and GL errors. On its deterministic 33-node test map: near 173,808; medium 77,952; far 30,300 submitted forest vertices (82.6% fewer at far than near). These are geometry counts, not an FPS benchmark.
 
-## 30 FPS performance correction
-
-Run the repeatable rendering benchmark with:
-
-```sh
-dotnet run --project ForesTycoon.Diagnostics -- --forest-benchmark
-```
-
-The benchmark uses 1280×720, 4× MSAA, ten warm-up frames and ninety measured frames per view. GL.Finish includes GPU completion in the elapsed time; it is used only by diagnostics. Simulation, UI, input and swap are excluded, and cold cache/terrain generation costs are outside the steady-state measurements.
-
-On the available RTX 5060, the unoptimized 64×64 world took approximately 79–87 ms median in the first run. Pass profiling identified repeated foundation classification and terrain submissions as the dominant cost, not the forest shader. Surface classification now caches results until terrain/road changes, and terrain plus grid geometry use persistent chunk VBOs with the original baked colours and triangles.
-
-After the change: world64 zoom10 median 8.39 ms / p95 16.84 ms; zoom5 median 10.20 ms / p95 18.14 ms. Fixture16 zoom10 median 1.23 ms / p95 4.89 ms. These are measurements of the test scenes, not a guarantee for every map size or editing workload. The steady-state results fit inside the 33.3 ms render budget for 30 FPS without reducing forest detail.
-
-Cache invalidation is checked by the forest GL smoke test after road construction, road removal and terrain elevation changes. A map-wide visual revision currently rebuilds visible static chunks after such edits; incremental revision propagation is a future improvement if editing spikes are material.
-
-## Camera-motion stutter correction
-
-`--camera-benchmark` runs continuous rotation and a sinusoidal zoom crossing all LOD boundaries, while advancing the forest simulation at 30 Hz. This exercises both level changes and a monthly growth boundary. The ordinary benchmark remains a stationary render measurement.
-
-Changes:
-
-- Terrain and all three forest LOD buffers are prepared when the terrain renderer is created, before interactive frames. Previously only one forest LOD survived, so repeated zooming repeatedly regenerated the same geometry.
-- Prepared LODs are retained independently. Forest buffers release their CPU vertex copies after upload, retaining only their GPU geometry and vertex counts. This trades more GPU memory and loading work for predictable camera movement; very large maps still need streaming/instancing before this eager policy scales well.
-- Crown grid vertices and their numerical normals are evaluated once and reused by neighbouring triangles.
-- Monthly visual updates use a cooperative 2 ms CPU budget, preserving the previous mesh until the replacement is complete. Work includes wood, floor and undergrowth as well as crowns. At most one buffer group uploads per frame. The final allocation/upload is indivisible, so 2 ms is a work budget, not a strict wall-clock guarantee.
-- User edits remain immediately visible. Obsolete queued growth work is cancelled when the simulation revision or terrain changes. Road/elevation changes still invalidate cached terrain correctly.
-
-RTX 5060, 1280×720, 4× MSAA camera benchmark: before, world64 p95 about 103 ms and maximum 470 ms. After, with simulation advancing, world64 median 5.0–6.5 ms, p95 7.1–8.7 ms, maximum 11.3 ms in the measured runs. Dense fixture maximum 31.0 ms. These exclude initial loading and do not guarantee the same result on larger maps or different hardware.
-
-Regression coverage includes returning to a previously used LOD without a rebuild, completing incremental growth updates, cancellation after edits, and drawing buffers after releasing CPU geometry copies.
-
 ## Individual-tree rendering and transactional loading (2026-10-04)
 
-The individual-tree renderer retains a mesh per chunk and LOD. Monthly physical dimensions, growth rates and health are separate per-tree GPU data. Only topology, terrain, model style or visual life-stage changes replace mesh geometry. Natural changes are built cooperatively from copied tree state while the last complete mesh remains visible; user edits invalidate immediately. The details and measured limits are in `engine-performance.md`.
+The individual-tree renderer retains a mesh per chunk and LOD. Monthly physical dimensions, growth rates and health are separate per-tree GPU data. Only topology, terrain, model style or visual life-stage changes replace mesh geometry. Natural changes are built cooperatively from copied tree state while the last complete mesh remains visible; user edits invalidate immediately.
 
 `GameWorld.Load` validates the command journal and terrain settings before constructing a candidate world. Replay runs in that candidate. The active runtime is exchanged only after successful replay, preserving current graphics preferences and rebinding the vehicle route factory to the adopted terrain. Failed validation or replay leaves the live world and its pending commands intact. Quicksave writes and flushes a sibling temporary file before replacing the existing save.
 
@@ -288,7 +243,7 @@ The individual-tree renderer retains a mesh per chunk and LOD. Monthly physical 
 
 Replay save version is now 4. Earlier versions are rejected because the changed growth rules cannot reproduce their original world from the journal. Details, equations, tests, measured water-step costs and remaining model limits: [environment and forest coupling](environment-forest-coupling.md).
 
-`ForestMonthlyPreparation` now computes next-month geometric competition in deterministic batches across environmental steps. It owns separate reusable snapshot/result buffers and publishes no partial tree state. Water and radiation are applied only when the actual month closes. Known local edits enqueue deduplicated snapshot and observer-resource repairs; global or untracked revision changes restart preparation. A missing result uses the synchronous calculation. The completed competition snapshot transfers to forestry through a buffer exchange, preserving seedling evaluation order. See [local repairs and remaining limits](engine-performance.md#helyi-változások-javítási-sorai).
+`ForestMonthlyPreparation` now computes next-month geometric competition in deterministic batches across environmental steps. It owns separate reusable snapshot/result buffers and publishes no partial tree state. Water and radiation are applied only when the actual month closes. Known local edits enqueue deduplicated snapshot and observer-resource repairs; global or untracked revision changes restart preparation. A missing result uses the synchronous calculation. The completed competition snapshot transfers to forestry through a buffer exchange, preserving seedling evaluation order.
 
 The same preparation also owns projected boundary dimensions, volume increments, geometry-only growth-curve terms and pre-update stand totals. `ForestGrowthShape.Apply` preserves the original arithmetic order; final environmental response, health changes and annual increment accounting still occur at the month boundary. Optional `ForestMonthProfile` diagnostics separate monthly phases. The simulation benchmark now includes coupled 30 Hz weather/water/forestry measurements against the synchronous reference, in addition to isolated forest timings.
 
@@ -365,85 +320,7 @@ For another backend, first validate an asymmetric mesh, animation, mask/blend ma
 then terrain/forest state, effects, composition and UI. Require native resize/disposal checks, image
 regressions and completed-frame benchmarks on each enabled platform. The next performance priorities
 remain bounded forest LOD residency and correct chunk-local terrain invalidation, with explicit dependency
-tracking and continuity guarantees. Current measurements are in [engine-performance.md](engine-performance.md).
-
-
-## Az 1–3. alapcsomag ellenőrzése és kapacitásmérése
-
-Mérés: 2026-10-16, Release, Intel Core i7-8700 @ 3.20 GHz, képernyő és GPU
-nélkül. A táblák kizárólag a CPU-munkát mérik, nem a teljes megjelenített
-képkockát. A p95/p99 nem felső időgarancia; a JIT, GC és operációs rendszer
-miatt a legrosszabb minta nagyobb lehet a 4 ms-os hostkeretnél.
-
-### Szimuláció, 64 munkaegységes szelet
-
-`dotnet ForesTycoon/bin/Release/net8.0/ForesTycoon.dll --rule-benchmark`
-
-| Pálya / időjárás | Fák | Teljes tick p99 / max, ms | Szelet p99 / max, ms | Azonos teljes állapot |
-| --- | ---: | ---: | ---: | --- |
-| 64×64, eső | 15 797 | 55,749 / 684,462 | 0,074 / 1,347 | igen |
-| 64×64, hó | 15 797 | 57,049 / 567,809 | 0,048 / 1,309 | igen |
-| 128×128, eső | 65 086 | 216,320 / 2573,854 | 0,052 / 4,357 | igen |
-| 128×128, hó | 65 086 | 230,095 / 2426,306 | 0,046 / 9,609 | igen |
-
-### Tényleges hostkeret és munkahátralék
-
-`--rule-host-benchmark`: 4 ms CPU-keret képkockánként, virtuális 60 Hz-es
-időbeérkezés, 900 s/erdőév, 120 szimulációs másodperc egy hónaphatárral.
-Nincs alvás vagy rajzolás a mérésben. A lemaradás szimulációs idő, nem egyetlen
-hosszú képkocka. A végén új idő hozzáadása nélkül is megmérjük a ledolgozást.
-
-| Pálya | Host CPU p95 / p99 / max, ms | Legnagyobb hátralék, s | Hátralék a mérés végén, s | Plusz ledolgozó képkockák |
-| --- | ---: | ---: | ---: | ---: |
-| 64×64 | 4,021 / 4,046 / 12,347 | 3,2833 | 0,0333 | 0 |
-| 128×128 | 4,037 / 4,052 / 10,957 | 10,1500 | 0,0333 | 25 |
-
-Az időveszteség minden esetben 0. A lebegőpontos kerekítésből megmaradó,
-egy ticknél kisebb idő a következő képkockára marad; nem dobjuk el.
-128×128-on a plusz ledolgozás után a hátralék 0 lett.
-
-**Kapacitáshatár:** a gyorsított, 120 s/erdőév stresszpróbán a 128×128-as pálya
-4 ms/60 Hz mellett nem tartja a kért tempót: a 15 másodperces hostmérés végén
-8,0333 s a hátralék, esőben 972, hóban 1037 további munkaképkocka kellett hozzá.
-Ez nem korlátlan befejezés és nem időeldobás, de a gyorsítás kiszolgálásához
-kevés a rendelkezésre álló CPU-keret. Az alaptempó hónaphatári, 10,15 s-os
-csúcshátraléka szintén valós szimulációs késleltetés: a rövid képkockákból nem
-következik azonnali állapotfrissítés. A következő motoroptimalizálás célja a havi
-munka összköltsége és ez a késleltetés, a determinisztikus sorrend megtartásával.
-
-### Generálás és nagy szerkesztési parancsok
-
-`--foreground-benchmark`, 4 ms-os hostkeret. Az ecset, út, nyom, területi
-ültetés és kitermelési kijelölés közös parancscsomag.
-
-| Pálya / művelet | Egészben, ms | Host CPU p95 / p99 / max, ms |
-| --- | ---: | ---: |
-| 128×128 generálás | 596,420 | 4,031 / 7,564 / 12,065 |
-| 128×128 parancscsomag | 227,328 | 4,039 / 14,261 / 14,261 |
-| 256×256 generálás | 1071,983 | 4,178 / 14,085 / 16,037 |
-| 256×256 parancscsomag | 119,785 | 4,008 / 4,678 / 4,678 |
-
-Mindkét méretnél pontosan egyezett az egészben és szeletelten elkészült
-checkpoint, a mentés/betöltés és a folytatás. A számok egyszeri helyi mérésből
-származnak; a 256-os generálás rövidebb aktív ideje nem általános skálázódási
-állítás, a háttérfeladatok várakozása és a bemelegedés eltérhet.
-
-A szöveges nyers eredmények az ignorált `artifacts/foundation-*-benchmark.txt`
-fájlokba kerülnek. A fenti parancsok újra előállítják őket.
-Ellenőrzések: `SimulationWorkTests`, `ForegroundWorkTests`,
-`BoundedWorkGuardTests`, `RuleProjectTests`, `BehaviorCurveTests`,
-`ResponseRuleCardTests`, `RuleFlowTests`, `DynamicsRuntimeTests`,
-`RuleCoverageTests`, valamint a teljes csomag és az editor két füsttesztje.
-
-
-Lezárási ellenőrzés: a teljes Release tesztcsomag **1887/1887** eredménnyel
-átment (`artifacts/foundation-final-tests.txt`). A művelethatár és a fájlfigyelő
-módosításának célzott tesztjei is zöldek; az editor füsttesztje és az önálló
-editorablak füsttesztje sikeres (`artifacts/foundation-editor-smoke.txt`).
-A Release editor- és játékfordítás 0 hibát és 0 figyelmeztetést adott.
-A CI a tesztek előtt a `python tools/update-rule-audit.py --check` paranccsal
-a generált leltár frissességét is ellenőrzi.
-
+tracking and continuity guarantees.
 
 ## Hónaphatári számítás gyorsítása, 2026-10-16
 
@@ -493,55 +370,6 @@ A teljes checkpoint SHA-256 lenyomata a régi és új végrehajtásban bitre azo
 
 - 64×64: `75F17BD1B78F6378FB7EB81AB5E6055E7927495166D9F3AE90EFA87D70FB7EF4`
 - 128×128: `A3E82249533AF4FAAEE694E44E6CAEFFC91BFD95B0A28CBD7831AE06558ED79A`
-
-### Előtte / utána
-
-Ugyanazon az i7-8700 gépen, Release, GPU és rajzolás nélkül. Egy-egy helyi
-futás eredménye, nem általános hardverfüggetlen időgarancia.
-
-| Méret | Hónaphatári teljes tick, előtte → utána | Csökkenés | Allokáció a 310 tick alatt, előtte → utána |
-| --- | ---: | ---: | ---: |
-| 64×64, 15 797 fa | 835,391 → 619,342 ms | 25,9% | 60 148 608 → 45 358 064 B |
-| 128×128, 65 086 fa | 2616,309 → 1727,391 ms | 34,0% | 240 354 584 → 182 418 560 B |
-
-Ezek **egészben mért logikai tickek**, a játék továbbra is munkaszeletekben
-futtatja őket. A 128-as havi életciklus-rész 328,245 ms-ra, a regeneráció/
-erőforrás-frissítés 1350,542 ms-ra csökkent.
-
-Az alaptempós `--rule-host-benchmark` 4 ms-os CPU-kerettel, virtuális 60 Hz-es
-időbeérkezéssel 120 szimulációs másodpercet futtatott:
-
-| Méret | Korábbi → új legnagyobb hátralék | Új host CPU p95 / p99 / max |
-| --- | ---: | ---: |
-| 64×64 | 3,2833 → 2,5167 szimuláció-s | 4,021 / 4,068 / 22,556 ms |
-| 128×128 | 10,1500 → 7,0500 szimuláció-s | 4,034 / 4,047 / 13,384 ms |
-
-A p99 keret lényegében változatlan. A legrosszabb minták nem javultak.
-A mérés nem választja szét a JIT, a GC és az operációs rendszer ütemezésének
-költségét; a képkocka-kiugrások megszűnését ebből nem állítjuk. A mérés végén mindkét méretnél egy ticknél kisebb idő maradt,
-extra ledolgozó képkocka és eldobott idő nélkül. A hónaphatári késleltetés
-csökkent, de a 7,05 s-os csúcshátralék továbbra is fennmaradó motorkorlát.
-
-Nyers helyi eredmények: `artifacts/month-work-before.txt`,
-`artifacts/month-work-final-profile.txt`, `artifacts/month-work-final-host.txt`.
-A reprodukáló parancsok: `--month-work-benchmark` és `--rule-host-benchmark`.
-
-Ellenőrzés: `GraphZeroGateTests` (véletlen tartományok sarkai és belső pontjai,
-kerekítés, túlcsordulás és bizonytalan feltételek), `ForestCompetitionTraversalTests`
-(független teljes párbejárás, checkpointból újraépített korlátok, helyi törlés,
-float határértékek), `ForestCompetitionGraphTests` (távoli egyedi hatások,
-mentés és naplós visszajátszás), `RuleStepTests` (újrahasznált bemeneti tömb,
-elemenkénti saját állapot és megszakított lépés visszatöltése), `RuleFlowTests`
-(részleges lépés közben is azonnali és megmaradó átadási összesítő), teljes tesztcsomag.
-
-
-A módosítás utáni teljes Release futás **1903/1903** teszttel sikeres
-(`artifacts/month-work-final-tests.txt`), a célzott átadási, forgalmi,
-szeletelési és korlátbizonyítási csomag **38/38** teszttel átment
-(`artifacts/month-work-final-targeted.txt`). A leltár frissességellenőrzése
-is sikeres. A forgalmi tesztek a tényleges munkakeretet és a félkész esemény
-eldobását ellenőrzik; nem követelik meg az elhagyott, más időzítésű szabályok
-miatti mesterséges felfüggesztéseket.
 
 ## Környezeti gráfok szeletelt futása – 2026-10-16
 
@@ -599,14 +427,6 @@ szabályok gráfos átvezetése; a malom, rakodás és gépi döntések 5/b munk
 még nyitott. Ehhez a változtatáshoz nem készült új időmérés, és nem módosul
 a mentés formátuma vagy a szabályok matematikája.
 
-Ellenőrzés: 31 célzott gépi/rakodási teszt és a teljes 1926 teszt sikeres.
-A teljes futás első kísérletét a tesztfigyelő az algoritmus-fordító kimenetére
-várakozva megszakította; a változatlan forrás újrafuttatása
-`MSBUILDDISABLENODEREUSE=1` mellett sikeres (2,85 perc).
-Nyers naplók: `artifacts/machine-tuning-tests.txt`,
-`artifacts/machine-tuning-full-tests-retry.txt`.
-
-
 ## Gráfos logisztika – 2026-10-17
 
 Az 5/b rakodási, gépi munkaválasztási, mozgási és malomdöntései 33 közös
@@ -614,7 +434,6 @@ projektgráfból futnak. A beszállítókeresés, útvonal-másolás és nagy se
 gépi mozgás is szeletelt; minden érintett csempe külön áthaladást kap. A natív
 párhuzamos döntések és az erdőből közvetlen teherautóra kitermelő kerülőág
 törölve. [Szerkesztés, motorhatár, mentés és mérések](logistics-rules.md).
-
 
 ## Motor és szerkeszthető játékszabály határa – 2026-10-17
 
@@ -637,7 +456,6 @@ nyitott státusza a bennük maradt játékbeli feltételeket és gazdasági
 terepgeometria algoritmusának felépíttetése a felhasználóval.
 A geometriai terepszerkesztés (`terrain.edit`) ezért továbbra is motor,
 nem hiányzó gráf. A generálási profilok külön, részleges tételek.
-
 
 ## Grafikus indulás: régi világ felszabadítása – 2026-10-17
 
@@ -668,12 +486,6 @@ a javítás után a grafikus indulást és az átvétel utáni felszabadítás k
 bezárást is ellenőrzi. Két headless regresszió a generált és a rögzített
 jelenet indulási állapotegyezését és szakaszjelentését vizsgálja.
 
-
-Ellenőrzés: a végső grafikus startup/lezárási füstteszt sikeres; Release
-fordítás 0 hibával, 0 figyelmeztetéssel; 1949/1949 teljes teszt; mindkét
-editor-füstteszt, szabályaudit és diff-ellenőrzés rendben. A szimulációs
-szabályok és a mentési formátum nem változtak.
-
 ## Nagypályás szabályfuttatás – 2026-10-17
 
 A játék és az editor tesztvilága a közös `SimulationFrameRunner.Interactive`
@@ -703,92 +515,9 @@ A mérésnél külön jelölendő a szünet nélküli, virtuális képkockás st
 és a valóban 60 Hz-re ütemezett próba. Utóbbiban a háttérlekérdezések a
 képkockák között is dolgozhatnak. Mindkét mérésnél jelenteni kell a
 munkahátralékot is; a rövid munkaszeletek önmagukban nem bizonyítják,
-hogy a szimuláció tartja a játékidőt. Részletek és review-megállapítások:
-[engine-editor-review-2026-10-17.md](engine-editor-review-2026-10-17.md).
+hogy a szimuláció tartja a játékidőt.
 
-Végső ellenőrzés: 1969/1969 teszt, editor-füstteszt, független ablakok
-életciklus-próbája és grafikus indulás/felszabadítás rendben. A 256×256-os
-mérés végére elfogyott a hátralék, de a havi határ körüli 3,2333 másodperces
-átmeneti szimulációs késés nyitott P1 tétel marad a review-ban.
-
-## Szimulációs skálázás mérése
-
-A `--rule-host-benchmark` közvetlenül `SimulationWorld` példányokat futtat, ablak és GPU nélkül.
-A rögzített magú, nagy vegyes erdőn esős időt és 900 másodperces erdőévet használ.
-A host a játék 4–12 ms-os munkakeretét követi. A jelentés tartalmazza a host CPU-idő
-p95/p99/max értékeit, az időhátralékot, a felzárkózási képkockákat és az eldobott időt.
-
-A folyamat teljes allokációja a háttérszálak munkáját is tartalmazza. A mérési intervallum
-kizárja a világ konstruktorát, de tartalmazza az időhátralék ledolgozását és a mérőkeret
-kis saját költségét. A GC 0/1/2 számok az intervallum alatti gyűjtéseket jelentik;
-az allokációs forgalom nem azonos a tartós vagy csúcsmemória-használattal.
-
-Release build után, PowerShellben például:
-
-```powershell
-$env:FORESTYCOON_HOST_SECONDS = '120'
-dotnet ForesTycoon/bin/Release/net8.0/ForesTycoon.dll --rule-host-benchmark 32 64 128
-```
-
-Az összehasonlításhoz azonos gépet, buildet és paramétereket kell használni, több ismétléssel.
-A CPU-képkockaidő korlátozott host munkát mér, nem egy teljes szimulációs tick költségét.
-A néhány másodperces futás csak funkcionális próba: nem bizonyítja a hosszú távú
-terhelhetőséget vagy a havi erdőfrissítések teljesítményét. A fenti 120 másodperc már
-átlép egy erdőhónap-határt; a jelentés időhátralékát is értékelni kell.
-
-### Szabályobjektum-index: első allokációs optimalizálás
-
-A `ClassObjects` frissítése megtartja a rendezett azonosító-indexet és újrahasznosítja a
-bejárás munkatárolóit. Változatlan tagságnál az elemtömb is megmarad. Az azonos azonosítóval
-érkező új példány felülírja a célobjektumot; a törölt azonosítók kikerülnek az indexből,
-a duplikált azonosítók továbbra is hibát okoznak. A bejárás és az eltávolítás szeletelhető.
-
-Egy 2026-10-30-i, profilozott, virtuális hosttal végzett páros mérés eredménye
-(120 szimulált másodperc, 900 s/év, hónapváltással; világkonstrukció nélkül, felzárkózással együtt):
-
-| Pálya | Allokáció előtte | Allokáció utána | Csökkenés |
-|---|---:|---:|---:|
-| 32×32 | 236 738 352 B | 172 352 248 B | 27,20% |
-| 64×64 | 616 917 528 B | 538 916 368 B | 12,64% |
-| 128×128 | 1 846 508 160 B | 1 752 112 104 B | 5,11% |
-
-Mindhárom esetben egyezett a teljes checkpoint SHA256 és a végső tick (3599),
-eldobott szimulációs idő nélkül. Ez egyetlen mérési pár, nem általános sebességígéret;
-a CPU-idő ingadozásából nem állítunk gyorsulást. A nagyobb térképen továbbra is a
-víz- és egyéb szimulációs munka dominál, ezért az allokációs megtakarítás aránya kisebb.
-A gépi összehasonlítás helyi eredménye: `artifacts/simulation-metrics/optimization-comparison.json`.
-
-### Lefolyás: szomszédlista tömballokáció nélkül
-
-A szabálygyűjtemények opcionális, korlátos pufferes olvasót is kínálhatnak.
-A csempeszomszédok olvasója a hívó legfeljebb négy azonosítónak fenntartott
-munkapufferét tölti ki; az általános, tömböt visszaadó olvasó továbbra is elérhető.
-Az áramlási kernel a pufferes képességet használja, ha van, különben a régi utat.
-A kis pufferek a veremben vannak, a nagyobb bővítési gyűjtemények nem növelik
-korlátlanul a veremhasználatot. Nincs megosztott, felülírható szomszédtömb.
-A szomszédok bejárási sorrendje és a vízátadás számításai változatlanok.
-
-Egy 2026-10-30-i páros mérés, ugyanazzal a fenti 120 másodperces, profilozott,
-virtuális hostprotokollal:
-
-| Pálya | Allokáció előtte | Allokáció utána | Csökkenés |
-|---|---:|---:|---:|
-| 64×64 | 519 886 624 B | 470 441 832 B | 9,51% |
-| 128×128 | 1 800 022 320 B | 1 632 665 816 B | 9,30% |
-
-Mindkét végállapot teljes checkpoint SHA256 értéke egyezik az előző táblázathoz
-tartozó állapottal is; a végső tick 3599, az eldobott idő nulla. A futás végén
-megmaradó 0,0333 másodperc a virtuális host tört tickje, nem eldobott idő.
-A CPU-idők ebből az egy mérési párból nem igazolnak gyorsulást.
-A helyi mérési naplók és gépi összehasonlítás az `artifacts/flow-buffer-metrics/`
-könyvtárban vannak. A regressziók ellenőrzik minden csempe szomszédsorrendjét,
-az érvénytelen azonosítókat, valamint a pufferes és tömbös kernel pontos
-világállapot-, főkönyv- és előnézet-egyezését.
-
-Ellenőrzés: 22 célzott teszt, majd a teljes 1609 tesztes csomag hibátlanul
-lefutott, kihagyás nélkül. A Release build 0 figyelmeztetést és 0 hibát adott;
-mind a 14 natív ellenőrzés, a szabályaudit és a diff-ellenőrzés sikeres.
-
+## Occupancy, fleets and roads
 
 ### Construction occupancy and timber access
 
@@ -799,7 +528,6 @@ Road construction is the explicit forest-clearing exception. Before mutation it 
 Dirt, macadam and asphalt retain stable persisted enum values (asphalt 0, macadam 1, dirt 2). Rule projects migrate to version 6 with dirt price/weather controls and four independent buffer radii. New player skid-trail strokes must form a continuous traversable connection to a road, directly or through existing trails. Roads and trails share the navigation graph.
 
 `RoadTimberSurveyWork` estimates live standing timber within a horizontal, centre-to-centre metric radius of each network tile. Each road's result includes its own overlaps; the whole-network total counts each forest tile once. It does not reserve or automatically harvest timber, and does not model slope, rivers or extraction obstacles. Presentation advances the survey incrementally and displays its coverage in the editor structure map and the game's forestry overlay. Surface radii are editable in the road matrix on the editor's Számok page. The runtime version is `forestycoon-simulation/2026-10-31.4`; complete earlier snapshots can import, but historical command tails cannot replay under the changed construction rules.
-
 
 ### Fleet navigation and physical timber transfer
 
@@ -821,7 +549,6 @@ The current driving corridor is the cleared network cell, including its verge. F
 
 Land and trees use `WorldScale.MetresToWorld` (0.32). A road, shoulders included, fills its 5-unit tile. Trucks, the fire truck and the forester's car use `WorldScale.RoadMetre` (0.8), so two 2.55 m wide trucks just pass each other. Forest machines and logs use the smaller `WorldScale.ModelMetre` (0.45), the largest size at which they can still work between the trees and beside a landing. The elk is drawn a little larger still (0.55). `RigVisualPose` adapts physical angles and axle positions to that presentation without stretching body meshes. Roads retain a single shared centreline. Skid-trail rut spacing follows the displayed forwarder track, sampled from the active rig where available; these are reference ruts, not a persisted history of each vehicle footprint.
 
-
 ### Road manners, surfaces and demolition
 
 A truck occupies two tiles: queues keep `Spacing`, and bays are approached and left behind `BayLine`, not the junction `StopLine`. A rig leaves its bay only when it can draw its trailer out. Trucks and forest machines avoid each other in `VehicleSystem.Machines` and `ForestryLogistics.RoadManners`; both derive every decision from present positions, so nothing about it is saved. `VehicleDynamics.SurfacePace` sets the share of cruising speed a surface allows, and surface and wear also drive the body motion.
@@ -837,5 +564,4 @@ A szinkron és kooperatív óra egy tickmagot használ. A játék és az editor
 foglalás nélkül csatlakozik. A parancssor egyetlen végrehajtója `Continue`;
 a kompatibilitási világparancsok ugyanazt az `ExecuteCommandWork` folyamatot
 fogyasztják. A félkész tick/előtérrészlet közvetlen szinkron megkerülése
-hibának számít. Részletek és ellenőrzési határok a
-[motoralapok felülvizsgálatában](engine-foundation-review-2026-11-13.md).
+hibának számít.

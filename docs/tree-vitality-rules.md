@@ -80,25 +80,3 @@ A 17-es, 42-es és 83-as pályamagon ugyanazokat a 16 × 16 csempés erdőket k�
 | Élő fa a 120. év végén | 241 | 289 |
 
 A túlélési arány nevezője az adott évfordulóig követhető újulat. Az időskori elhalást a fajhoz tartozó életfázis alapján számoltuk. A módosított futásban három nyír lépte túl a 90 éves korhatárát. Közülük kettő, a 17-es pálya 252-es és 273-as fája, a megfigyelés alatt telepedett meg természetes újulatként. A hosszú életű tölgyek teljes életciklusához 120 évnél hosszabb megfigyelés kell.
-
-![Az élő fák száma a három pályán összesen, 120 erdőéven át](references/forest-120y/faallomany.png)
-
-[Pályánkénti összehasonlítás](references/forest-120y/osszevetes.csv) · [Éves állományadatok korosztályonként](references/forest-120y/eves-allomany.csv)
-
-## Teljesítménymérés
-
-Release mérés: `dotnet run --project ForesTycoon.Diagnostics -c Release --no-build -- --tree-vitality-benchmark`.
-.NET 8.0.32, `DOTNET_TieredCompilation=0`; felmelegített gráffutás,
-4 ms célú gazdakeret, hívásonként 16 determinisztikus munkaegység.
-A teljes havi erdőmunka mérése sok fa egyszerre történő elhalásával:
-
-| Pálya | Induló fa | Munkaképkocka | CPU összesen | p95 | Legrosszabb |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| 64×64 | 2 000 | 5 | 20,817 ms | 6,304 ms | 6,304 ms |
-| 256×256 | 31 638 | 31 | 138,724 ms | 4,214 ms | 18,938 ms |
-
-Ez egy kis mintás, grafika nélküli CPU-mérés; a létrehozás és a próbaállapot
-beállítása kívül esik rajta. A mért futás tartalmazza a memóriafoglalás és
-szemétgyűjtés költségét. A 4 ms időkeret puha korlát, nem garantált maximális
-képkockaidő. A hónap teljes munkája több képkockára oszlik, a legrosszabb
-kiugrás még további motoroldali vizsgálatra szorulhat.

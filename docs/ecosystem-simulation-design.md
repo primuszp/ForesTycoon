@@ -2,8 +2,7 @@
 
 2026-10-08. Ez a dokumentum a következő fejlesztések terve és a terepszerkesztési javítás leírása.
 A lent jelölt jövőbeli modulok, új raszternézetek és konfigurációs fájlok még nincsenek megvalósítva.
-A korábbi [víz–időjárás terv](environment-simulation-plan.md) történeti előzmény; az ott már elkészült
-vízmérleget megtartjuk. A cél játékmodell, szakirodalmi folyamatokkal és későbbi kalibrációval.
+A már elkészült vízmérleget megtartjuk. A cél játékmodell, szakirodalmi folyamatokkal és későbbi kalibrációval.
 
 ## Megvalósított első rendszer-dinamikai alap
 
@@ -398,14 +397,3 @@ Pontos ms-cél csak rögzített hardverprofil és reprezentatív fasűrűség ut
 
 Minden szakasz egy működő folyamatot és saját invariánsait adja. Egy új ütemező bevezetése önmagában
 nem jelent összetettebb ökológiát; azt a dokumentált és ellenőrzött kölcsönhatások adják.
-
-## A jelenlegi javítás ellenőrzése
-
-1352/1352 Release-egységteszt sikeres. Új lefedettség: tényleges edit-terület és lejtési kaszkád,
-érintetlen faállapot és vízkészletek, telepítés/tönk törlés, atomi hibás kérés, nulla beavatkozás,
-helyi/teljes routing azonossága, lokális chunkverzió és prepared/szinkron havi eredmény.
-A forest, tree-growth, graphics/weather és teljes játékablak OpenGL-próba sikeres.
-A forest próba külön ellenőrzi a távoli erdő képi állandóságát szerkesztés és kényszerített
-újraépítés után. A tree-growth próba a 6-os terepedit replayt, 5→6 naplómigrációt és a régi
-világban végzett új szerkesztések szabályát is ellenőrzi. A korábbi `TreePreviewDump` nullable
-figyelmeztetései megmaradtak. A részletes jövőbeli ökológiai modell még nem teljesült ettől a javítástól.

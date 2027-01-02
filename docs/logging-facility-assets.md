@@ -1,6 +1,6 @@
 # Logging Facility modellcsomag – mit használhatunk fel?
 
-A 2026. október 8-án áttekintett helyi csomag 387 fájlt tartalmaz, összesen 408 MB. A Blender glTF-exportban nincs beágyazott szerzői vagy licencadat. A motorral készített áttekintő kép helye `artifacts/logging-facility/contact-sheet.png` (`--tree-asset-preview <glb>` modellenként).
+A 2026. október 8-án áttekintett helyi csomag 387 fájlt tartalmaz, összesen 408 MB. A Blender glTF-exportban nincs beágyazott szerzői vagy licencadat. Áttekintő kép modellenként: `--tree-asset-preview <glb>`.
 
 ## Technikai állapot
 

@@ -119,37 +119,3 @@ A `--vehicle-response-benchmark` 1000 és 10 000 fizikai teherautót futtat;
 30 tickből az első három bemelegítés. A teljes és 64 egységes folytatható
 futás végén a teljes jármű-checkpointot hasonlítja össze. Ez CPU-szimulációs
 mérés, nem rajzolási vagy teljes képkocka-mérés.
-
-### Mért eredmény és ellenőrzés
-
-2026-10-16, Intel Core i7-8700 @ 3.20 GHz, Release. Egy-egy helyi futás;
-a fizikai terheléspróba azonos kétszakaszos geometriát használ, útkeresés és
-rajzolás nélkül. A bemelegítés nem zár ki minden későbbi JIT-/GC-/ütemezési
-kiugrást. A két járműszám egy folyamatban, egymás után futott.
-
-| Fizikai teherautó | Teljes tick p95 / p99 / max (ms) | 64 egységes szelet p95 / p99 / max (ms) | Teljes járműállapot |
-| --- | ---: | ---: | --- |
-| 1000 | 2,428 / 6,139 / 6,139 | 0,141 / 0,203 / 3,083 | Bitre azonos |
-| 10 000 | 7,400 / 7,434 / 7,434 | 0,046 / 0,057 / 0,189 | Bitre azonos |
-
-A külön nagy pályás hostpróba 900 s/évvel, 120 szimulációs másodpercig,
-4 ms-os CPU-kerettel és virtuális 60 Hz-es időbeérkezéssel, erdőhónap-határon át:
-
-| Pálya / fák | Host CPU p95 / p99 / max (ms) | Csúcshátralék / végi hátralék (szimuláció-s) |
-| --- | ---: | ---: |
-| 64² / 15 795 | 4,031 / 4,086 / 17,891 | 2,6000 / 0,0333 |
-| 128² / 65 086 | 4,059 / 4,080 / 12,913 | 7,0667 / 0,0333 |
-
-Ez utóbbi erdő- és szabályterheléses világpróba; nem a 10 000 teherautós
-esetet futtatja a pályán. A 128² csúcshátraléka az előző 7,05 s-hoz képest
-egy logikai tick felével több; lényegében ugyanaz a fennmaradó hónaphatári
-kapacitáskorlát. Nem volt eldobott idő vagy extra ledolgozó képkocka.
-A maximális hostminták továbbra is meghaladhatják a 4 ms-os célkeretet.
-
-A teljes Release csomag **1925/1925** teszttel sikeres
-(`artifacts/vehicle-response-full-tests.txt`). A beágyazott és önálló editor
-füsttesztje átment (`artifacts/vehicle-response-smoke.txt`). A fordítás 0 hibával,
-0 figyelmeztetéssel és a leltár `--check` ellenőrzése sikeres.
-Nyers mérési eredmények: `artifacts/vehicle-response-benchmark.txt`,
-`artifacts/vehicle-response-host-benchmark.txt`. Reprodukció:
-`--vehicle-response-benchmark`, illetve `--rule-host-benchmark`.

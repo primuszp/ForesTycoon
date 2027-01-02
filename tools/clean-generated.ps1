@@ -10,10 +10,8 @@ if ((Get-Item -LiteralPath $artifactRoot).Attributes -band [IO.FileAttributes]::
     throw 'The artifacts directory must not be a filesystem link.'
 }
 $protectedNames = @(
-    'github-runner', 'seasonal-256x', 'engine-validation',
-    'performance-validation', 'large-world-benchmark',
-    'solid-crowns-build.log', 'solid-crowns-native.log', 'solid-crowns-tests.log',
-    'seasonal-256x-viewport.log'
+    'github-runner', 'engine-validation',
+    'performance-validation', 'large-world-benchmark'
 )
 $cutoff = (Get-Date).AddHours(-$OlderThanHours)
 $deleted = 0

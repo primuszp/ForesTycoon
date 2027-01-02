@@ -8,7 +8,6 @@ namespace ForesTycoon.TreeModels
     /// Foliage from live leaf clusters of the skeleton: a continuous union for broad-leaved
     /// crowns, or individually closed branch pads where an authored crown has gaps. Both use the same
     /// implicit-field sampler and mesh emission. Clusters are independent of tessellation.
-    /// See docs/tree-realism-plan.md.
     /// </summary>
     internal static partial class LobeCrownMesh
     {

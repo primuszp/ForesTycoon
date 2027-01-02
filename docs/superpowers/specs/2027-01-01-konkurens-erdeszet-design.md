@@ -1,6 +1,6 @@
 # Konkurens erdészet: terv
 
-2027-01-01 · jóváhagyásra vár.
+2027-01-02 · mind a négy lépés megvalósítva.
 
 ## Szándék
 

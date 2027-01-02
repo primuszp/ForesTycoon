@@ -11,7 +11,7 @@ using OpenTK.Windowing.Desktop;
 namespace ForesTycoon
 {
     // Close-up, open-grown individuals of every main species and phase, each normalised to its
-    // cell. Used for before/after comparison of crown meshing (docs/tree-realism-plan.md).
+    // cell. Used for before/after comparison of crown meshing.
     // With one species it shows that species' adult life in one row: mature, three old individuals, senescent.
     internal static class TreeGalleryPreview
     {

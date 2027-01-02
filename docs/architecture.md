@@ -123,6 +123,11 @@ Részletek: [tree-shape-system.md](tree-shape-system.md), [arbaro-parameter-sets
 
 * `ForesTycoon.Simulation/World/`: `SimulationWorld`, parancsok és visszajátszható mentés, járművek,
   rönkszállítás, gazdaság és vadállomány. A `SimulationLoader.CreateProject` önálló, grafika nélküli világot készít.
+* **Birtokok és verseny.** Az `Estate` a gazdálkodó pénze, fejlődési fája és eredménye; a gépnek, rakodónak, telephelynek,
+  vágásnak és üzemnek ebből van gazdája. A `LandRegister` tartja nyilván, kié az egyes 8×8 csempés földrészlet. A rivális
+  birtokot a `ComputerForester` vezeti, az `EstateOrder` a játékoséval azonos parancsokat ad ki a nevében. A közös piac,
+  a birtokérték, a csőd és a győztes szabályai a `Contest.cs` fájlban, a fejlődési fa a `Development.cs` fájlban van.
+  A játék felületén a `Viewport.Land.cs`, `Viewport.Contest.cs` és `Viewport.Development.cs` csak olvassa ezeket.
 * A parancsok végrehajtását a `SimulationWorld.ExecuteCommandWork` vezérli. A `WorldCommandQueue`
   tartja a sorrendet és a lépésenkénti munkakeretet. A közvetlen hívás ugyanezt a műveletet
   végzi el egyben, naplóbejegyzés nélkül. A mentésből a `WorldCommandFactory` állítja vissza a parancsot.

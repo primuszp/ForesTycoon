@@ -81,71 +81,19 @@ paraméterkapcsolatot. A gráfcsere nem kér teljes erdei rátafrissítést.
 A függő projektparancs mentése, a naplóból visszajátszás és a teljes/szeletelt
 folytatás külön regressziós próbát kapott.
 
-Törölve a korábbi natív tempó-, mennyiség-, sebesség-, fogyasztás-, tömeg-,
-malom- és munkaválasztási számítások, valamint a `MachinesEnabled` kapcsoló és
-a közvetlen erdő → teherautó kitermelési kerülőág. A régi logisztikai smoke
-ugyanazt a gépesített láncot ellenőrzi, mint a gépi smoke; nincs külön modell.
-A korábbi natív eredményt olvasó logisztikai kötések nem támogatottak az új
-futtatóban. A szállított jelenet és a meglévő helyi projekt csak ilyen
-alapcsomópontokat tartalmazott; ezeket egyszeri adatátírással cseréltük ki,
-futtatási migrációs ág nélkül. A helyi projekt eredetije:
-`artifacts/logistics-project-backup/project.before-logistics.json`.
-A jelenet és a helyi világ egyedi szerkesztései megmaradtak.
-
 A nyitójelenet referencia-állapotában csak a `Behaviors` lenyomat változott.
 A **telephely építhetősége, induló flotta összetétele és a játékosparancsok
 engedélyezési feltételei** a 6. csomagban maradnak; ezeket a leltár továbbra is
 hiányként jelzi. A vezérlési állapotgráf már szerkeszthető, a fizikai
 végrehajtó állapotai továbbra is kötöttek.
 
-## Ellenőrzés és mérés
+## Ellenőrzés
 
 A `LogisticsGraphTests`, `FleetBehaviorTests`, `FleetWorkTests`,
 `TransportRuleTests` és `LogisticsProjectTests` ellenőrzik a tényleges
 kitermelést, rakodást, görbés sebességet, várakozást, hazahívást,
 a megfogott fa értékét, a mentett időzítést, az egyedi kötéseket,
 a forrásnevek felderítését, a naplót és a szeletelt folytatást.
-
-`--logistics-rule-benchmark`, Release, 128×128 sík pálya, 220 tick,
-első 3 bemelegítés; aktív forwarderek, külön forrásokkal. A mért szakaszba
-a megfogás és az elengedés is beleesik, az átadás megtörténtét a mérőprogram
-külön ellenőrzi:
-
-| Gép | Teljes lépés p95 / p99 / max (ms) | 64 egységes szelet p95 / p99 / max (ms) |
-| --- | ---: | ---: |
-| 1 000 | 5,157 / 5,888 / 7,179 | 0,295 / 0,324 / 3,270 |
-| 10 000 | 14,244 / 15,053 / 18,712 | 0,080 / 0,110 / 0,439 |
-
-A két futás teljes logisztikai checkpointja azonos. Ez célzott rakodási
-terhelés, nem 10 000 egyidejű útkeresés vagy teljes erdővilág. A ritka maximum
-és a JIT/GC miatt az értékek nem jelentenek merev időgaranciát. Nyers napló:
-`artifacts/logistics-benchmark.txt`.
-
-A külön `--rule-host-benchmark` normál erdővilág-próbája 900 s/év tempón,
-120 szimulációs másodpercet futtatott, hónaphatárral, 4 ms/60 Hz hostkerettel:
-
-| Pálya / fák | CPU p95 / p99 / max (ms) | Hátralék csúcs / vég (szimuláció-s) |
-| --- | ---: | ---: |
-| 64² / 15 795 | 4,038 / 4,110 / 13,004 | 2,6167 / 0,0333 |
-| 128² / 65 086 | 4,063 / 4,083 / 14,568 | 7,2667 / 0,0333 |
-
-Nem volt eldobott idő vagy új idő nélküli ledolgozó képkocka. A korábbról
-ismert havi kapacitáskorlát megmaradt; a közel 7 másodperces csúcshátralékot
-ez a logisztikai átvezetés nem oldja meg. Nyers napló:
-`artifacts/logistics-host-benchmark.txt`.
-
-Végső ellenőrzés: **1935/1935** teszt sikeres
-(`artifacts/logistics-full-tests-release.txt`); a beágyazott és önálló editor
-füsttesztje is sikeres (`artifacts/logistics-smoke-release.txt`). A Release
-fordítás 0 hiba / 0 figyelmeztetés; a leltár és a diff ellenőrzése sikeres.
-A térképréteg kifejezetten a grafika nélküli Rules modulra támaszkodik az
-alap útvonalköltséghez; az architektúrapróba továbbra is tiltja a grafikai és
-UI-függőségeket, és a Rules modul saját függőségeit is ellenőrzi.
-A végső bemenetpróbák a rönkciklus tényleges munkaidejét, az áthaladási tömeg
-időlépését és a hazatérési döntés tényleges kopásértékét is ellenőrzik.
-A két flottaeset egymás után fut egy folyamatban; a JIT/GC miatt a ritka
-maximumokból nem következik a nagyobb flotta jobb általános teljesítménye.
-
 
 ## Telephely és induló flotta – 2026-10-17
 
@@ -192,16 +140,6 @@ képkockaidő vagy a havi szimuláció kapacitásmérése. A korábbi havi torl�
 külön feladat marad. Következő csomag: a munkára küldési parancsok
 engedélyezése; a gazdaság és a többi nyitott tétel az auditban szerepel.
 
-
-Ellenőrzés: Release fordítás 0 figyelmeztetéssel és 0 hibával; 1938/1938 teljes
-teszt; mindkét editor-füstteszt; szabályaudit és `git diff --check` rendben.
-Új regressziók: gráfos tiltás mellékhatás nélkül, egyedi kötés és törtszám
-kezelése, épületátfedés tiltása, 3072 gép őrzött szeletelt létrehozásának
-pontos állapotegyezése, szerkesztett induló flotta jelenetgeneráláskor,
-megkezdett építés mentési határa és visszatöltés. A teljes csomag napló-
-visszajátszási tesztjei is átmentek.
-
-
 ## Munkára küldés engedélyezése – 2026-10-17
 
 Három `orders.allow` gráf van a processzor, forwarder és teherautó közös
@@ -246,16 +184,6 @@ szeletelten végrehajtott parancs után. Az első eset hideg kódot is érint;
 a két teljes idő nem skálázási összehasonlítás. Egy-egy parancs mérése,
 a kevés mintás p99 a maximumot jelenti, nem általános képkockaidő-garancia.
 A havi szimulációs torlódás külön nyitott feladat marad.
-
-
-Ellenőrzés: Release build 0 figyelmeztetéssel, 0 hibával; 1947/1947 teljes
-teszt; mindkét editor-füstteszt (köztük napló-visszajátszás); audit és diff
-ellenőrzés rendben. Új regressziók: mindhárom gépfajta tiltása a korábbi
-megbízás és rakomány megőrzésével; előnézet–végrehajtás közös döntése;
-felülírható kijelölt-fa feltétel; valódi forráskészlet, cél és kopás, valamint
-a markolóban tartott rakomány; hiányzó út és azonos forrás/cél motorvédelme;
-mindhárom elfogadott parancs pontos szeletelt állapotegyezése; megkezdett
-parancs mentési határa, visszatöltése és eltérő szeletméretű folytatása.
 
 ## Esős fuvarozás összehasonlítása grafika nélkül
 

@@ -88,21 +88,3 @@ Egy bemelegítő áthaladás után 3000 eseményt dolgoz fel 64×64 és 256×256
 4 ms-os gazdakerettel és hívásonként 16 determinisztikus munkaegységgel.
 A generálás, a sor feltöltése és a grafika nincs a mérésben; ez nem teljes
 képkockamérés és nem kemény valós idejű garancia.
-
-Mérés 2026-10-16, Release, .NET 8.0.32, `DOTNET_TieredCompilation=0`:
-
-| Pálya | Esemény | Munkaképkocka | Korlátos folytatás | Összes CPU | Legnagyobb munkaképkocka |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| 64×64 | 3000 | 7 | 2813 | 30,101 ms | 9,524 ms |
-| 256×256 | 3000 | 7 | 2813 | 32,393 ms | 8,696 ms |
-
-Nyers eredmény: `artifacts/traffic-benchmark.txt`. A hét munkaképkocka kevés
-stabil percentilisbecsléshez. A 4 ms-os időkeret hívások közötti ellenőrzés,
-nem garantált felső faliórakorlát; az itt mért maximumot sem állítjuk 4 ms alattinak.
-Az események száma és sorrendje minden esetben megmaradt.
-
-Végső ellenőrzés: **1807/1807 teszt**, az Editor gráfos és önálló ablakos
-füsttesztje sikeres. A `TrafficRuleTests` 17 esete a nagy pályás munkaszeletelést,
-a naplózott próbát, mentést és visszajátszást, valamint egy félbehagyott eseményt
-lecserélő teljes világbetöltést is lefedi. Naplók:
-`artifacts/traffic-tests-verified.txt`, `artifacts/traffic-editor-smoke-final.txt`.

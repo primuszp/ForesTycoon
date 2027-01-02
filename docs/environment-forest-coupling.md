@@ -51,9 +51,9 @@ A 2026-10-04-i környezeti próba vízlépése: 64² cella 0,78 ms; 128² cella 
 
 A valós terep egyelőre egységes alap-talajprofilt használ; a különböző profilok interfésze és tesztjei elkészültek, térképi generálásuk még nincs. A gyökérvíz csempén belül közös, nem áramlik szomszédos gyökérzónák között. A tó- és folyóvízszint rögzített. Nincs napi besugárzási ciklus, lombhullási fenológia, fagy/hó vagy kalibrált fotoszintézis- és tápanyagmodell. A havi versengés és a nagy térképek szerkesztési költsége külön profilozást igényel; a vízlépés javulása nem garantál sima futást minden térképméreten.
 
-A havi versengés és helyi kitermelés külön mérése, az eredményt megőrző térbeli előszűrés, a geometriai versengés hónap közbeni előkészítése és az erdőművelés részleges érvénytelenítése elkészült: [helyi javítások és fennmaradó havi megakadások](engine-performance.md#helyi-változások-javítási-sorai). A környezeti hatás továbbra is a lezárt hónap tényleges adataiból származik. Nagyobb jeleneteknél a hónapvégi alkalmazás további felosztása szükséges.
+A havi versengés és helyi kitermelés külön mérése, az eredményt megőrző térbeli előszűrés, a geometriai versengés hónap közbeni előkészítése és az erdőművelés részleges érvénytelenítése elkészült. A környezeti hatás továbbra is a lezárt hónap tényleges adataiból származik. Nagyobb jeleneteknél a hónapvégi alkalmazás további felosztása szükséges.
 
-A hónaphatárra várható méret, geometriai növekedési tagok, térfogatnövekmény és kezdeti állományösszegzés szintén előkészül. Ezek nem helyettesítik a tényleges havi víz- és fényválaszt. [Bontott profil és együtt futó környezet/erdő mérése](engine-performance.md#növekedési-görbék-és-hónapvégi-állomány-előkészítése).
+A hónaphatárra várható méret, geometriai növekedési tagok, térfogatnövekmény és kezdeti állományösszegzés szintén előkészül. Ezek nem helyettesítik a tényleges havi víz- és fényválaszt.
 
 ## Egyedi fák havi megfigyelése és a Dudlesz-próba
 
@@ -123,7 +123,6 @@ sorrendben 0 és 0,221, az erdeifenyőé 0 és 0,412 volt. A 13. hónapban
 mindkét szelvény mindkét modelfájának vízválasza visszatért 1-re.
 Ezek az eredmények ellenőrzött vízkészletre adott modellválaszok. Terepi
 túlélési vagy stresszidősorral történő validáláshoz ismételt felvétel szükséges.
-
 
 ### Hónapzárás költsége
 

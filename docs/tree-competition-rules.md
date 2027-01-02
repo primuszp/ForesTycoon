@@ -45,27 +45,8 @@ Egy gráf által módosított egészség, méret vagy saját növekedési ráta 
 
 A mentés továbbra is a logikai művelethatárra vár. A pillanatkép a fafajt is megőrzi, az előkészítés pedig a terheléseket és az eredeti feldolgozási sorrendet menti. Mentett, részben előkészített hónap folytatása és naplóból visszajátszás is tesztelt. A futtató verziója `forestycoon-simulation/2026-10-16.7`.
 
-A szállított és archivált jelenet új, külön könyvtárba rögzített referenciájában csak az Ecology és Behaviors lenyomat változott. A jelenetek küldetései és szerkesztett pályaadatai megmaradtak. A helyi projekt előző változata az `artifacts/competition-project-backup/project.before-competition.json` biztonsági másolatban van; a helyi kezdeti állapot előkészítése egyszer újrainicializálva lett az új adatformára. Nincs régi versenyszámítást vagy régi előkészítési erőforrást futás közben átvezető betöltési ág.
-
 ## Ellenőrzés és mérés
 
 A célzott tesztek ellenőrzik a távoli jelölt saját forrásgráfját, a pillanatkép változatlanságát, a fapáronkénti megszakítást, saját nemlineáris fénygráf mellett az előkészített és közvetlen hónap egyezését, a játékmezők közös fény-/korlátválaszát, a gráfból írt egészség utáni érvénytelenítést, valamint a hónap közben mentett terhelések folytatását és naplóból visszajátszását. A régi natív képlet másolatát tartalmazó levágási referenciateszt helyett a közös gráf végrehajtási útjait hasonlítjuk össze.
 
 Az editorfüstteszt mind a hat új gráfot megnyitja, képet készít, és a külön editorablakot is ellenőrzi. Nagypályás CPU-mérés: `dotnet ForesTycoon/bin/Release/net8.0/ForesTycoon.dll --competition-benchmark` (64×64 és 256×256, erősen erdősített pálya, eső és hó, erdőhónap-határral). A diagnosztika a teljes tick és a 64 munkadarabos szeletek ideje mellett a teljes állapot és erdő-ujjlenyomat pontos egyezését is ellenőrzi. A mért munka nem teljes kirajzolt képkockaidő.
-
-### Végső eredmények – 2026-10-16
-
-A teljes csomag **1841/1841** tesztje átment. A végső gráfos távolsági feltétel, fánkénti pillanatkép és üres függőségek szeletelése után **66/66** célzott verseny-, motor-, katalógus-, mentési és visszajátszási teszt is sikeres. A Release editor buildje 0 figyelmeztetéssel és 0 hibával készült. A gráf- és különablak-füstteszt átment; a helyi projekt 79 folyamatgráfja érvényes.
-
-Release, .NET 8.0.32, `DOTNET_TieredCompilation=0`, 60 bemelegítő és 330 mért tick. A nagy pálya szándékosan sűrű (247 238 fa). A teljes tick és a 64 munkadarabos hívás ideje CPU-munka, memóriafoglalással és szemétgyűjtéssel együtt; nem a kirajzolt képkocka ideje.
-
-| Pálya | Időjárás | Fa | Szelet p95 | Szelet p99 | Szelet maximum | Teljes tick maximum | Pontos állapotegyezés |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
-| 64×64 | Eső | 15 797 | 0,042 ms | 0,054 ms | 1,909 ms | 641,226 ms | igen |
-| 64×64 | Hó | 15 797 | 0,033 ms | 0,049 ms | 1,504 ms | 614,747 ms | igen |
-| 256×256 | Eső | 247 238 | 0,045 ms | 0,054 ms | 17,506 ms | 9606,365 ms | igen |
-| 256×256 | Hó | 247 238 | 0,034 ms | 0,050 ms | 6,396 ms | 9546,834 ms | igen |
-
-A natív, koronasugárra szabott levágás elhagyása és a szabadon összeállítható párgráfok növelik az összes CPU-munkát. Az alapgráfban látható és szerkeszthető távolsági feltétel lusta ága kihagyja a drágább számítást, ha a saját feltétele nem teljesül; a motor nem tesz hozzá másik hatótávkorlátot. A szeletelés a munkát felbontja, önmagában nem csökkenti annak teljes költségét. A teljes tick egyben történő befejezése csak a diagnosztikai összehasonlító oldal; az interaktív játékút szeletelten folytatja.
-
-Mind a négy esetben pontosan azonos ellenőrzőpont és víz-/úthálózati ujjlenyomat született. A ritka 17,506 ms-os kiugrást a mérés nem bontja szét szemétgyűjtésre, operációs rendszerre és egyedi munkadarabra. A szeletelés nem garantál maximális képkockaidőt, a ritka tüskék további profilozást indokolhatnak.

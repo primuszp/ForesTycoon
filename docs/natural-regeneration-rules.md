@@ -87,11 +87,6 @@ havi előkészítési gyorsítótár továbbra is menthető. Az eredeti, 2026. o
 `forestycoon-simulation/2026-10-16.8`; nincs régi újulati szabályokat átvezető
 betöltési ág.
 
-A szállított jelenet és a referencia saját pályája, küldetései és eddigi gráfjai
-megmaradtak. A frissen, külön mappába rögzített nyitóállapotban csak a
-`Behaviors` lenyomat változott. A helyi editorprojekt frissítése előtti másolat:
-`artifacts/regeneration-project-backup/project.before-regeneration.json`.
-
 ## Ellenőrzés
 
 A `ForestRegenerationGraphTests` a fiatal magadó engedélyezését, minden érdemi
@@ -101,13 +96,6 @@ A közös diagnózis ugyanazt a lombterhelésgráfot futtatja. Az azonos hónapo
 belüli továbbterjedés tiltása, a három egységes munkakeret, a hónaphatár közben
 kért mentés, a visszatöltés és a parancsnaplós visszajátszás is tesztelt.
 A felfedezett objektum-/mezőneveket a teljes válaszgráfkészleten ellenőrizzük.
-
-Az editor füsttesztje mind a hét új gráfot megnyitja és lefényképezi:
-`artifacts/rule-editor/regeneration-*-graph.png`.
-A végső teszt- és mérési naplók: `artifacts/regeneration-tests-final.txt`,
-`artifacts/regeneration-editor-smoke-final.txt`, `artifacts/regeneration-benchmark.txt`.
-A nagy pályás CPU-mérés parancsa: `--regeneration-benchmark`.
-
 
 ## Harmincéves állománymérleg
 
@@ -149,41 +137,6 @@ a maximális fényt adó változatban 104, a maximális növekedési teret adób
 0, 0, 0 és 3 nyír maradt. Minden változatban a teljes erdő ugyanazt az egy
 módosítást kapta, ezért a különbségekben az újulat és a megváltozott
 szomszédsági versengés hatása is szerepel.
-
-## Nagy pályás CPU-mérés
-
-Release, .NET 8.0.32, `DOTNET_TieredCompilation=0`; 120 játék-másodperces erdőév,
-60 bemelegítő és 330 mért tick, sűrű LargeMixed erdő. A teljes tickes adapter
-csak a headless összehasonlítás része; az interaktív út 64 egységes munkaszeleteket
-futtat. A benchmark a teljes szimulációt és egy erdőhónap-határt méri, a
-memóriafoglalással és GC-vel együtt, nem kizárólag az újulat gráfjait.
-A tesztcsomaggal való párhuzamos futást leállítottuk; az alábbi végső kör
-külön, futó tesztcsomag nélkül készült.
-
-| Pálya, időjárás | Fák | Teljes tick p95 / p99 / max (ms) | 64 egységes szelet p95 / p99 / max (ms) | Állapotazonosság |
-| --- | ---: | --- | --- | --- |
-| 64×64, eső | 15 797 | 17,086 / 53,876 / 641,368 | 0,045 / 0,062 / 15,334 | Pontos |
-| 64×64, hó | 15 797 | 30,017 / 92,081 / 660,667 | 0,053 / 0,102 / 17,833 | Pontos |
-| 256×256, eső | 247 238 | 273,600 / 885,143 / 10 520,390 | 0,046 / 0,064 / 23,094 | Pontos |
-| 256×256, hó | 247 238 | 249,340 / 927,637 / 12 276,570 | 0,047 / 0,094 / 34,576 | Pontos |
-
-A teljes checkpoint és a vízkészlet-/áramlásnapló-/útállapot lenyomata minden
-esetben bitpontosan egyezik. A szeletelés a munkát osztja fel, nem csökkenti
-a teljes CPU-igényt. **Ritka 34,576 ms-os kiugrás továbbra is előfordult**;
-ez nem kemény képkockaidő-garancia és nem az akadás teljes megszűnésének bizonyítéka.
-A mérés nem választja szét a GC-t, az operációs rendszer ütemezését és az egyes
-munkaegységeket, ezért a kiugrás okát külön profilozás nélkül nem állítjuk.
-A természetes alapgráfokkal mért sűrű pályák nem tömeges, kényszerített újulatpróbák;
-a tényleges megtelepedést és a szerkesztett csemeteszámot a célzott tesztek fedik.
-
-A teljes tesztcsomag 1852/1852 tesztje, az utolsó metaadat-frissítés után a
-12/12 célzott teszt és mindkét editorfüstteszt sikeres. A helyi projektet nemcsak
-validáltuk, hanem beágyazott állapotával betöltöttük és egy ticken át futtattuk
-(`artifacts/regeneration-local-trace.json`). Ennek során a korábbi termőhelyi és
-versengési gráfok szöveges enumait is javítottuk a helyi snapshot előírt numerikus
-formátumára. A gráfok tartalma megmaradt; ez egyszeri adatjavítás, nem új legacy
-betöltési ág.
-
 
 ## Későbbi kezdőméret-átvezetés
 

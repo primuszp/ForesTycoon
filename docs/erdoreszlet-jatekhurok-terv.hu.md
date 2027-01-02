@@ -1,6 +1,6 @@
 # Erdőrészlet: fogalom, játékhurok és terepi megjelenés
 
-Ez a terv a meglévő [erdőrészlet-tervre](erdoreszlet-terv.hu.md), a [tevékenységek tervére](erdogazdalkodasi-tevekenysegek.hu.md) és a [játékfelület tervére](jatekfelulet-terv.hu.md) épül. Azt rögzíti, mi a részlet a játékban, milyen körben dolgozik vele a játékos, és ehhez milyen jelek kellenek a terepen.
+Ez a terv a meglévő [erdőrészlet-tervre](erdoreszlet-terv.hu.md) és a [tevékenységek tervére](erdogazdalkodasi-tevekenysegek.hu.md) épül. Azt rögzíti, mi a részlet a játékban, milyen körben dolgozik vele a játékos, és ehhez milyen jelek kellenek a terepen.
 
 ## 1. Mi az erdőrészlet?
 
@@ -32,7 +32,7 @@ Ez a terv a meglévő [erdőrészlet-tervre](erdoreszlet-terv.hu.md), a [tevéke
 
 ## 2. Játékhurok
 
-Két időlépték fut egymás mellett. A már meglévő elveket lásd a [játékmenet-tervben](erdogazdasag-jatekmenet.hu.md).
+Két időlépték fut egymás mellett.
 
 **Lassú kör, az erdőév:**
 

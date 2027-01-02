@@ -87,16 +87,6 @@ időzítéséből. A futtató `forestycoon-simulation/2026-10-16.9`.
 
 ## Jelenetek és ellenőrzések
 
-A külön mappába újrarögzített nyitóreferenciában csak az `Ecology` és `Behaviors`
-lenyomat változott. A gráfmotor double kiértékelése és a végső float tárolás
-miatt az alapképletek azonos alakja mellett is lehetnek kis numerikus eltérések.
-A referencia saját pályája, küldetései és eddigi gráfjai megmaradtak. A szállított
-nyitójelenet kezdő geometriája az új alapgráfokból újrarögzített állapotot kapta.
-A helyi editorprojekt korábbi mentett fáit ezzel szemben megőriztük; csak a
-három új alapgráfot kapta meg a projekt és a beágyazott állapot.
-Másolat: `artifacts/initial-size-project-backup/project.before-initial-size.json`.
-Nincs régi méretképletet vagy régi futtatóverziót fenntartó betöltési ág.
-
 A `TreeInitialSizeGraphTests` a tényleges projektgráfok hatását vizsgálja a
 festés, ültetés, újulat és pályagenerálás során. Ellenőrzi a kimeneti függőségeket,
 a nulla méret natív visszahelyettesítés nélküli működését, az ültetett jelzőt,
@@ -105,43 +95,3 @@ a meglévő fák méretének megőrzését, az ültetési parancs közben kért 
 a hónaphatárt és a parancsnaplós visszajátszást. A fajkatalógus minden fajra
 ellenőrzi az alapgráf monoton méretburkolatát. A közös névteszt az új források
 objektum- és mezőneveit is ellenőrzi.
-
-Az editor füsttesztje a három új gráfot is megnyitja és képként rögzíti:
-`artifacts/rule-editor/initial-size-height-graph.png`,
-`artifacts/rule-editor/initial-size-diameter-graph.png`,
-`artifacts/rule-editor/initial-size-crown-graph.png`.
-A nagy pályás generálás/területszerkesztés headless CPU-mérése a meglévő
-`--foreground-benchmark` paranccsal ismételhető meg.
-
-
-## Végső eredmények
-
-- Release editor build: 0 hiba, 0 figyelmeztetés (`artifacts/initial-size-build-final.txt`).
-- Teljes tesztcsomag: **1859/1859** (`artifacts/initial-size-tests-final.txt`).
-- Az editor gráf- és önállóablak-füsttesztje is sikeres
-  (`artifacts/initial-size-editor-smoke.txt`); a koronagráf képét szemrevételeztük.
-- A helyi projekt validálható, betölthető, egy ticken át futott, és a korábbi fái
-  megmaradtak (`artifacts/initial-size-local-trace.json`).
-- `git diff --check` tiszta.
-
-A nagy pályás mérés Release, .NET 8.0.32, `DOTNET_TieredCompilation=0`,
-ablak és renderelés nélkül futott, a tesztcsomag befejezése után.
-A `SimulationFrameRunner` keretenként 4 ms célkeretet használ, belül
-16 egységes determinisztikus parancsmunkákat fogyaszt. Az alábbi sorok a
-keret CPU-munkáját mérik, nem egyetlen fa vagy egyetlen gráf költségét.
-A generálási háttérmunkát és a végső publikálást is a tényleges útvonal kezeli.
-
-| Pálya | Művelet | Teljes szinkron művelet (ms) | Keretek | CPU p95 / p99 / max (ms) |
-| --- | --- | ---: | ---: | --- |
-| 128×128 | Generálás | 487,017 | 209 | 4,035 / 12,128 / 17,266 |
-| 128×128 | Terepecset + út + nyom + ültetés + kijelölés | 140,250 | 19 | 15,897 / 15,897 / 15,897 |
-| 256×256 | Generálás | 800,309 | 318 | 4,009 / 9,683 / 15,640 |
-| 256×256 | Terepecset + út + nyom + ültetés + kijelölés | 159,104 | 40 | 4,007 / 4,008 / 4,008 |
-
-Mindkét méretnél a teljes checkpoint, a mentés/betöltés és a további 20 tick
-állapota pontosan egyezik. Napló: `artifacts/initial-size-foreground-benchmark.txt`.
-A 4 ms célkeret nem kemény képkockaidő-garancia: ritka, akár 17,266 ms-os
-kiugrás ebben a headless mérésben is volt. A napló több GC-vel egybeeső lassú
-szeletet és GC nélküli kiugrást is jelez; az okokat nem mossuk össze a
-kezdőméret-gráfok költségével. A korábbi, folyamatos szimulációban mért
-34,6 ms-os ritka kiugrás okát ez a generálási/szerkesztési mérés nem zárja le.

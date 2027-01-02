@@ -139,5 +139,3 @@ dotnet run --project ForesTycoon.Diagnostics -c Release -- --editor --window-lif
 ```
 
 A natív próbák képei az `artifacts/rule-editor` könyvtárba kerülnek, Git nélkül.
-
-A szerkesztés közbeni számítási költség mérése: [Editor teljesítménymérés](editor-maintenance-performance.md).

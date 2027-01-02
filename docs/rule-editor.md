@@ -76,7 +76,7 @@ alacsonyabb szomszédok felé: lejtőn le, síkon szétterül, az árokban végi
 tölti, felfelé soha nem megy. Közben beszivárog és párolog. Az elárasztott földút nehezen járható.
 A vizet mozgató szabályok a [vízháztartás](#a-vízháztartás-szabályai) alatt vannak.
 
-Mintapálya: [Kettős-gerinc](mountain-scene-editor-review.md). Egyes fák adatai:
+Mintapálya: [Kettős-gerinc](../ForesTycoon/Content/Scenes/kettos-gerinc.project.json). Egyes fák adatai:
 [környezet és erdő kapcsolata](environment-forest-coupling.md).
 
 ### Talajtípusok
@@ -387,6 +387,6 @@ dotnet run --project ForesTycoon.Editor -- --validate-project projekt.json
 dotnet run --project ForesTycoon.Diagnostics -- --editor --smoke-test
 ```
 
-Az első azt nézi, hogy a motor minden szabályának és számának van-e helye az editorban
-([háttér](editor-engine-review-2026-10-23.md)), a második egy projektfájlt ellenőriz, a harmadik a teljes
+Az első azt nézi, hogy a motor minden szabályának és számának van-e helye az editorban,
+a második egy projektfájlt ellenőriz, a harmadik a teljes
 felületet végigpróbálja, és képeket ír az `artifacts/rule-editor` mappába.

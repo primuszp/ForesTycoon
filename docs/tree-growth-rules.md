@@ -111,30 +111,3 @@ archivált referenciája frissült; a küldetések és saját pályaadatok megma
 A helyi projekt megszűnt alapértelmezett növekedési kötésének eltávolítása előtt
 másolat készült az `artifacts/growth-project-backup` könyvtárban. Egyedi
 növekedési viselkedésgráfot nem töröltünk automatikusan.
-
-## Release teljesítménymérés
-
-A `--tree-vitality-benchmark` a teljes havi erdőmunkát méri, felmelegített
-gráffuttatóval, grafika nélkül, 4 ms célú gazdakerettel és hívásonként
-16 determinisztikus munkaegységgel. .NET 8.0.32,
-`DOTNET_TieredCompilation=0`. A végső mérést a tesztek és az editor füsttesztje
-befejezése után külön futtattuk. A normál eset az újulatot is tartalmazza;
-a másik eset minden induló fát elhalásra készít elő.
-
-| Pálya | Eset | Induló fa | Munkaképkocka | CPU összesen | p95 | Maximum |
-| --- | --- | ---: | ---: | ---: | ---: | ---: |
-| 64×64 | Növekedés | 2 000 | 6 | 22,633 ms | 4,613 ms | 4,613 ms |
-| 64×64 | Tömeges elhalás | 2 000 | 4 | 17,015 ms | 7,158 ms | 7,158 ms |
-| 256×256 | Növekedés | 31 638 | 49 | 193,567 ms | 4,022 ms | 4,052 ms |
-| 256×256 | Tömeges elhalás | 31 638 | 36 | 167,067 ms | 15,273 ms | 15,806 ms |
-
-A pálya létrehozása és a próbaállapot beállítása kívül esik a mérésen;
-a mért munka memóriafoglalást és szemétgyűjtést is tartalmaz. Ezek kis minták,
-nem garantált maximális képkockaidők. A tömeges elhalás kiugrásai további
-motoroldali vizsgálatot indokolhatnak; az egész havi munkát egyben befejező
-futási ág nincs.
-
-Végső ellenőrzés: **1830/1830 teszt**, figyelmeztetés és fordítási hiba nélkül.
-Az editor gráf- és önállóablak-füsttesztje átment. A pályagenerálás tesztje
-háttérfordításra váráskor átadja a futást a dolgozó szálnak, és időkorláttal
-ellenőriz: a sikere nem egy tetszőleges üres várakozási ciklusszámtól függ.

@@ -1,6 +1,6 @@
 # A szállítóhálózat mint a játékhurok középpontja
 
-Ez a terv a [részlet játékhurkára](erdoreszlet-jatekhurok-terv.hu.md), a [tevékenységek tervére](erdogazdalkodasi-tevekenysegek.hu.md) és a [malmi megrendelés tervére](erdogazdasag-jatekmenet.hu.md) épül. Azt rögzíti, hogyan legyen az út- és vasúthálózat az a rendszer, amelyhez minden erdészeti művelet kapcsolódik. A minta a Transport Tycoon: ott a hálózat maga a játék, a többi rendszer okot ad az építésére. Itt az erdő ad okot, a hálózat dönti el, mit lehet belőle kihozni.
+Ez a terv a [részlet játékhurkára](erdoreszlet-jatekhurok-terv.hu.md) és a [tevékenységek tervére](erdogazdalkodasi-tevekenysegek.hu.md) épül. Azt rögzíti, hogyan legyen az út- és vasúthálózat az a rendszer, amelyhez minden erdészeti művelet kapcsolódik. A minta a Transport Tycoon: ott a hálózat maga a játék, a többi rendszer okot ad az építésére. Itt az erdő ad okot, a hálózat dönti el, mit lehet belőle kihozni.
 
 ## 1. Az alapgondolat
 
