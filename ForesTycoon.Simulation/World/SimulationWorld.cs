@@ -522,6 +522,7 @@ namespace ForesTycoon
             SceneResources?.ExchangeResources(candidate.SceneResources);
             disasters.Owner = this; candidate.disasters.Owner = candidate;
             ruleValues.World = this; candidate.ruleValues.World = candidate;
+            foreach (var estate in Logistics?.Estates ?? []) estate.Forester?.Serve(this);
             BindWorldQueries();
             BindBehaviors();
             ClearRuleViews();

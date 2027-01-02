@@ -30,8 +30,8 @@ internal static class FirstSteps
     {
         var logistics = world.Logistics;
         return new(Connected(world), startConnected, Value(world, "world.annualPlantedHectares") > 0 ? 1 : 0,
-            logistics.Sites.Exists(site => site.Thinning),
-            logistics.Machines.Exists(machine => logistics.HaulInService(machine.Haul)) || System.Linq.Enumerable.Any(logistics.Railways, line => line.Cargo > 0),
+            logistics.OwnSites.Exists(site => site.Thinning),
+            logistics.OwnMachines.Exists(machine => logistics.HaulInService(machine.Haul)) || System.Linq.Enumerable.Any(logistics.Railways, line => line.Cargo > 0),
             world.DeliveredTimber, saved);
     }
 

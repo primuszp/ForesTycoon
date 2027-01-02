@@ -38,7 +38,7 @@ sealed partial class Viewport
     private void DrawBuildCards(TerrainEditTool tool)
     {
         if (buildTab == BuildTab.Yard) {
-            bool first = world.Logistics.Depots.Count == 0;
+            bool first = world.Logistics.OwnDepots.Count == 0;
             Cards([
                 new((Portrait.Depot, GameIcon.Depot), first ? "Telephely" : "További telephely", first ? "az első ingyenes" : $"{world.DepotPrice:N0} eFt", first ? null : DevelopmentTree.SecondDepot, tool == TerrainEditTool.PlaceDepot,
                     "Csarnok négy férőhellyel, 3×3 csempén, út mellett. Innen indulnak a járművek, és ide térnek haza.", () => SelectTool(TerrainEditTool.PlaceDepot)),

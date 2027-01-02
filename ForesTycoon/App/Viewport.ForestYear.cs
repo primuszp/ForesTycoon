@@ -100,7 +100,7 @@ sealed partial class Viewport
         if (yearOwner != l) { yearView = null; yearOwner = l; }
         var calendar = new ForestWorkCalendar(world.Forest.ForestYear);
         yearSurveys.BeginFrame((l, world.Map.NavigationVersion, l.FenceRevision, l.Compartments.Count, world.Tuning, calendar.Month, world.Forest.PlantationRevision,
-            l.Sites.Count, world.Disasters.Fires.Count, world.Disasters.Trucks.Count, world.MaintainedRoadCount));
+            l.OwnSites.Count, world.Disasters.Fires.Count, world.Disasters.Trucks.Count, world.MaintainedRoadCount));
         bool Request(out ForestYearSurvey snapshot) => yearSurveys.Request(0, r => ForestYearSurvey.ReadWork(world, r), out snapshot);
         if (!Request(out var current)) {
             yearSurveys.Advance(512);

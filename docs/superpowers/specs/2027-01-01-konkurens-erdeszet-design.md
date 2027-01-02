@@ -65,8 +65,8 @@ Mindegyik magában is kész, külön ellenőrizve és külön beolvasztva.
 | | Lépés | Kész, ha |
 |---|---|---|
 | 1 | Gazda a szimulációban (kész) | minden mai teszt átmegy, régi mentés betöltődik, a játékban semmi sem változik |
-| 2 | Földrészletek és földvásárlás | az új pályán egyedül, rivális nélkül játszható |
-| 3 | Dugók feloldása, rivális a térképen | 12 órás próba két gépi erdésszel; mentés közben és után is ugyanaz történik |
+| 2 | Földrészletek és földvásárlás (kész) | az új pályán egyedül, rivális nélkül játszható |
+| 3 | Dugók feloldása, rivális a térképen (kész) | 12 órás próba két gépi erdésszel; mentés közben és után is ugyanaz történik |
 | 4 | Verseny | közös piac, rangsor, hírek, győztes, csőd, három fokozat |
 
 ## Mérések, amelyeken a terv múlik

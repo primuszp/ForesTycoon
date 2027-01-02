@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace ForesTycoon;
 
@@ -20,7 +21,7 @@ internal sealed record RoadMaintenanceState(double Traffic, double Year,
 partial class SimulationWorld
 {
     private ref Dictionary<int, RoadMaintenanceState> roadMaintenance => ref state.RoadMaintenance;
-    internal int MaintainedRoadCount => roadMaintenance.Count;
+    internal int MaintainedRoadCount => roadMaintenance.Values.Count(r => r.Estate == Logistics.Acting.Number);
     internal bool IsMaintainedRoad(int tile) => roadMaintenance.ContainsKey(tile);
     internal event Action<int, double> RoadMaintained;
     internal event Action<int, double, double> TrailTraversed;

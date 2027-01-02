@@ -325,7 +325,8 @@ partial class ForestryLogistics
         foreach (int unit in FindPathWork(null, machine.Tile, t => t == crew.Stand, path, networkOnly: true, agent: machine)) yield return unit;
         if (path.Value is not { } way) {
             machine.State = ForestMachineState.Parked;
-            if (aboard && (machine.HomeRequested || crew.Next >= 0)) crew.Phase = SkidderPhase.Finished; else machine.PathBlocked = true;
+            // Called home it waits where it is for its people, who walk out to it.
+            if (machine.HomeRequested || aboard && crew.Next >= 0) crew.Phase = SkidderPhase.Finished; else machine.PathBlocked = true;
             yield break;
         }
         int mouth = Array.FindLastIndex(way, terrain.IsRoadTile);

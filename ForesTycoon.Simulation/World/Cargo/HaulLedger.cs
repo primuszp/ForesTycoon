@@ -41,7 +41,6 @@ internal sealed partial class ForestryLogistics
     internal double LastHaulProfit => Trucks.Where(t => Mine(t.Estate)).Sum(t => t.Ledger.LastProfit) + TimberLines.Sum(r => r.Ledger.LastProfit);
 
     /// <summary>How far the processors and forwarders carried a cubic metre last year, in metres: the forester's mean extraction distance.</summary>
-    private IEnumerable<ForestMachine> OwnMachines => Machines.Where(m => Mine(m.Estate));
     internal double LastExtractionMetres => OwnMachines.Sum(m => m.Ledger.LastMoved) is > 0 and var moved ? OwnMachines.Sum(m => m.Ledger.LastWork) / moved * TileMetres : 0;
 
     /// <summary>Roads and skid trails per hectare of land (fm/ha), the forester's measure of how well an estate is opened up.</summary>

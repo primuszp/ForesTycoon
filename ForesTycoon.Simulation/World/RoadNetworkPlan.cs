@@ -90,11 +90,15 @@ internal sealed class RoadNetworkPlan
             SimulationWork.Complete(world.Logistics.ConstructionLandingWork(steps.Select(s => s.TileId).ToArray(), landing));
             storage = landing.Value >= 0;
         }
-        return new(StrokeCost(world, changes.Length, paving), timber, steps.Any(s => map.JoinsNetwork(s)), map.FirstInvalidRoadTile(steps), storage,
+        return new(StrokeCost(world, changes.Length, paving), timber, steps.Any(s => map.JoinsNetwork(s)), Foreign(world, steps) is >= 0 and var tile ? tile : map.FirstInvalidRoadTile(steps), storage,
             changes.Length - rebuilt, rebuilt, world.Logistics.OpeningBy(changes.Select(s => s.TileId), paving));
     }
 
     internal const string NoLanding = "Az útépítéshez nincs szabad saranghely a nyomvonal mellett. A faanyag megőrzéséhez hagyj szabad területet.";
+
+    /// <summary>The first tile of a stroke that lies on another estate's land, or -1.</summary>
+    private static int Foreign(SimulationWorld world, List<TerrainMap.RoadPlanStep> steps) =>
+        steps.FindIndex(s => !world.Logistics.OpenLand(s.TileId)) is >= 0 and var i ? steps[i].TileId : -1;
 
     /// <summary>Why a stroke would not be built whole, and the tile that blocks it (-1: no single tile).</summary>
     internal readonly record struct RouteProblem(int Tile, string Message);
@@ -103,6 +107,7 @@ internal sealed class RoadNetworkPlan
     internal static RouteProblem? Problem(SimulationWorld world, int from, int to, RoadPaving? paving)
     {
         int blocked;
+        if (Foreign(world, world.Map.BuildRoadPlan(world.Map.Tiles[from], world.Map.Tiles[to])) is >= 0 and var foreign) return new(foreign, SimulationWorld.ForeignLand);
         if (paving is { } surface) {
             var estimate = Inspect(world, from, to, surface);
             blocked = estimate.InvalidTile;

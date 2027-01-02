@@ -630,6 +630,18 @@ public sealed class CareerStart
     /// <summary>The parcels of 8×8 tiles the estate begins with, numbered as tiles are; the rest is the state's, for sale. Null: the whole map is the estate's.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public List<int> Land { get; set; }
+    /// <summary>A second estate, which the computer runs. It begins with the same money, vehicles and wood.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public RivalStart Rival { get; set; }
+}
+
+/// <summary>Where the rival of a career begins: its parcels, its depot by top-left tile, and its landing with a loader.</summary>
+public sealed class RivalStart
+{
+    public string Name { get; set; } = "";
+    public List<int> Land { get; set; } = new();
+    public int Depot { get; set; }
+    public int Landing { get; set; }
 }
 
 /// <summary>
@@ -810,7 +822,11 @@ public sealed class WorldScenario
         if (string.IsNullOrWhiteSpace(Name))
             throw new InvalidDataException("A pályának nevet kell adni.");
         if (Size is < MinimumSize or > MaximumSize) throw new InvalidDataException($"A pálya mérete {MinimumSize}–{MaximumSize} csempe lehet.");
-        if (Career?.Land is { } land && land.Exists(p => p < 0 || p >= (Size + 7) / 8 * ((Size + 7) / 8))) throw new InvalidDataException("A kiinduló birtok egyik földrészlete a pályán kívül van.");
+        int parcels = (Size + 7) / 8 * ((Size + 7) / 8);
+        var land = (Career?.Land ?? []).Concat(Career?.Rival?.Land ?? []).ToList();
+        if (land.Exists(p => p < 0 || p >= parcels)) throw new InvalidDataException("A kiinduló birtok egyik földrészlete a pályán kívül van.");
+        if (land.Distinct().Count() != land.Count) throw new InvalidDataException("Egy földrészlet csak egy birtoké lehet.");
+        if (Career?.Rival is { } rival && (Career.Land == null || string.IsNullOrWhiteSpace(rival.Name))) throw new InvalidDataException("A riválisnak név és földnyilvántartás kell.");
         if (MaxHeight is < MinimumRelief or > MaximumRelief) throw new InvalidDataException($"A domborzat magassága {MinimumRelief}–{MaximumRelief} szint lehet.");
         if (InitialState != null && (!InitialState.StartsWith("world-gzip-v1:", StringComparison.Ordinal) || InitialState.Length > 32 * 1024 * 1024))
             throw new InvalidDataException("Ismeretlen vagy túl nagy kiinduló jelenet.");

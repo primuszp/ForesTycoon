@@ -27,7 +27,7 @@ sealed partial class Viewport
         ImGui.SetNextWindowBgAlpha(1);   // the journal card below would show through the pictures
         if (!BeginGameWindow("Gépek", ref showVehicles, new NVec2(Math.Max(Edge, (Width - 364 - wide) / 2), toolbarBottom + 10), wide)) return;
         var logistics = world.Logistics;
-        if (logistics == null || logistics.Depots.Count == 0) {
+        if (logistics == null || logistics.OwnDepots.Count == 0) {
             // The first step as pictures: build a depot, and the machines wait there.
             HudTheme.IconText(GameIcon.Depot, "Építs telephelyet: Épít · Telephely és erdészet", HudTheme.AmberAccent);
             PlainText.Disabled("A gépek ott állnak, és oda érkeznek a megvásároltak.");
@@ -41,8 +41,8 @@ sealed partial class Viewport
             if (TabButton(label, machineTab == tab)) machineTab = tab;
         }
         Tab(MachineTab.Purchase, "Vásárlás");
-        Tab(MachineTab.Fleet, $"Saját gépek · {logistics.Machines.Count + logistics.Trucks.Count}");
-        Tab(MachineTab.Landings, $"Rakodók · {logistics.Stacks.Count}");
+        Tab(MachineTab.Fleet, $"Saját gépek · {logistics.OwnMachines.Count + logistics.OwnTrucks.Count}");
+        Tab(MachineTab.Landings, $"Rakodók · {logistics.OwnStacks.Count}");
         float high = Math.Clamp(Math.Min(toolsTop, Height - StatusBarHeight) - ImGui.GetCursorScreenPos().Y - 30, 200, 452);
         ImGui.BeginChild("##machines-" + machineTab, new NVec2(wide - 28, high));
         switch (machineTab) {
@@ -50,12 +50,12 @@ sealed partial class Viewport
             case MachineTab.Fleet:
                 DepotPanel.Draw(world, select: ShowTraffic);
                 ImGui.SeparatorText("Járműpark");
-                foreach (var machine in logistics.Machines) FleetMachineRowBody(machine);
-                foreach (var truck in logistics.Trucks) FleetTruckRowBody(truck);
+                foreach (var machine in logistics.OwnMachines) FleetMachineRowBody(machine);
+                foreach (var truck in logistics.OwnTrucks) FleetTruckRowBody(truck);
                 OtherVehicleRows();
                 break;
             case MachineTab.Landings:
-                if (logistics.Stacks.Count == 0) PlainText.Disabled("Még nincs rakodó. Termel · Sarang, vagy a Brigád indítása kijelöli az elsőt.");
+                if (logistics.OwnStacks.Count == 0) PlainText.Disabled("Még nincs rakodó. Termel · Sarang, vagy a Brigád indítása kijelöli az elsőt.");
                 DepotPanel.DrawLandings(world);
                 break;
         }
@@ -76,7 +76,7 @@ sealed partial class Viewport
 
     private void DrawDealer(ForestryLogistics logistics, float width)
     {
-        var halls = logistics.Depots.Where(d => d.Hall == null).ToArray();
+        var halls = logistics.OwnDepots.Where(d => d.Hall == null).ToArray();
         var hall = Array.Find(halls, d => d.TileId == purchaseDepot) ?? Array.Find(halls, d => logistics.FreeYard(d) != null) ?? halls[0];
         int used = logistics.Occupied(hall), places = logistics.Places(hall);
         var draw = ImGui.GetWindowDrawList();

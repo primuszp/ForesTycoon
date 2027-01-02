@@ -17,17 +17,17 @@ internal sealed class TimberHaulDraft
     internal void Begin(ForestryLogistics logistics, RailLine line = null)
     {
         carrierChosen = FromRailway = line != null;
-        var processor = logistics.Machines.Find(m => m.Kind == ForestMachineKind.Harvester && !m.Working && !m.Upkeep.ServiceBooked)
-            ?? logistics.Machines.Find(m => m.Kind == ForestMachineKind.Harvester);
+        var processor = logistics.OwnMachines.Find(m => m.Kind == ForestMachineKind.Harvester && !m.Working && !m.Upkeep.ServiceBooked)
+            ?? logistics.OwnMachines.Find(m => m.Kind == ForestMachineKind.Harvester);
         if (line != null) {
             int stack = logistics.StackAt(line.From).Id;
             Order = new(0, stack, line.To, processor?.Id ?? -1, FleetVehicleType.Train, stack);
             return;
         }
-        var truck = logistics.Trucks.Find(t => t.Phase == TruckPhase.Parked && !t.Upkeep.ServiceBooked);
-        var forwarder = logistics.Machines.Find(m => m is { Kind: ForestMachineKind.Forwarder, Skidder: false } && !m.Working && !m.Upkeep.ServiceBooked)
-            ?? logistics.Machines.Find(m => m is { Kind: ForestMachineKind.Forwarder, Skidder: false });
-        if (truck == null && forwarder == null && logistics.Trucks.Count > 0) truck = logistics.Trucks[0];
+        var truck = logistics.OwnTrucks.Find(t => t.Phase == TruckPhase.Parked && !t.Upkeep.ServiceBooked);
+        var forwarder = logistics.OwnMachines.Find(m => m is { Kind: ForestMachineKind.Forwarder, Skidder: false } && !m.Working && !m.Upkeep.ServiceBooked)
+            ?? logistics.OwnMachines.Find(m => m is { Kind: ForestMachineKind.Forwarder, Skidder: false });
+        if (truck == null && forwarder == null && logistics.OwnTrucks.Count > 0) truck = logistics.OwnTrucks[0];
         // Zero is reserved for an explicitly selected direct order.
         Order = new(-1,0,-1,processor?.Id ?? -1, truck != null ? FleetVehicleType.Truck : FleetVehicleType.Forwarder,
             truck?.Id ?? forwarder?.Id ?? -1);
@@ -38,7 +38,7 @@ internal sealed class TimberHaulDraft
     {
         Begin(logistics);
         carrierChosen = true;
-        var truck = logistics.Trucks.Find(t => t.Phase == TruckPhase.Parked && !t.Upkeep.ServiceBooked);
+        var truck = logistics.OwnTrucks.Find(t => t.Phase == TruckPhase.Parked && !t.Upkeep.ServiceBooked);
         Order = new(0, 0, -1, -1, FleetVehicleType.Truck, truck?.Id ?? -1) { Repeat = true };
     }
 
@@ -72,10 +72,10 @@ internal sealed class TimberHaulDraft
         // Reuse a shuttle already serving these exact stops before diverting another machine.
         if (logistics.Railways.Exists(r => r.Running && r.To == mill.TileId && logistics.StackAt(r.From)?.Id == Order.StackId))
             return proposed with { Carrier = FleetVehicleType.Train, CarrierId = Order.StackId };
-        foreach (var t in logistics.Trucks)
+        foreach (var t in logistics.OwnTrucks)
             if (logistics.TruckOnHaul(t, Order.StackId, mill.TileId))
                 return proposed with { Carrier = FleetVehicleType.Truck, CarrierId = t.Id };
-        foreach (var m in logistics.Machines)
+        foreach (var m in logistics.OwnMachines)
             if (m.Kind == ForestMachineKind.Forwarder && m.Source?.Id == Order.StackId && logistics.MillAt(m.Destination) == mill && !m.HomeRequested)
                 return proposed with { Carrier = FleetVehicleType.Forwarder, CarrierId = m.Id };
         return proposed;
@@ -109,7 +109,7 @@ internal sealed class TimberHaulDraft
     }
 
     internal static bool HasWorkArea(ForestryLogistics logistics, ForestCompartment parcel) => parcel != null &&
-        logistics.Sites.Exists(site => site.CompartmentNumber == parcel.Number ||
+        logistics.OwnSites.Exists(site => site.CompartmentNumber == parcel.Number ||
             System.Array.Exists(site.Tiles, t => logistics.CompartmentAt(t) == parcel));
 
     internal void Back()

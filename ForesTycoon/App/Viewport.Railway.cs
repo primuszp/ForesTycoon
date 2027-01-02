@@ -39,7 +39,7 @@ sealed partial class Viewport
         HudTheme.KeyValue("Beruházás és munkadíj", $"{world.Expenses:N1} eFt");
         HudTheme.KeyValue("Üzemeltetés", $"{l.RunningCosts:N1} eFt");
         HudTheme.KeyValue("Egyenleg", $"{world.Balance:N1} eFt");
-        HudTheme.KeyValue("Rakodókon", HudTheme.Timber(l.Stacks.Sum(s => s.Volume)));
+        HudTheme.KeyValue("Rakodókon", HudTheme.Timber(l.OwnStacks.Sum(s => s.Volume)));
         HudTheme.KeyValue("Vasúton leszállítva", HudTheme.Timber(l.Railways.Sum(r => r.Delivered)));
         if (ImGui.Button("Útépítés")) { showForestry = false; SelectTool(TerrainEditTool.Road); }
         ImGui.SameLine();

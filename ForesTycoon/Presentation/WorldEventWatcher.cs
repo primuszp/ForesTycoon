@@ -46,8 +46,8 @@ internal sealed class WorldEventWatcher
         floods = world.Map.FloodsStarted;
 
         brokenNow.Clear();
-        foreach (var truck in world.Logistics.Trucks) if (truck.Upkeep.Broken) brokenNow.Add(-truck.Id - 1L);
-        foreach (var machine in world.Logistics.Machines) if (machine.Upkeep.Broken) brokenNow.Add(machine.Id);
+        foreach (var truck in world.Logistics.OwnTrucks) if (truck.Upkeep.Broken) brokenNow.Add(-truck.Id - 1L);
+        foreach (var machine in world.Logistics.OwnMachines) if (machine.Upkeep.Broken) brokenNow.Add(machine.Id);
         foreach (long id in brokenNow) if (!broken.Contains(id)) Raise(GameSounds.Breakdown);
         broken.Clear(); broken.UnionWith(brokenNow);
 

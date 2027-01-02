@@ -103,20 +103,29 @@ public sealed class LandTests
         using var world = WorldLoader.CreateStart(Path.Combine(AppContext.BaseDirectory, "Content/Scenes/verseny.project.json"), enableRendering: false);
         var l = world.Logistics;
         Assert.Empty(world.SceneProblems);
-        Assert.Equal([20, 28, 35, 36], Enumerable.Range(0, l.Land.Owners.Length).Where(p => l.Land.Owners[p] == 0));
-        Assert.All(l.Depots.SelectMany(d => d.Footprint).Concat(l.Stacks.Select(s => s.Tile)), t => Assert.True(l.OwnLand(t)));
-        double Wood(params int[] parcels) => parcels.SelectMany(l.Land.Tiles).Sum(t => (double)world.Forest.AvailableTimber(t));
-        // The rival's four, kept for it in the plan of its step, hold as much.
-        Assert.InRange(Wood(20, 28, 35, 36) / Wood(44, 45, 52, 60), .9, 1.1);
+        int[] Land(int estate) => [.. Enumerable.Range(0, l.Land.Owners.Length).Where(p => l.Land.Owners[p] == estate)];
+        Assert.Equal([20, 28, 35, 36], Land(0));
+        Assert.Equal([44, 45, 52, 60], Land(1));
+        Assert.All(l.Depots, d => Assert.All(d.Footprint, t => Assert.Equal(d.Estate, l.Land.Owner(t))));
+        Assert.All(l.Stacks, s => Assert.Equal(s.Estate, l.Land.Owner(s.Tile)));
+        // Both begin with the same wood, machines, landing and money.
+        double Wood(int estate) => Land(estate).SelectMany(l.Land.Tiles).Sum(t => (double)world.Forest.AvailableTimber(t));
+        Assert.InRange(Wood(0) / Wood(1), .9, 1.1);
+        string Things(int estate) => string.Join(' ', l.Machines.Where(m => m.Estate == estate).Select(m => m.Name).Concat(l.Trucks.Where(t => t.Estate == estate).Select(t => t.Name))
+            .Concat(l.Stacks.Where(s => s.Estate == estate).Select(s => $"{s.Loader} {s.Volume}"))) + $" {l.Estates[estate].Career.Funds}";
+        Assert.Equal(Things(0), Things(1));
+        Assert.NotNull(l.Estates[1].Forester);
     }
 
-    [Fact]
-    public void TheForesterBuysLandWhenItsOwnIsFelled()
+    // Without wood nothing more is earned: then even one that is short of money buys land, on credit.
+    [Theory] [InlineData(false)] [InlineData(true)]
+    public void TheForesterBuysLandWhenItsOwnIsFelled(bool broke)
     {
         using var world = Estate(out var l);
         world.QueuePlaceDepot(At(2, 5)); world.QueueSkidTrailPath(At(5, 4), At(7, 4), false);
         world.ExecutePendingCommands();
         world.Forest.ClearTerrainTiles([.. l.Land.Tiles(0)]);
+        if (broke) l.RunningCosts += world.Balance - 700;
         var forester = new ComputerForester(world);
         for (int i = 0; i < 30 * 900 && l.Land.Owners.Count(o => o == 0) == 1; i++) { world.Update(1d / 30); forester.Update(); }
         Assert.Equal(2, l.Land.Owners.Count(o => o == 0));

@@ -174,7 +174,7 @@ internal sealed class CompartmentPanel
         var access = world.Logistics.AccessOf(parcel);
         bool unreachable = access.Entrance < 0 || world.Logistics.SupervisionActive && !access.Connected;
         StandStatisticsView.Draw(world, parcel, selected, unreachable);
-        foreach (var site in world.Logistics.Sites)
+        foreach (var site in world.Logistics.OwnSites)
             if (site.CompartmentNumber == parcel.Number)
                 ImGui.TextUnformatted($"Kitermelési becslés {site.InitialVolume:F2} m³ · ténylegesen felvett {site.ExtractedVolume:F2} m³");
         if (measured != parcel || surfaceVersion != world.Map.SurfaceVersion) {

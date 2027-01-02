@@ -16,7 +16,8 @@ sealed partial class Viewport
     private int[] landOwners;
     private int[][] parcelTiles;
     private ForestBoundary.Span[][] parcelEdges;
-    private Terrain.CompartmentPlate landBorder;
+    private Terrain.CompartmentPlate landBorder, rivalBorder;
+    private long? rivalPick;   // the rival's machine whose name is shown, by its actor number
     private readonly Dictionary<int, (double Time, CompartmentPanel.Stats Stats, double Price, string Problem)> landStats = new();
 
     private static readonly Color OwnLandColour = Color.FromArgb(255, 214, 92), ForSaleColour = Color.FromArgb(98, 178, 232),
@@ -35,6 +36,8 @@ sealed partial class Viewport
             landOwners = (int[])land.Owners.Clone();
             int[] own = [.. Enumerable.Range(0, landOwners.Length).Where(p => landOwners[p] == 0).SelectMany(p => parcelTiles[p])];
             landBorder = new(own, CompartmentSelection.Edges(own, world), OwnLandColour, Faint: true);
+            int[] rival = [.. Enumerable.Range(0, landOwners.Length).Where(p => landOwners[p] > 0).SelectMany(p => parcelTiles[p])];
+            rivalBorder = new(rival, CompartmentSelection.Edges(rival, world), RivalLandColour, Faint: true);
             landStats.Clear();
         }
         return true;
@@ -46,7 +49,7 @@ sealed partial class Viewport
     private bool AddLandPlates(List<Terrain.CompartmentPlate> plates)
     {
         if (!LandReady()) return false;
-        if (!showLand) { plates.Add(landBorder); return false; }
+        if (!showLand) { if (rivalBorder.Tiles.Length > 0) plates.Add(rivalBorder); plates.Add(landBorder); return false; }
         int hovered = HoveredParcel;
         for (int p = 0; p < parcelTiles.Length; p++) {
             int owner = landOwners[p];
@@ -62,6 +65,27 @@ sealed partial class Viewport
         if (!landStats.TryGetValue(parcel, out var known) || ImGui.GetTime() - known.Time > 1)
             landStats[parcel] = known = (ImGui.GetTime(), CompartmentPanel.Measure(world, parcelTiles[parcel]), world.LandPrice(parcel), world.LandProblem(parcel));
         return (known.Stats, known.Price, known.Problem);
+    }
+
+    /// <summary>Whose the red machines and buildings are: a mark over every machine of a rival, its name over its hall, and over what one points at or has clicked.</summary>
+    private void DrawRival()
+    {
+        var l = world.Logistics;
+        if (l == null || l.Estates.Count == 1) return;
+        foreach (var hall in l.Depots)
+            if (hall.Estate > 0 && hall.Hall == null) PlaceWorldLabel(hall.TileId, l.Estates[hall.Estate].Name, RivalLandColour, out _);
+        if (!UiCapturesPointer && world.HoveredTileId is >= 0 and var tile) {
+            if (l.StackAt(tile) is { Estate: > 0 } stack) PlaceWorldLabel(tile, $"{l.Estates[stack.Estate].Name} · rakodó · {stack.Volume:F0} m³", RivalLandColour, out _);
+            else if (l.MillAt(tile) is { Works: not null, Estate: > 0 } plant) PlaceWorldLabel(tile, $"{l.Estates[plant.Estate].Name} · {plant.Kind.Label()}", RivalLandColour, out _);
+        }
+        var draw = ImGui.GetBackgroundDrawList();
+        foreach (var actor in presenter.Frame.Emitters) {
+            var machine = l.Machines.Find(m => m.Id == actor.Id);
+            var truck = machine == null ? l.Trucks.Find(t => t.Vehicle != null && ActorPresentationEvents.TruckId(t.Vehicle) == actor.Id) : null;
+            if ((machine?.Estate ?? truck?.Estate ?? 0) is not (> 0 and var estate) || !WorldToScreen(actor.Position, out var at)) continue;
+            if (rivalPick == actor.Id) PlaceScreenLabel(at, $"{l.Estates[estate].Name} · {machine?.Name ?? truck.Name} #{machine?.Id ?? truck.Id}", RivalLandColour, out _);
+            else { draw.AddCircleFilled(at - new Vec2(0, 16), 5.5f, 0xff1c241e); draw.AddCircleFilled(at - new Vec2(0, 16), 4, 0xff4254e2); }
+        }
     }
 
     private string OwnerName(int parcel) => landOwners[parcel] switch {

@@ -20,9 +20,6 @@ internal static class CareerProbe
         if (tuning.Length > 0) world.QueueTuning(tuning.Select(t => t.Split('=')).ToDictionary(t => t[0], t => double.Parse(t[1], System.Globalization.CultureInfo.InvariantCulture)));
         // CAREER_FROM=<save>: goes on from there.
         if (Environment.GetEnvironmentVariable("CAREER_FROM") is { Length: > 0 } from) using (var file = File.OpenRead(from)) world.Load(file);
-        // CAREER_RIVAL=<tile>: a second computer forester starts beside the road nearest to it.
-        if (Environment.GetEnvironmentVariable("CAREER_RIVAL") is { Length: > 0 } near)
-            world.FoundEstate("Rivális", world.Career.Funds, int.Parse(near), FleetVehicleType.Skidder, FleetVehicleType.CraneRear);
         new CareerProbePlayer(world).Play(hours);
     }
 }
@@ -43,10 +40,10 @@ internal sealed class CareerProbePlayer(SimulationWorld world)
         Say($"start: {string.Join(", ", L.Machines.Select(m => m.Name).Concat(L.Trucks.Select(t => t.Name)))}; standing {world.ForestStatistics.TotalTimber:0} m3");
         double report = .5;
         var forester = new ComputerForester(world) { Say = Say };
-        var rivals = Enumerable.Range(1, L.Estates.Count - 1).Select(i => new ComputerForester(world, i) { Say = text => Say($"[{i}] {text}") }).ToArray();
+        foreach (var e in L.Estates.Where(e => e.Forester != null)) e.Forester.Say = text => Say($"[{e.Number}] {text}");
         bool idle = Environment.GetEnvironmentVariable("CAREER_IDLE") != null;   // the forest alone
         while (Hours < hours) {
-            for (int i = 0; i < 60; i++) { world.Update(Step); if (!idle) forester.Update(); foreach (var rival in rivals) rival.Update(); step++; Count(); }
+            for (int i = 0; i < 60; i++) { world.Update(Step); if (!idle) forester.Update(); step++; Count(); }
             Pace(); Stuck();
             if (Hours >= report) {
                 foreach (var e in L.Estates.Skip(1)) { L.Act(e.Number); Say($"  [{e.Number}] {e.Name}: {L.Machines.Count(m => m.Estate == e.Number)} + {L.Trucks.Count(t => t.Estate == e.Number)}, {e.Status}"); L.Act(0); }
@@ -129,6 +126,9 @@ internal sealed class CareerProbePlayer(SimulationWorld world)
         foreach (var m in L.Machines.Where(m => m.Skidder)) Add($"skidder {m.Id} {(m.Upkeep.Broken ? "broken" : m.Site == null ? "no job" : L.WaitsForSeason(m) ? "out of season" : m.Crew.Phase.ToString())}");
         foreach (var m in L.Machines.Where(m => !m.Skidder)) Add($"{m.Name} {m.Id} {(m.Upkeep.Broken ? "broken" : m.State.ToString())}");
         foreach (var t in L.Trucks) Add($"truck {t.Id} {(t.Upkeep.Broken ? "broken" : t.Phase.ToString())}");
+        // Time lost in traffic, and how much of it in waits of more than half a minute of play.
+        foreach (var v in world.Vehicles) if (v.TrafficWait > 0 && v.TrafficReason != null) Add($"wait {(v.TrafficWait > 120 ? "long" : "short")}: {v.TrafficReason}");
+        foreach (var m in L.Machines) if (m.Standing) Add($"machine waits {(m.Blocked > 120 ? "long" : "short")}");
         foreach (var m in L.Machines.Where(m => m.Skidder && m.Site != null)) Add($"faller {m.Id} {m.Crew.Faller.Task}");
     }
 

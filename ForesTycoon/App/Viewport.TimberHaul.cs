@@ -92,14 +92,14 @@ sealed partial class Viewport
     {
         var logistics = world.Logistics;
         ImGui.Separator();
-        if (logistics.Depots.Count == 0) {
+        if (logistics.OwnDepots.Count == 0) {
             ImGui.TextWrapped("A telephelyről indulnak a gépek és a rönkszállítók.");
             if (ImGui.Button("Telephely elhelyezése")) SelectTool(TerrainEditTool.PlaceDepot);
-        } else if (logistics.Stacks.Count == 0) {
+        } else if (logistics.OwnStacks.Count == 0) {
             ImGui.TextWrapped("A járat indulásához jelölj ki sarangot egy út vagy közelítő nyom mellett.");
             if (ImGui.Button("Sarang kijelölése")) SelectTool(TerrainEditTool.PlaceStack);
         } else {
-            PlainText.Wrapped($"{logistics.Stacks.Count} sarang  ·  {logistics.Trucks.Count} rönkszállító  ·  {logistics.Mills.Count} üzem");
+            PlainText.Wrapped($"{logistics.OwnStacks.Count} sarang  ·  {logistics.OwnTrucks.Count} rönkszállító  ·  {logistics.OpenMills.Count} üzem");
             PlainText.Wrapped(logistics.Status);
         }
         if (!showVehicles) {
@@ -275,9 +275,9 @@ sealed partial class Viewport
     private void DrawActiveHauls()
     {
         var logistics = world.Logistics;
-        if (!logistics.Machines.Exists(m => logistics.HaulInService(m.Haul)) ||
+        if (!logistics.OwnMachines.Exists(m => logistics.HaulInService(m.Haul)) ||
             !ImGui.BeginCombo("##active-haul","Futó fuvar megtekintése")) return;
-        foreach (var p in logistics.Machines) {
+        foreach (var p in logistics.OwnMachines) {
             var order = p.Haul;
             if (!logistics.HaulInService(order) || logistics.MillAt(order.MillTile) is not {} mill) continue;
             if (ImGui.Selectable($"#{order.Compartment} részlet → #{order.StackId} sarang → {mill.Kind.Label()} #{mill.TileId}##p{p.Id}")) {

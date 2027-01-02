@@ -820,15 +820,16 @@ namespace ForesTycoon
             if (terrainClick && world.HoveredTileId >= 0 && interaction.IsRoadDragging && interaction.ActiveTool == TerrainEditTool.SkidTrail)
                 trailAsked = (world.HoveredTileId, world.SkidTrailCount);
             if (terrainClick && interaction.ActiveTool == TerrainEditTool.Inspect && (MousePosition - inspectDown).LengthSquared < 16) {
-                focusedActor = null;
+                focusedActor = null; rivalPick = null;
                 float best = 18 * 18;
                 foreach (var actor in presenter.Frame.Emitters) {
                     if (!WorldToScreen(actor.Position, out var screen)) continue;
                     float distance = (screen - new System.Numerics.Vector2(MousePosition.X, MousePosition.Y)).LengthSquared();
                     if (distance >= best) continue;
                     if (world.Logistics.Trucks.Find(t => t.Vehicle != null && ActorPresentationEvents.TruckId(t.Vehicle) == actor.Id) is {} truck)
-                        focusedActor = (truck.Id, true);
-                    else if (world.Logistics.Machines.Exists(m => m.Id == actor.Id)) focusedActor = ((int)actor.Id, false);
+                        { focusedActor = truck.Estate == 0 ? (truck.Id, true) : null; rivalPick = truck.Estate == 0 ? null : actor.Id; }
+                    else if (world.Logistics.Machines.Find(m => m.Id == actor.Id) is { } machine)
+                        { focusedActor = machine.Estate == 0 ? ((int)actor.Id, false) : null; rivalPick = machine.Estate == 0 ? null : actor.Id; }
                     else continue;
                     best = distance;
                 }

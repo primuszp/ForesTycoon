@@ -93,7 +93,10 @@ namespace ForesTycoon
             var compiled = programs.GetAwaiter().GetResult();
             dynamics = compiled.Dynamics; ruleEngine = compiled.Engine; behaviorPolicy = compiled.Policy;
             RestoreCareer(s.Career);
-            for (int i = 0; i < (s.Logistics.Estates?.Length ?? 0); i++) { Logistics.Act(i + 1); RestoreCareer(s.Logistics.Estates[i].Career); }
+            for (int i = 0; i < (s.Logistics.Estates?.Length ?? 0); i++) {
+                Logistics.Act(i + 1); RestoreCareer(s.Logistics.Estates[i].Career);
+                if (s.Logistics.Estates[i].Forester is { } learnt) (Logistics.Acting.Forester = new(this, i + 1)).Restore(learnt);
+            }
             Logistics.Act(0);
             RestoreEstateYear(s.EstateYear); // Reads the balance, so it follows the money and the balance rule.
             foreach (int unit in ruleEngine.MigrateCustomValuesWork(this)) yield return unit;

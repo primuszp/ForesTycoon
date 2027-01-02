@@ -8,7 +8,7 @@ partial class ForestryLogistics
 {
     internal readonly HaulTraffic Traffic = new();
     internal IEnumerable<IGrouping<(int Source, int Target), FleetTruck>> Hauls =>
-        Trucks.Where(t => t.Source != null && t.OnHaul).GroupBy(t => (t.Source.Id, TruckDestination(t)));
+        OwnTrucks.Where(t => t.Source != null && t.OnHaul).GroupBy(t => (t.Source.Id, TruckDestination(t)));
 }
 
 // Presentation only. Sampling on tick publication keeps the comparison independent of frame rate.

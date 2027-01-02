@@ -29,7 +29,7 @@ namespace ForesTycoon
                 r.Running, r.Returning, r.Position, r.Cargo, r.Value, r.Grades, r.Delivered, r.Dwell, !r.Complete, r.Supply, r.Motion.Speed, r.Ledger)).ToArray(),
             CaptureOffices(), Surveys.Count == 0 ? null : Surveys.ToDictionary(p => p.Key, p => p.Value.ToArray()),
             SurveyedYear == int.MinValue ? null : SurveyedYear, CaptureBarriers(), GameFixtures.Count == 0 ? null : new(GameFixtures),
-            Estates.Count == 1 ? null : [.. Estates.Skip(1).Select(e => new EstateCheckpoint(e.Name, e.Income, e.RunningCosts, e.Expenses, e.Delivered, e.Status, CareerCheckpoint.Of(e.Career)))], (int[])Land?.Owners.Clone());
+            Estates.Count == 1 ? null : [.. Estates.Skip(1).Select(e => new EstateCheckpoint(e.Name, e.Income, e.RunningCosts, e.Expenses, e.Delivered, e.Status, CareerCheckpoint.Of(e.Career), e.Forester?.Capture()))], (int[])Land?.Owners.Clone());
 
         private Dictionary<int, float> CaptureBarriers()
         {

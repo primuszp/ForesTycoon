@@ -37,7 +37,8 @@ sealed partial class VehicleSystem
         // passing truck. Stop late arrivals before they reach either end.
         if (Machines != null) foreach (var machine in Machines) {
             if (machine.Passing is not { } pass) continue;
-            MarkPassingLane(machine.Path, pass);
+            // One that has to stop in the middle of it, for its bay say, keeps only the tiles it stands on: what holds it up may have to come in from the other end.
+            MarkPassingLane(machine.Path, pass, until: machine.AwaitsBay || machine.Standing && machine.WorkTime > KnotSeconds ? (int)machine.PathPosition + 1 : int.MaxValue);
             yield return 1;
         }
         foreach (var (tile, owner) in passingLane) {
@@ -51,10 +52,10 @@ sealed partial class VehicleSystem
         }
     }
 
-    private void MarkPassingLane(int[] route, PassingMove pass, Vehicle driver = null)
+    private void MarkPassingLane(int[] route, PassingMove pass, Vehicle driver = null, int until = int.MaxValue)
     {
         var (first, last) = pass.Section(route.Length, shuttle: driver != null);
-        for (int i = first; i <= last; i++) passingLane[route[i]] = (driver, pass.Obstacle);
+        for (int i = first; i <= Math.Min(last, until); i++) passingLane[route[i]] = (driver, pass.Obstacle);
     }
 
     internal bool PassingForbidden(int tile) => Narrow(tile) || Terrain != null && Terrain.RailEdges(tile) != RoadEdge.None;

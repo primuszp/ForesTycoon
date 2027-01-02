@@ -138,13 +138,15 @@ namespace ForesTycoon
         internal bool PathBlocked;
         /// <summary>Stands on its way: waits for a bay or a missing road. Like <see cref="YieldsTo"/> found again in every tick, so not saved.</summary>
         internal bool Standing;
+        /// <summary>Stands one way short of its bay until that is free.</summary>
+        internal bool AwaitsBay;
         /// <summary>The truck it lets through, or -1.</summary>
         internal int YieldsTo = -1;
         internal double Blocked, SqueezeUntil;   // seconds without room ahead, and how far it then drives past what blocks it
         // Stay in the passing lane until the rear clears, even after a repair or reload.
         internal PassingMove Passing;
         private float cargoAtTickStart;
-        internal void BeginTrafficStep() { Standing = false; YieldsTo = -1; cargoAtTickStart = Cargo; }
+        internal void BeginTrafficStep() { Standing = AwaitsBay = false; YieldsTo = -1; cargoAtTickStart = Cargo; }
         /// <summary>Handles wood right now, rather than waiting beside a full or an empty stack.</summary>
         internal bool Transferring => State is ForestMachineState.Loading or ForestMachineState.Unloading &&
             (Kind == ForestMachineKind.Forwarder ? LogCycleDuration > 0 : Cargo != cargoAtTickStart);
@@ -244,6 +246,11 @@ namespace ForesTycoon
             return DepotAt(from) == DepotAt(to);
         }
 
+        // A yard is for those who start or end in it: dragging stems through it from a trail behind it is worth a long way round.
+        private const float ForeignYardCost = 60;
+        private bool LeavesForeignYard(int start, int tile, int next) => !terrain.IsNetworkTile(tile) && terrain.IsNetworkTile(next) &&
+            DepotAt(tile) is { } yard && yard != DepotAt(start);
+
         /// <summary>
         /// Shortest path over passable tiles from <paramref name="from"/> to the first tile that satisfies
         /// <paramref name="goal"/>; <paramref name="extra"/> is one more tile allowed (a new stack site).
@@ -285,6 +292,7 @@ namespace ForesTycoon
                         if (service && !FireLinkOpen(tile, next[i])) continue;
                         float step = agent == null ? 1 : RouteCost(agent.Kind == ForestMachineKind.Harvester ? "processor" : "forwarder", agent.Id, agent.Cargo, agent.Capacity, tile, next[i], 1);
                         if (float.IsPositiveInfinity(step)) continue;
+                        if (LeavesForeignYard(from, tile, next[i])) step += ForeignYardCost;
                         float cost = costs[tile] + (maxSegments.HasValue ? 1 : step);
                         if (costs.TryGetValue(next[i], out float known) && known <= cost) continue;
                         costs[next[i]] = cost; previous[next[i]] = tile; queue.Enqueue(next[i], (cost, sequence++));
@@ -688,7 +696,7 @@ namespace ForesTycoon
             }
             float speed = (float)machine.Rule("machine.speed", dt);
             double remainingSeconds = dt;
-            machine.Standing = false; machine.YieldsTo = -1;
+            machine.Standing = machine.AwaitsBay = false; machine.YieldsTo = -1;
             if (machine.InYard && Machines.Exists(other => other.Home == machine.Home &&
                 other.State == ForestMachineState.Driving && other.Path[0] == machine.Home.TileId &&
                 other.PathPosition is > 0 and < ForestMachine.FollowingGap)) {
@@ -731,7 +739,7 @@ namespace ForesTycoon
                     machine.PathPosition <= segment && BayUnavailable(machine, machine.Path[^1])) {
                     // Drive resets this saved clock both on dispatch and arrival.
                     machine.WorkTime += dt;
-                    machine.Standing = true;
+                    machine.Standing = machine.AwaitsBay = true;
                     yield break;
                 }
                 var first = DrivingCentre(from);
@@ -752,7 +760,8 @@ namespace ForesTycoon
                 if (machine.Crew is { Backing: true } people && machine.Path[^1] == people.Stand) segmentSpeed = Math.Min(segmentSpeed, BackingSpeed / TileMetres);
                 double grip = 1 - (machine.Kinematics?.DriveSlip ?? 0);
                 segmentSpeed *= grip;
-                if (machine.InYard && ParkingBay(machine) >= 0 && !machine.Home.Manoeuvre(dt, false, machine: machine.Id)) {
+                // Out of its bay it may still have to turn round: that is no new start from the bay.
+                if (machine.InYard && machine.Kinematics?.Turning != true && ParkingBay(machine) >= 0 && !machine.Home.Manoeuvre(dt, false, machine: machine.Id)) {
                     machine.Standing = machine.Home.Move.Machine != machine.Id;
                     yield break;
                 }

@@ -46,7 +46,7 @@ sealed partial class Viewport
     {
         var l = world.Logistics;
         var view = l.Traffic;
-        if (view.Source == null || !l.Trucks.Exists(view.Includes)) { view.Visible = false; return false; }
+        if (view.Source == null || !l.OwnTrucks.Exists(view.Includes)) { view.Visible = false; return false; }
         if (ImGui.SmallButton("Járatok")) { view.Visible = false; return false; }
         ImGui.SameLine();
         if (ImGui.SmallButton(estateOnly ? "Forgalom" : "Birtok")) estateOnly = !estateOnly;
@@ -58,7 +58,7 @@ sealed partial class Viewport
             ImGui.SameLine();
             PlainText.Colored(HaulInk(QueueInk), "/// Sor    O Rakodó");
         }
-        var trucks = l.Trucks.Where(view.Includes).ToArray();
+        var trucks = l.OwnTrucks.Where(view.Includes).ToArray();
         var target = l.MillAt(view.Target);
         string name = target == null ? $"Sarang #{l.StackAt(view.Target)?.Id}" : target.Kind.Label();
         ImGui.SeparatorText($"Sarang #{view.Source.Id} → {name}");

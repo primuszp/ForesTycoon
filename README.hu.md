@@ -77,7 +77,13 @@ Ugyanaz a pályafutás, de a térkép 8×8 csempés földrészletekből áll, é
 - **Saját földön** lehet fát kitermelni, ültetni, ápolni, építeni és bontani. A határon átlógó kijelölésből csak a saját rész készül el.
 - **Állami földre** út, közelítőnyom, kitérő és rakodó kerülhet. A nyomvonalán kivágott fa az államé marad.
 
-A rivális erdészet még nincs a pályán; a terve a [konkurens-erdeszet-design.md](docs/superpowers/specs/2027-01-01-konkurens-erdeszet-design.md) leírásban van. A kiinduló föld a pályafájl `career.land` mezője.
+A **Hegyaljai Erdészet** a gép vezette rivális. Ugyanannyi pénzzel, géppel és fával indul, mint te, ugyanazokat a parancsokat adja ki, és ugyanazt a földet veheti meg. A közös utakon a gépei a tieid között járnak.
+
+- A birtoka határa piros, a telephelye fölött a neve áll, a gépeit piros pont jelöli. Egy gépére kattintva látszik a neve; a rakodója és az üzeme fölé vitt egérrel az is, kié. Parancsot nem adhatsz nekik.
+- A listák és a kimutatások csak a te gépeidet, rakodóidat és fuvarjaidat mutatják. Ha egy út vagy nyom idegen földre vezetne, a játék már húzás közben jelzi.
+- A mentés a riválist is menti, és betöltés után ugyanúgy folytatja.
+
+Rangsor, közös piac és győztes még nincs; a terv a [konkurens-erdeszet-design.md](docs/superpowers/specs/2027-01-01-konkurens-erdeszet-design.md) leírásban van. A kiinduló föld a pályafájl `career.land`, a rivális a `career.rival` mezője.
 
 ### Erdőév – a hegyaljai birtok
 

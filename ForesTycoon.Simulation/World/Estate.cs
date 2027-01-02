@@ -20,6 +20,8 @@ internal sealed class Estate(int number, string name)
     internal CareerProgress Career;
     internal string Status = "";
     internal string TrailRefusal;
+    /// <summary>Runs this estate, when it is a rival's.</summary>
+    internal ComputerForester Forester;
 }
 
 internal sealed partial class ForestryLogistics
@@ -35,6 +37,16 @@ internal sealed partial class ForestryLogistics
     private bool Mine(int estate) => estate == Acting.Number;
     private HarvestSite OwnSiteAt(int tile) => SiteAt(tile) is { } site && Mine(site.Estate) ? site : null;
 
+    // What a view of one's own estate lists: everything where there is no other.
+    internal List<Depot> OwnDepots => Own(Depots, d => d.Estate);
+    internal List<ForestMachine> OwnMachines => Own(Machines, m => m.Estate);
+    internal List<FleetTruck> OwnTrucks => Own(Trucks, t => t.Estate);
+    internal List<TimberStack> OwnStacks => Own(Stacks, s => s.Estate);
+    internal List<HarvestSite> OwnSites => Own(Sites, s => s.Estate);
+    /// <summary>Its own plants and the buyers open to everybody.</summary>
+    internal List<Sawmill> OpenMills => Own(Mills, m => m.Works == null ? Acting.Number : m.Estate);
+    private List<T> Own<T>(List<T> all, Func<T, int> estate) => Estates.Count == 1 ? all : all.FindAll(x => Mine(estate(x)));
+
     internal string Status { get => Acting.Status; set => Acting.Status = value; }
     internal double Income { get => Acting.Income; set => Acting.Income = value; }
     internal double RunningCosts { get => Acting.RunningCosts; set => Acting.RunningCosts = value; }
@@ -45,20 +57,20 @@ partial class SimulationWorld
     // Whose work the unfinished tick and the unfinished order were at when their slice ended.
     private int updateEstate, commandEstate;
 
-    /// <summary>A rival with money of its own, and with a depot and its first vehicles at the free place nearest to a tile, when one is named.</summary>
-    internal int FoundEstate(string name, double funds, int near = -1, params FleetVehicleType[] fleet)
+    /// <summary>After a completed step: every rival goes on with what it is doing. True when one has given an order.</summary>
+    private bool ContinueRivals()
+    {
+        foreach (var estate in Logistics.Estates) if (estate.Forester?.Continue() == true) return true;
+        return false;
+    }
+
+    /// <summary>A rival with money of its own; its land, depot and machines come from the scene.</summary>
+    internal int FoundEstate(string name, double funds)
     {
         int number = Logistics.Estates.Count;
         Logistics.Estates.Add(new(number, name));
         int before = Logistics.Acting.Number;
         Logistics.Act(number); StartCareer(funds); Logistics.Act(before);
-        if (near < 0) return number;
-        int rows = map.Settings.TileRows;
-        int place = Enumerable.Range(0, map.Tiles.Count).OrderBy(t => Math.Abs(t / rows - near / rows) + Math.Abs(t % rows - near % rows))
-            .Where(t => Logistics.DepotProblem(t) == null).DefaultIfEmpty(-1).First();
-        if (place < 0) throw new InvalidOperationException("No free place for a depot beside a road.");
-        Logistics.StartingFleet = fleet;
-        ExecuteCommandSynchronously(new EstateOrder(new PlaceDepotCommand(place), number));
         return number;
     }
 }

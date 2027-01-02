@@ -107,13 +107,14 @@ partial class SimulationWorld
             _ => ((IEnumerable<int>)null, (IEnumerable<int>)null) };
         foreach (int tile in built ?? crossed ?? []) {
             if (!map.IsValidTileId(tile) || (built != null ? Logistics.OwnLand(tile) : Logistics.OpenLand(tile))) continue;
-            string refusal = land.Owner(tile) == LandRegister.State ? StateLand : "Ez a föld egy másik erdészeté.";
+            string refusal = land.Owner(tile) == LandRegister.State ? StateLand : ForeignLand;
             if (order.Kind == WorldCommandKind.SkidTrailPath) TrailRefusal = refusal;
             return refusal;
         }
         return null;
     }
 
+    internal const string ForeignLand = "Ez a föld egy másik erdészeté.";
     internal const string StateLand = "Ez állami föld. Építeni, fakitermelni és ültetni csak a saját földeden lehet: vedd meg a Birtokok nézetben.";
 
     // The tiles whose corners a terrain brush moves.

@@ -165,7 +165,10 @@ namespace ForesTycoon
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] EstateCheckpoint[] Estates = null,
         // The owner of every parcel of land. Null where all of it is the player's.
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int[] Land = null);
-    internal sealed record EstateCheckpoint(string Name, double Income, double RunningCosts, double Expenses, double Delivered, string Status, CareerCheckpoint Career);
+    internal sealed record EstateCheckpoint(string Name, double Income, double RunningCosts, double Expenses, double Delivered, string Status, CareerCheckpoint Career,
+        // Null for an estate nobody runs.
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] RivalCheckpoint Forester = null);
+    internal sealed record RivalCheckpoint(int Month, int[] CutOff, int[] Cut, int[] Mended, int[] LostPiles, ForesTycoon.Rules.ForestIndustry[] NoPlace, bool NoParking, bool OutOfWood);
     internal sealed record ForesterJobCheckpoint(int Id, ForesterJobKind Kind, int Compartment, int OfficeId, int Tile, int Work, int Option,
         string Payload, double QueuedYear, string Problem, ulong BlockedAt = ulong.MaxValue);
     internal sealed record ForesterCheckpoint(int Id, ForesterPhase Phase, int Tile, int[] Path, int PathIndex, double Progress, double WorkLeft,

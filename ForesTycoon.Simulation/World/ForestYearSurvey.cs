@@ -79,7 +79,7 @@ internal sealed record ForestYearSurvey(WorkSeason Plant, WorkSeason Care, WorkS
             var parcel = l.Compartments[p];
             var treatment = l.TreatmentAt(parcel.Tiles[0]);
             bool resting = treatment.ContinuousCover && forest.ForestYear < l.NextSelection(parcel);
-            bool inService = l.Machines.Exists(m => m.SourceCompartment == parcel.Number && l.HaulInService(m.Haul));
+            bool inService = l.OwnMachines.Exists(m => m.SourceCompartment == parcel.Number && l.HaulInService(m.Haul));
             bool served = true;
             foreach (int tile in parcel.Tiles) {
                 yield return 1;
@@ -117,8 +117,9 @@ internal sealed record ForestYearSurvey(WorkSeason Plant, WorkSeason Care, WorkS
         }
 
         // The processor needs a continuous driving route. Planting range is not a vehicle path.
-        for (int i = 0; sources.Count > 0 && i < l.Machines.Count; i++) {
-            var machine = l.Machines[i];
+        var machines = l.OwnMachines;
+        for (int i = 0; sources.Count > 0 && i < machines.Count; i++) {
+            var machine = machines[i];
             if (machine.Kind != ForestMachineKind.Harvester) continue;
             var path = new WorkResult<int[]>();
             foreach (int unit in l.FindHaulSourceWork(machine, sources, path)) yield return unit;
@@ -129,7 +130,7 @@ internal sealed record ForestYearSurvey(WorkSeason Plant, WorkSeason Care, WorkS
         var jobs = new List<ForestTask>();
         bool broken = worst >= 0 && condition < world.Tuning[Tune.MinimumServiceCondition];
         foreach (int unit in FireAdviceWork(world, broken ? worst : -1, jobs)) yield return unit;
-        if (l.Depots.Count == 0) jobs.Add(new(ForestJob.Depot));
+        if (l.OwnDepots.Count == 0) jobs.Add(new(ForestJob.Depot));
         if (broken && !jobs.Any(j => j.Job == ForestJob.Repair)) jobs.Add(new(ForestJob.Repair, worst));
         if (haul >= 0) jobs.Add(new(ForestJob.Haul, haul));
         if (mark >= 0) jobs.Add(new(ForestJob.Mark, mark));
@@ -140,7 +141,7 @@ internal sealed record ForestYearSurvey(WorkSeason Plant, WorkSeason Care, WorkS
             jobs.Add(new(ForestJob.Connect, sources.First()));
         if (isolated >= 0 && !jobs.Any(j => j.Job == ForestJob.Connect)) jobs.Add(new(ForestJob.Connect, isolated));
         if (l.Compartments.Count == 0) jobs.Add(new(ForestJob.Define));
-        if (active >= 0 || l.Trucks.Any(t => t.Phase == TruckPhase.Working)) jobs.Add(new(ForestJob.Transport, active));
+        if (active >= 0 || l.OwnTrucks.Any(t => t.Phase == TruckPhase.Working)) jobs.Add(new(ForestJob.Transport, active));
         if (unmaintained >= 0) jobs.Add(new(ForestJob.Maintain, unmaintained));
         if (jobs.Count == 0) jobs.Add(new(ForestJob.Grow));
         result.Value = new(plant, care, thin, fell, jobs[0], jobs.Count > 1 ? jobs[1] : null, map.RoadCount,
@@ -157,9 +158,9 @@ internal sealed record ForestYearSurvey(WorkSeason Plant, WorkSeason Care, WorkS
             if (stranded != null) jobs.Add(Link(stranded.Tile, stranded.Id));
             yield break;
         }
-        if (world.Logistics.Depots.Count == 0) yield break;
+        if (world.Logistics.OwnDepots.Count == 0) yield break;
         if (fire.Trucks.Count == 0) {
-            jobs.Add(new(ForestJob.BuyEngine, world.Logistics.Depots[0].TileId));
+            jobs.Add(new(ForestJob.BuyEngine, world.Logistics.OwnDepots[0].TileId));
             yield break;
         }
 

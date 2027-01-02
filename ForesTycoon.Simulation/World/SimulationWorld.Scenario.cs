@@ -152,6 +152,7 @@ namespace ForesTycoon
                 if (scenario.Career?.Land != null) {
                     Logistics.Land = new(map.Settings.TileColumns, map.Settings.TileRows);
                     foreach (int parcel in scenario.Career.Land) Logistics.Land.Owners[parcel] = 0;
+                    foreach (int parcel in scenario.Career.Rival?.Land ?? []) Logistics.Land.Owners[parcel] = 1;
                 }
             }
             var command = Task.Run(() => new SetRuleProjectCommand(project));
@@ -219,13 +220,24 @@ namespace ForesTycoon
                 if (!placed.Value) SceneProblems.Add($"{scenario.IndustryKinds.GetValueOrDefault(tile).Label()} #{tile}: {Logistics?.Status ?? "nincs logisztika."}");
             }
             if (Logistics != null) Logistics.StartingFleet = scenario.Career?.Fleet.Select(Enum.Parse<FleetVehicleType>).ToArray();
-            foreach (int tile in scenario.Depots) {
+            foreach (int tile in scenario.Depots) foreach (int unit in PlaceDepot(tile)) yield return unit;
+            if (Logistics != null) Logistics.StartingFleet = null;
+            foreach (int tile in scenario.Career?.Landings ?? []) foreach (int unit in PlaceLanding(tile)) yield return unit;
+            if (scenario.Career?.Rival is { } rival) {
+                Logistics.Act(FoundEstate(rival.Name, scenario.Career.Funds));
+                Logistics.StartingFleet = scenario.Career.Fleet.Select(Enum.Parse<FleetVehicleType>).ToArray();
+                foreach (int unit in PlaceDepot(rival.Depot)) yield return unit;
+                Logistics.StartingFleet = null;
+                foreach (int unit in PlaceLanding(rival.Landing)) yield return unit;
+                Logistics.Acting.Forester = new(this, Logistics.Acting.Number);
+                Logistics.Act(0);
+            }
+            IEnumerable<int> PlaceDepot(int tile) {
                 var placed = new WorkResult<bool>();
                 if (Logistics != null) foreach (int unit in Logistics.PlaceDepotWork(tile, placed, front: scenario.BuildingFronts?.GetValueOrDefault(tile) ?? 0)) yield return unit;
                 if (!placed.Value) SceneProblems.Add($"Telephely #{tile}: {Logistics?.Status ?? "nincs logisztika."}");
             }
-            if (Logistics != null) Logistics.StartingFleet = null;
-            foreach (int tile in scenario.Career?.Landings ?? []) {
+            IEnumerable<int> PlaceLanding(int tile) {
                 foreach (int unit in forest.ClearTerrainTilesWork([tile])) yield return unit;
                 if (Logistics?.PlaceStack(tile) == true && Logistics.IsRoadLanding(tile)) {
                     var landing = Logistics.StackAt(tile);

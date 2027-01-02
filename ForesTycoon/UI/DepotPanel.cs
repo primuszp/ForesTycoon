@@ -52,7 +52,7 @@ internal static class DepotPanel
     internal static void DrawLandings(SimulationWorld world)
     {
         var fleet = world.Logistics;
-        foreach (var stack in fleet.Stacks) {
+        foreach (var stack in fleet.OwnStacks) {
             int capacity = stack.Capacity;
             ImGui.PushID(stack.Id);
             ImGui.SeparatorText($"{fleet.StackName(stack)} · {stack.Volume:0.#} m³ készlet");
@@ -86,9 +86,9 @@ internal static class DepotPanel
         var disasters = world.Disasters;
         DrawHauls(world, select: select);
         var fleet = world.Logistics;
-        if (fleet.Trucks.Count + fleet.Railways.Count + fleet.Machines.Count > 0 && ImGui.TreeNode("Járatok eredménye")) {
+        if (fleet.OwnTrucks.Count + fleet.Railways.Count + fleet.OwnMachines.Count > 0 && ImGui.TreeNode("Járatok eredménye")) {
             // Supply trains are left out: their product is the plant's sale, not the haul's.
-            var rows = fleet.Trucks.Select(t => (Name: $"{t.Name} #{t.Id}", Account: t.Ledger))
+            var rows = fleet.OwnTrucks.Select(t => (Name: $"{t.Name} #{t.Id}", Account: t.Ledger))
                 .Concat(fleet.TimberLines.Select(r => (Name: $"Kisvasút · sarang #{fleet.StackAt(r.From).Id}", Account: r.Ledger)));
             foreach (var (name, a) in rows.OrderByDescending(r => r.Account.Profit)) {
                 bool feeder = a.Earned == 0 && a.Moved > 0;
@@ -97,7 +97,7 @@ internal static class DepotPanel
                     : $"{name} · idén {a.Profit:N0} eFt · {a.Moved:0.#} m³ · tavaly {a.LastProfit:N0} eFt");
             }
             // Forest machines sell nothing: their row is what the extraction cost and how far it carried.
-            foreach (var m in fleet.Machines) {
+            foreach (var m in fleet.OwnMachines) {
                 var a = m.Ledger;
                 string name = $"{m.Name} #{m.Id} · közelítés";
                 PlainText.Colored(HudTheme.Muted, a.Moved > 0
@@ -112,7 +112,7 @@ internal static class DepotPanel
             ForestryOfficePanel.Draw(world);
             ImGui.TreePop();
         }
-        foreach (var depot in world.Logistics.Depots) {
+        foreach (var depot in world.Logistics.OwnDepots) {
             if (depot.Hall != null) continue;
             int used = fleet.Occupied(depot), places = fleet.Places(depot);
             if (!ImGui.TreeNode($"{(editOrders ? "Gépbeszerzés és szerviz" : "Szerviz")} · telephely #{depot.TileId} · {used} / {places} hely###depot{depot.TileId}")) continue;
@@ -124,7 +124,7 @@ internal static class DepotPanel
                 if (ImGui.SmallButton($"{name} vásárlása · {world.Logistics.PurchasePrice(type):N0} eFt"))
                     world.QueuePurchase(depot.TileId, type);
             ImGui.EndDisabled();
-            foreach (var m in world.Logistics.Machines)
+            foreach (var m in world.Logistics.OwnMachines)
                 if (m.Home?.Site == depot) {
                     Service(m.Id, false, m.Kind == ForestMachineKind.Harvester ? "Processzor" : m.Skidder ? "Vonszoló" : "Forwarder", m.Upkeep);
                     if (m.LastLoadedRoute is { } route && ImGui.TreeNode($"Legutóbbi rakott út · #{m.Id}")) {
@@ -143,7 +143,7 @@ internal static class DepotPanel
                     }
                     if (editOrders) Order(m.Id, false, m.Kind == ForestMachineKind.Harvester, m.Working);
                 }
-            foreach (var t in world.Logistics.Trucks)
+            foreach (var t in world.Logistics.OwnTrucks)
                 if (t.Home?.Site == depot) {
                     Service(t.Id, true, t.Name, t.Upkeep);
                     if (editOrders) Order(t.Id, true, false, t.Phase != TruckPhase.Parked);
@@ -168,7 +168,7 @@ internal static class DepotPanel
             ImGui.TreePop();
         }
 
-        if (editOrders && world.Logistics.Stacks.Count > 0 && ImGui.TreeNode("Rakodók · befogadóképesség és rakodógép")) {
+        if (editOrders && world.Logistics.OwnStacks.Count > 0 && ImGui.TreeNode("Rakodók · befogadóképesség és rakodógép")) {
             DrawLandings(world);
             ImGui.TreePop();
         }
@@ -179,14 +179,14 @@ internal static class DepotPanel
             if (working) {
                 if (ImGui.SmallButton("Vissza a telephelyre")) world.QueueSendHome(id, truck);
             } else if (ImGui.TreeNode("Munkára küldés")) {
-                var sources = processor ? world.Logistics.Sites.Select(s => s.Tiles.FirstOrDefault(t => world.Logistics.DesignatedTimber(t) > 0, -1)).Where(t => t >= 0)
-                    : world.Logistics.Stacks.Select(s => s.Tile);
+                var sources = processor ? world.Logistics.OwnSites.Select(s => s.Tiles.FirstOrDefault(t => world.Logistics.DesignatedTimber(t) > 0, -1)).Where(t => t >= 0)
+                    : world.Logistics.OwnStacks.Select(s => s.Tile);
                 foreach (int tile in sources) {
                     if (ImGui.TreeNode(processor ? $"Vágásterület · #{tile}" : $"Berakás · #{tile} ({world.Logistics.StackAt(tile).Volume:F1} m³)")) {
-                        foreach (var target in world.Logistics.Stacks)
+                        foreach (var target in world.Logistics.OwnStacks)
                             if (target.Tile != tile && ImGui.SmallButton($"Lerakás · #{target.Tile}" + (world.Logistics.Railways.Exists(r => r.From == target.Tile) ? " · kisvasút → üzem" : "")))
                                 world.QueueSendVehicle(id, tile, target.Tile, truck);
-                        foreach (var mill in world.Logistics.Mills)
+                        foreach (var mill in world.Logistics.OpenMills)
                             if (mill.AcceptsWood && ImGui.SmallButton($"{mill.Kind.Label()} · #{mill.TileId}"))
                                 world.QueueSendVehicle(id, tile, mill.TileId, truck);
                         ImGui.TreePop();

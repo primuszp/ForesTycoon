@@ -58,6 +58,20 @@ public sealed class RoadMannersTests
         Assert.True(first.Arrived && second.Arrived);
     }
 
+    // One that had to wait in its yard stands there as it came in. Every step of the turn used to cost a whole drive out of the bay.
+    [Fact]
+    public void AMachineThatFacesIntoItsYardTurnsRoundOnce()
+    {
+        var (logistics, _, _) = Build();
+        var m = Machine(logistics, Road[..6].Reverse().ToArray());
+        m.Home = new Depot { TileId = Road[0], Footprint = [Road[0]] };
+        for (int i = 0; i < 1500 && !m.AtHome; i++) logistics.Update(4d / 30);
+        Assert.True(m.AtHome);
+        (m.Path, m.PathPosition, m.State) = (Road[..6], 0, ForestMachineState.Driving);
+        for (int i = 0; i < 900 && !m.Arrived; i++) logistics.Update(4d / 30);
+        Assert.True(m.Arrived, $"{m.PathPosition:F2} turning {m.Kinematics.Turning}");
+    }
+
     private static double Gap(Vehicle v, ForestMachine m)
     {
         if (m.Kinematics == null || v.TransitArrived) return 9;
@@ -338,6 +352,24 @@ public sealed class RoadMannersTests
         Assert.True(ticks > 120 * 30, "they never stood");
     }
 
+    // The truck waits for the timber this skidder is to fetch, and the way round it is taken by one that waits for the skidder to come past.
+    [Fact]
+    public void AMachineGetsPastATruckThatWaitsForTimberBesideAnotherMachine()
+    {
+        var s = Build();
+        var parked = Machine(s.Logistics, Road[8..14].Reverse().ToArray());
+        for (int i = 0; i < 1500 && !parked.Arrived; i++) s.Logistics.Update(4d / 30);
+        parked.State = ForestMachineState.Parked;
+        var truck = s.Fleet.SpawnTransit(Road[6..12]);
+        truck.ReplaceRoute(truck.Route, truck.RoadRoute, 2);
+        (truck.Transit, truck.TransportState) = (false, VehicleTransportState.Waiting);
+        var m = Machine(s.Logistics, Road[..14]);
+        int ticks = 0;
+        for (; ticks < 9000 && !m.Arrived; ticks++) s.Logistics.Update(4d / 30);
+        Assert.True(m.Arrived, $"machine {m.PathPosition:F2} {m.Blocked:F0}");
+        Assert.True(ticks > 120 * 30, "it never stood");
+    }
+
     // One lost its turn halfway across the road, in front of the nose of the other.
     [Fact]
     public void TwoTrucksThatBlockEachOtherGetApart()
@@ -474,6 +506,28 @@ public sealed class RoadMannersTests
         truck.Broken = false;
         for (int i = 0; i < 2500 && !truck.TransitArrived; i++) { s.Logistics.Update(4d / 30); s.Fleet.Update(1d / 30); m.State = ForestMachineState.Driving; }
         Assert.True(truck.TransitArrived, $"truck {truck.RoutePosition:F2} {truck.TrafficReason}, skidder {m.PathPosition:F2} {m.Passing}");
+    }
+
+    // It pulled out while the bay was free; then a truck reached the bay from the other end. Both used to wait for each other for good.
+    [Fact]
+    public void ASkidderThatStopsForItsBayHalfwayRoundAMachineLetsTheTruckIn()
+    {
+        var s = Build();
+        int[] way = Road[9..21].Reverse().ToArray();
+        int pile = PileBeside(s.Logistics, way[^1]);
+        var parked = Machine(s.Logistics, way[..9]);
+        for (int i = 0; i < 1500 && !parked.Arrived; i++) s.Logistics.Update(4d / 30);
+        parked.State = ForestMachineState.Parked;
+        var m = Machine(s.Logistics, way);
+        (m.Skidder, m.Crew, m.Goal, m.Destination, m.Cargo) = (true, new SkidderCrew(), ForestMachineState.Unloading, pile, 5);
+        for (int i = 0; i < 1500 && !(m.Passing != null && m.PathPosition > 7); i++) s.Logistics.Update(4d / 30);
+        Assert.NotNull(m.Passing);
+        var truck = s.Fleet.SpawnTransit(Road[1..10]);
+        truck.ReplaceRoute(truck.Route, truck.RoadRoute, 6.9);
+        s.Logistics.Trucks.Add(new FleetTruck { Id = 1, Phase = TruckPhase.ToWork, Vehicle = truck, Source = s.Logistics.StackAt(pile) });
+        s.Logistics.StackAt(pile).Add(10, 300);
+        for (int i = 0; i < 1500 && !truck.TransitArrived; i++) { s.Logistics.Update(4d / 30); s.Fleet.Update(1d / 30); m.State = ForestMachineState.Driving; }
+        Assert.True(truck.TransitArrived, $"truck {truck.RoutePosition:F2} {truck.TrafficReason} {truck.TrafficWait:F0}, skidder {m.PathPosition:F2} {m.Passing} waits {m.AwaitsBay}");
     }
 
     // On a short trail the skidder has its bay from the first tile on: a truck that comes later waits for it, never both for each other.

@@ -52,7 +52,6 @@ partial class ForestryLogistics
         : Machines.Find(m => m.Source == pile) is { } forwarder ? StackAt(forwarder.Destination) : null;
     // A plant that somebody built works for its owner only; a mill that buys takes everybody's wood.
     private bool TakesTimber(Sawmill mill) => mill.TakesWood && mill.Works is not { Operational: false } && (mill.Works == null || Mine(mill.Estate));
-    private IEnumerable<HarvestSite> OwnSites => Sites.Where(s => Mine(s.Estate));
 
     // Nobody carries from it, or the trucks there have more than three rounds waiting.
     private bool NeedsTruck(TimberStack landing) => !Carried(landing) ||

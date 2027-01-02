@@ -50,7 +50,7 @@ namespace ForesTycoon
             if (SendTruckUnit is { } t)
             {
                 if (t.Vehicle != null) { t.Vehicle.GetSegment(t.Vehicle.RoutePosition, out int from, out _, out _); return from; }
-                return world.Logistics.Depots.Count > 0 ? t.Home.TileId : -1;
+                return world.Logistics.OwnDepots.Count > 0 ? t.Home.TileId : -1;
             }
             return -1;
         }
@@ -123,10 +123,10 @@ namespace ForesTycoon
             {
                 // Valid kinds of target glow: stacks always; mills and other stacks as destinations.
                 if ((SendingProcessor || SendingSkidder) && sendSource < 0) {
-                    foreach (var site in logistics.Sites) o.Candidates.AddRange(site.Tiles);
+                    foreach (var site in logistics.OwnSites) o.Candidates.AddRange(site.Tiles);
                 } else {
-                    foreach (var stack in logistics.Stacks) if (stack.Tile != sendSource) o.Candidates.Add(stack.Tile);
-                    if (sendSource >= 0) foreach (var mill in logistics.Mills) if (mill.AcceptsWood) o.Candidates.AddRange(mill.Footprint);
+                    foreach (var stack in logistics.OwnStacks) if (stack.Tile != sendSource) o.Candidates.Add(stack.Tile);
+                    if (sendSource >= 0) foreach (var mill in logistics.OpenMills) if (mill.AcceptsWood) o.Candidates.AddRange(mill.Footprint);
                 }
                 int hover = world.HoveredTileId;
                 o.Hover = hover;
@@ -156,13 +156,13 @@ namespace ForesTycoon
             }
             if (interaction.ActiveTool != TerrainEditTool.Inspect) return;
             if (selected.isTruck) {
-                var t = logistics.Trucks.Find(t => t.Id == selected.id);
+                var t = logistics.OwnTrucks.Find(t => t.Id == selected.id);
                 if (t?.Source == null) return;
                 var route = CachedRoute(t.Source.Tile, t.Destination, true, unit: t);
                 if (route != null) o.Routes.Add((route, TruckColour, true));
                 return;
             }
-            var m = logistics.Machines.Find(m => m.Id == selected.id);
+            var m = logistics.OwnMachines.Find(m => m.Id == selected.id);
             if (m?.Working != true) return;
             if (m.Kind == ForestMachineKind.Harvester) {
                 int drop = m.Target?.Tile ?? m.Destination;
@@ -186,7 +186,7 @@ namespace ForesTycoon
             var logistics = world.Logistics;
             int hover = world.HoveredTileId;
             ImGui.BeginTooltip();
-            string who = sendTruck ? $"{logistics.Trucks.Find(t => t.Id == sendVehicleId)?.Name ?? "Rönkszállító"} #{sendVehicleId}" : $"{SendMachine?.Name ?? "Forwarder"} #{sendVehicleId}";
+            string who = sendTruck ? $"{logistics.OwnTrucks.Find(t => t.Id == sendVehicleId)?.Name ?? "Rönkszállító"} #{sendVehicleId}" : $"{SendMachine?.Name ?? "Forwarder"} #{sendVehicleId}";
             string step = SendHint;
             PlainText.Colored(HudTheme.AmberAccent, $"{who} — {step}");
             if (hover >= 0)
@@ -228,7 +228,7 @@ namespace ForesTycoon
                         haulLabelObstacles.Add(new RectangleF(tip.X - 12, tip.Y - 12, 24, 24));
             }
             DrawStatusPlates();
-            foreach (var stack in logistics.Stacks) {
+            foreach (var stack in logistics.OwnStacks) {
                 if (interaction.ActiveTool == TerrainEditTool.Inspect && world.HoveredTileId != stack.Tile &&
                     logistics.Railways.Exists(r => r.From == stack.Tile)) continue;
                 PlaceWorldLabel(stack.Tile, stack.Volume > 0.05f ? $"#{stack.Id} · {stack.Volume:F0} m³" : $"#{stack.Id} · üres", SelectionStyle.Sand, out _);
@@ -241,7 +241,7 @@ namespace ForesTycoon
             if (world.Environment == null) return;
             double time = world.Environment.Time;
             bool Shown(int key) => stalledSince.TryGetValue(key, out double since) && time - since >= StatusPlateSeconds;
-            foreach (var truck in world.Logistics.Trucks)
+            foreach (var truck in world.Logistics.OwnTrucks)
             {
                 var vehicle = truck.Vehicle;
                 if (vehicle?.Route == null || vehicle.Route.Length == 0 || !Shown(truck.Id)) continue;
@@ -249,7 +249,7 @@ namespace ForesTycoon
                 var (reason, _) = VehicleStatus(vehicle);
                 PlaceWorldLabel(tile, $"Rönkszállító #{truck.Id} · {reason}", vehicle.RouteBlocked ? ProblemColour : ProcessorColour, out _);
             }
-            foreach (var machine in world.Logistics.Machines)
+            foreach (var machine in world.Logistics.OwnMachines)
             {
                 if (!Shown(-machine.Id - 1) || MachineWaitReason(machine) is not {} reason) continue;
                 string name = machine.Name;

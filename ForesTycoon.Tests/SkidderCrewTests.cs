@@ -150,6 +150,17 @@ public sealed class SkidderCrewTests
             Assert.DoesNotContain(s.Logistics.DestinationDocks(plan.Landing), dock => Math.Abs(dock / Side - road / Side) + Math.Abs(dock % Side - road % Side) <= 2);
     }
 
+    // The trail runs behind the yard: across it would be the shorter way to the road, through the hall and the parked machines.
+    [Fact]
+    public void StemsAreDraggedRoundTheYardAndNotThroughIt()
+    {
+        var s = Build(trail: false, stand: [.. from u in Enumerable.Range(3, 3) from v in Enumerable.Range(11, 2) select Tile(u, v)]);
+        s.Map.MarkSkidTrailPath(Tile(12, Road), Tile(12, 9)); s.Map.MarkSkidTrailPath(Tile(12, 9), Tile(4, 9)); s.Map.MarkSkidTrailPath(Tile(4, 9), Tile(4, 8));
+        Assert.True(Send(s, Tile(4, 11)), s.Logistics.Status);
+        Assert.True(RunUntil(s, 1200, () => s.Skidder is { State: ForestMachineState.Driving, Goal: ForestMachineState.Unloading }), $"{s.Skidder.State} {s.Crew.Phase}");
+        Assert.DoesNotContain(s.Skidder.Path, t => s.Logistics.DepotAt(t) != null);
+    }
+
     [Fact]
     public void ATrailIsInUseFromTheMomentAMachineSetsOutAlongIt()
     {
@@ -743,6 +754,20 @@ public sealed class SkidderCrewTests
         Assert.Equal(0, s.Skidder.WorkTime);
         s.Logistics.SendHome(s.Skidder);
         Assert.True(RunUntil(s, 300, () => s.Skidder.AtHome), Where(s));
+    }
+
+    // Its people fell on while it hauls. When the way back to them is gone, they used to stay in the wood for good and the machine with them.
+    [Fact]
+    public void PeopleCutOffInTheWoodWalkOutToTheMachineThatIsCalledHome()
+    {
+        var s = Build(trail: true);
+        Assert.True(Send(s, Stand[4]), s.Logistics.Status);
+        Assert.True(RunUntil(s, 1200, () => s.Crew.Phase == SkidderPhase.Unhook), Where(s));
+        Assert.NotEqual(CrewTask.Aboard, s.Crew.Faller.Task);
+        Assert.True(s.Map.RemoveSkidTrail(Tile(11, 7)));
+        Assert.True(RunUntil(s, 600, () => s.Skidder.PathBlocked), Where(s));
+        s.Logistics.SendHome(s.Skidder);
+        Assert.True(RunUntil(s, 900, () => s.Skidder.AtHome), Where(s));
     }
 
     [Fact]

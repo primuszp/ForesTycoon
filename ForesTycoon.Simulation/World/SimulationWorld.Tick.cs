@@ -21,6 +21,7 @@ partial class SimulationWorld
         while (!ContinueUpdate(fixedDeltaSeconds, 256)) { }
         // Headless hosts: orders the foresters finished in this tick run now, as the game runs them between ticks.
         while (SupervisedReady && !ForestDayPending && !RulesBlockCommands && commands.Count == 0) ContinueCommands(256);
+        if (ContinueRivals()) ExecutePendingCommands();
     }
 
     private IEnumerator<int> updateWork;

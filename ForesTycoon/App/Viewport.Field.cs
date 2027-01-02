@@ -56,7 +56,7 @@ sealed partial class Viewport
         if (plan.Rails.Length > 0) parts.Add($"{plan.Rails.Length} síncsempe");
         if (plan.GameFixtures.Length > 0) parts.Add($"{plan.GameFixtures.Length} magasles vagy etető");
         if (plan.Mills.Length > 0) parts.Add($"{plan.Mills.Length} üzem a készletével");
-        if (plan.Depots.Length > 0) parts.Add(plan.Depots.Length == world.Logistics.Depots.Count ? "AZ UTOLSÓ TELEPHELY, minden járművével" : string.Join(", ", new[] { (Count: plan.Depots.Count(d => d.Hall == null), Name: "telephely"), (Count: plan.Depots.Count(d => d.Hall != null), Name: "parkoló") }.Where(p => p.Count > 0).Select(p => $"{p.Count} {p.Name}")));
+        if (plan.Depots.Length > 0) parts.Add(plan.Depots.Length == world.Logistics.OwnDepots.Count ? "AZ UTOLSÓ TELEPHELY, minden járművével" : string.Join(", ", new[] { (Count: plan.Depots.Count(d => d.Hall == null), Name: "telephely"), (Count: plan.Depots.Count(d => d.Hall != null), Name: "parkoló") }.Where(p => p.Count > 0).Select(p => $"{p.Count} {p.Name}")));
         foreach (var office in plan.Offices) parts.Add(office.Name);
         return $"{string.Join(" · ", parts)} · {plan.Cost:N0} eFt";
     }
@@ -165,7 +165,7 @@ sealed partial class Viewport
                 if (estimate.Opens.Tiles > 0) label += "\n" + OpeningText(estimate.Opens);
                 if (estimate.InvalidTile >= 0) {
                     FieldMarker(FieldPoint(estimate.InvalidTile), ImGui.GetColorU32(HudTheme.Bad), true);
-                    PlaceWorldLabel(estimate.InvalidTile, "Akadály · Tab: másik kanyar", SelectionStyle.Clay, out _);
+                    PlaceWorldLabel(estimate.InvalidTile, (world.Logistics.OpenLand(estimate.InvalidTile) ? "Akadály" : "Idegen föld") + " · Tab: másik kanyar", SelectionStyle.Clay, out _);
                 } else if (!estimate.HasLanding) label += "\nnincs saranghely";
                 else if (!world.CanAfford(estimate.Cost)) { label += "\nnincs fedezet"; colour = SelectionStyle.Clay; }
             }

@@ -91,7 +91,7 @@ internal sealed class EnvironmentPanel
     private void FireEngine(GameWorld world)
     {
         var trucks = world.Disasters.Trucks;
-        var halls = world.Logistics.Depots.Where(d => d.Hall == null).ToArray();
+        var halls = world.Logistics.OwnDepots.Where(d => d.Hall == null).ToArray();
         var depot = halls.FirstOrDefault(d => world.Logistics.FreePlaces(d) > 0);
         if (trucks.Count == 0) {
             ImGui.BeginDisabled(depot == null);

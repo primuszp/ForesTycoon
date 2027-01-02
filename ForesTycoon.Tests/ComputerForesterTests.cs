@@ -4,8 +4,8 @@ namespace ForesTycoon.Tests;
 
 public sealed class ComputerForesterTests
 {
-    private static SimulationWorld Career() =>
-        WorldLoader.CreateStart(Path.Combine(AppContext.BaseDirectory, "Content/Scenes/palyafutas.project.json"), enableRendering: false);
+    private static SimulationWorld Career(string scene = "palyafutas") =>
+        WorldLoader.CreateStart(Path.Combine(AppContext.BaseDirectory, "Content/Scenes", scene + ".project.json"), enableRendering: false);
 
     // It only gives orders, so whoever takes the estate over, from a save too, goes on where the last one stopped.
     [Trait("Category", "Slow")]
@@ -25,21 +25,42 @@ public sealed class ComputerForesterTests
         Assert.True(world.Balance > 0, $"{world.Balance:0}");
     }
 
+    // In the game it thinks in slices between the frames' ticks; a save in the middle of a thought changes nothing of what follows.
+    [Fact]
+    public void TheRivalGoesOnTheSameWayAfterASave()
+    {
+        static string State(SimulationWorld world)
+        {
+            var l = world.Logistics;
+            return string.Join('\n', l.Estates.Select(e => FormattableString.Invariant($"{e.Income:R} {e.Expenses:R} {e.Delivered:R}")).Concat(l.Machines.Select(m => FormattableString.Invariant($"{m.Id} {m.State} {m.Tile} {m.PathPosition:R} {m.Cargo:R}")))
+                .Concat(l.Trucks.Select(t => FormattableString.Invariant($"{t.Id} {t.Phase} {t.Vehicle?.RoutePosition:R}"))).Concat(l.Sites.Select(s => $"{s.Estate} {s.Tiles[0]} {s.Tiles.Length}")));
+        }
+        using var world = Career("verseny");
+        using var copy = Career("verseny");
+        for (int i = 0; i < 330; i++) world.Update(1d / 30);
+        Assert.Contains(world.Logistics.Sites, s => s.Estate == 1);
+        using var save = new MemoryStream();
+        world.Save(save); save.Position = 0; copy.Load(save);
+        for (int i = 0; i < 1500; i++) {
+            world.Update(1d / 30); copy.Update(1d / 30);
+            if (i % 100 == 99) Assert.Equal(State(world), State(copy));
+        }
+    }
+
     // Every machine, truck and plant keeps to its own estate's fellings, landings and plants, and a load changes nothing of that.
     [Trait("Category", "Slow")]
     [Fact]
     public void TwoForestersWorkSideBySide()
     {
-        using var world = Career();
-        int rows = world.Map.Settings.TileRows;
-        int rival = world.FoundEstate("Hegyaljai Erdészet", 3000, 42 * rows + 36, FleetVehicleType.Skidder, FleetVehicleType.CraneRear);
-        ComputerForester[] foresters = [new(world), new(world, rival)];
+        using var world = Career("verseny");
+        const int rival = 1;
+        var forester = new ComputerForester(world);   // the rival's works by itself
         double Delivered(int estate) { world.Logistics.Act(estate); double wood = world.DeliveredTimber; world.Logistics.Act(0); return wood; }
         void Run(double wood)
         {
             for (int i = 0; i < 60000 && Math.Min(Delivered(0), Delivered(rival)) < wood; i++) {
                 world.Update(1d / 30);
-                foreach (var forester in foresters) forester.Update();
+                forester.Update();
                 if (i % 30 == 0) KeepApart(world.Logistics);
             }
             Assert.True(Delivered(0) >= wood && Delivered(rival) >= wood, $"{Delivered(0):0.0} and {Delivered(rival):0.0} m³: {world.Logistics.Status} | {world.Logistics.Estates[rival].Status}");
@@ -47,7 +68,7 @@ public sealed class ComputerForesterTests
         Run(6);
         using var save = new MemoryStream();
         world.Save(save); save.Position = 0; world.Load(save);
-        foresters = [new(world), new(world, rival)];
+        forester = new(world);
         Run(14);
         Assert.Contains(world.Logistics.Sites, s => s.Estate == rival);
 

@@ -91,7 +91,8 @@ internal sealed partial class ForestryLogistics
         if (Vehicles != null) {
             foreach (var truck in Vehicles.Vehicles) {
                 if (machine.Passing != null) break;
-                if (truck.RoadRoute == null || truck.AtDepotGate || truck.DockQueued || !Stands(truck) || !Near(truck)) continue;
+                // One that waits for the yard or for timber may wait for this very machine.
+                if (truck.RoadRoute == null || truck.AtDepotGate || truck.DockQueued || !Stands(truck) || !Near(truck) || squeezes && !truck.Broken && !truck.RouteBlocked) continue;
                 var centre = truck.BodySample(.5);
                 double ahead = (centre - here).Dot(forward) / tile;
                 if (ahead < -PassingMove.HalfLength || Math.Abs((centre - lane).Dot(left)) >= touch) continue;

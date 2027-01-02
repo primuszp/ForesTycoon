@@ -67,6 +67,7 @@ sealed partial class Viewport
     {
         var e = RoadEstimate(from, to);
         if (e.InvalidTile >= 0 && world.Map.IsRail(e.InvalidTile) && world.Logistics.NearStation(e.InvalidTile)) PlainText.Wrapped(ForestryLogistics.CrossingNearStation);
+        else if (e.InvalidTile >= 0 && !world.Logistics.OpenLand(e.InvalidTile)) PlainText.Wrapped(SimulationWorld.ForeignLand + " Kerüld ki, vagy fordítsd meg a kanyart (Tab).");
         else if (e.InvalidTile >= 0) PlainText.Wrapped($"Akadály a(z) #{e.InvalidTile} csempén. Fordítsd meg a kanyart (Tab), vagy módosítsd a nyomvonalat.");
         else if (!e.HasLanding) ImGui.TextWrapped("Nincs szabad saranghely a kitermelt fához.");
         else if (!world.CanAfford(e.Cost)) ImGui.TextWrapped("Nincs rá fedezet, a hitelkeret sem elég.");
