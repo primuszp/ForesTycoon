@@ -620,13 +620,16 @@ public sealed class TrafficCoordinationTests
         // An older route edit put the reference point half a tile behind the physical axle.
         double shift = road ? 8 : 24;
         var moved = axle.Axle + PlanPoint.Forward(axle.Yaw) * 8 + PlanPoint.Left(axle.Yaw) * (shift - 8);
-        v.SteeringDriver = new(new VehicleKinematics(v.Spec.Geometry, moved, axle.Yaw), 1);
+        v.SteeringDriver = new(new VehicleKinematics(v.Spec.Geometry, moved, axle.Yaw + (road ? 0 : 2.5)), 1);
         fleet.Update(1d / 30);
         Assert.NotNull(v.SteeringBlockedReason);
         for (int i = 0; i < 15; i++) fleet.Update(1d / 30);
         if (!road) {
             Assert.Equal(moved, v.Kinematics.Units[0].Axle);
             Assert.NotNull(v.SteeringBlockedReason);
+            // It closes the road to everybody: in the end it is put back on its lane and goes on.
+            for (int i = 0; i < 30 * 700 && v.RoutePosition < 9; i++) fleet.Update(1d / 30);
+            Assert.True(v.RoutePosition >= 9, $"{v.RoutePosition:F2} {v.SteeringBlockedReason}");
             return;
         }
         Assert.True(v.Kinematics.Units[0].Axle.X < moved.X - 1);
@@ -649,6 +652,7 @@ public sealed class TrafficCoordinationTests
     [InlineData(21, "forestycoon-simulation/2026-12-28.2")]
     [InlineData(21, "forestycoon-simulation/2026-12-31.1")]
     [InlineData(21, "forestycoon-simulation/2027-01-01.1")]
+    [InlineData(21, "forestycoon-simulation/2027-01-01.2")]
     public void KnownOlderCheckpointCanContinueButJournalOnlyNeedsExplicitImport(int version, string rules)
     {
         using var world = new GameWorld(TerrainSettings.Default.WithNodeSize(17, 42), enableRendering: false);

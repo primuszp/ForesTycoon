@@ -29,6 +29,8 @@ namespace ForesTycoon
                     if (RememberDisplayPreferences)
                         world.Graphics.CurvedEstate = DisplayPreference.Read(DisplayPreference.TerrainFile, TerrainGeneration.Curved) == TerrainGeneration.Curved;
                     worldLoad.MapChanged(world);
+                    // The level picked in the menu, before the first step; a save brings its own.
+                    if (plainLaunch) foreach (var rival in world.Logistics?.Estates.Where(e => e.Forester != null) ?? []) rival.Forester.Level = Scenarios.RivalLevel;
                     world.Graphics.ForestQuality.Mode = captureDirectory == null ? ForestDetailMode.Adaptive : ForestDetailMode.Camera;
                     simulationClock.Reset(world.SimulationTick);
                     if (FenceProbe != null || WildlifeProbe != null) simulationClock.IsPaused = true;

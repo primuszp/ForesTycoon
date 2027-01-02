@@ -549,6 +549,7 @@ partial class SimulationWorld
             case WorldCommandKind.DispatchCrew: foreach (int unit in Logistics.DispatchCrewWork(record.A)) yield return unit; break;
             case WorldCommandKind.SetLandingCapacity: ExecuteLandingCapacity(record.A, record.B); yield return 1; break;
             case WorldCommandKind.BuyLand: ExecuteBuyLand(record.A); yield return 1; break;
+            case WorldCommandKind.DissolveEstate: foreach (int unit in DissolveEstateWork()) yield return unit; break;
             case WorldCommandKind.OpenDevelopment: ExecuteOpenDevelopment(record.A); yield return 1; break;
             case WorldCommandKind.BuildLandingLoader: ExecuteLandingLoader(record.A); yield return 1; break;
             case WorldCommandKind.BuyFleetVehicle: ExecuteBuyFleetVehicle(record.A, (FleetVehicleType)record.B); yield return 1; break;

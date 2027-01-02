@@ -110,6 +110,8 @@ partial class ForestryLogistics
         }
         int next = crew.Next;
         if (next >= 0 && !machine.HomeRequested) {
+            // The way there may fell trees: not while a forest day is still walking the tree lists.
+            if (forest.StructureHeld?.Invoke() == true) yield break;
             crew.Clear();
             var sent = new WorkResult<bool>();
             foreach (int unit in AssignSkidderWork(machine, next, sent)) yield return unit;

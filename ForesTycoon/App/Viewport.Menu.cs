@@ -94,7 +94,7 @@ sealed partial class Viewport
                 session = session with { Scene = Scenarios.ForestYear.Title, FirstStepsClosed = false, FirstStepsDone = new[] { 0, 3, 6 }[step % 3] };
             }
             else if (step >= 7) yearReview = new(3, 5200, 6100, -30400, 42.5, 0.27, -180, step % 4 == 3 ? 5 : 2, 5, (YearOutcome)(step % 4 % 3), step % 4 == 3,
-                EstateStakes.Verdict(step % 4 == 3 ? 5 : 2, 5, -900, (YearOutcome)(step % 4 % 3)), 30000);
+                EstateStakes.Verdict(step % 4 == 3 ? 5 : 2, 5, -900, (YearOutcome)(step % 4 % 3)), 30000) { Standings = step == 8 ? "Birtokérték: te 41 200 eFt, Hegyaljai Erdészet 36 900 eFt." : null, Won = step == 8 ? true : null };
         }
         if (menuPage == MenuPage.Closed && !ImGui.IsPopupOpen(id)) return;
         menuPagesDrawn |= 1 << (int)menuPage;
@@ -190,6 +190,14 @@ sealed partial class Viewport
             ImGui.TextUnformatted(scenario.Description);
             PlainText.Colored(HudTheme.Muted, scenario.StartsWith);
             ImGui.PopTextWrapPos();
+            if (scenario.Rival) {
+                ImGui.AlignTextToFramePadding(); ImGui.TextUnformatted("A rivális:");
+                foreach (var level in Enum.GetValues<RivalLevel>()) {
+                    ImGui.SameLine();
+                    if (ImGui.RadioButton(Scenarios.LevelName(level), Scenarios.RivalLevel == level)) Scenarios.RivalLevel = level;
+                    if (ImGui.IsItemHovered()) PlainText.Tooltip(Scenarios.LevelTip(level));
+                }
+            }
             ImGui.EndGroup();
             ImGui.SameLine(ImGui.GetContentRegionAvail().X - 104);
             if (scenario.Recommended ? HudTheme.PrimaryButton("Indítás", new NVec2(96, 34)) : ImGui.Button("Indítás", new NVec2(96, 34))) StartScenario(scenario);

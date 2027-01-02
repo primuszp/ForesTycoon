@@ -859,7 +859,7 @@ namespace ForesTycoon
                 return;
             }
             if (!SceneInputEnabled || imgui != null && ImGui.GetIO().WantTextInput) return;
-            if (e.Key == Keys.Escape && !e.IsRepeat && (showDevelopment || showVehicles || showLand)) { if (showDevelopment) showDevelopment = false; else if (showVehicles) showVehicles = false; else showLand = false; return; }
+            if (e.Key == Keys.Escape && !e.IsRepeat && (showDevelopment || showVehicles || showLand || showRanking)) { if (showDevelopment) showDevelopment = false; else if (showVehicles) showVehicles = false; else if (showRanking) showRanking = false; else showLand = false; return; }
             if (e.Key == Keys.Escape && followCar != null) { followCar = null; return; }
             if (interaction.Pending != null && !management.Selection.Drawing && !management.Selection.EditingStems &&
                 e.Key is Keys.Enter or Keys.KeyPadEnter or Keys.Escape) {

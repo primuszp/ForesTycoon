@@ -121,8 +121,10 @@ namespace ForesTycoon
                 var previousRig = vehicle.Kinematics;
                 var rigBefore = previousRig?.CapturePresentation();
                 UpdateVehicle(vehicle, deltaSeconds);
-                if (vehicle.SteeringBlockedReason != null && Terrain != null && !vehicle.Broken && !vehicle.RouteBlocked)
+                if (vehicle.SteeringBlockedReason != null && Terrain != null && !vehicle.Broken && !vehicle.RouteBlocked) {
                     foreach (int unit in vehicle.PlanCorrection(Terrain)) yield return unit;
+                    if (Settling(vehicle)) vehicle.SettleOnLane(deltaSeconds);
+                }
                 if (Terrain != null && vehicle.Kinematics is { } rig) {
                     var start = rig == previousRig ? rigBefore.Units[0] : rig.Units[0];
                     rig.UpdateSuspension(Terrain, start, deltaSeconds, vehicle.Spec.EmptyMass, vehicle.Mass, GroundTrafficability, .65);
@@ -130,7 +132,7 @@ namespace ForesTycoon
                 vehicle.DetourCooldown = Math.Max(0, vehicle.DetourCooldown - deltaSeconds);
                 if (vehicle.Passing is {} pass && vehicle.RoutePosition >= pass.Centre + PassingMove.HalfLength)
                     vehicle.Passing = null;
-                vehicle.TrafficWait = vehicle.TrafficReason != null && vehicle.RoutePosition <= before + 1e-5
+                vehicle.TrafficWait = (vehicle.TrafficReason ?? vehicle.SteeringBlockedReason) != null && vehicle.RoutePosition <= before + 1e-5
                     ? vehicle.TrafficWait + deltaSeconds : 0;
                 ObserveRoadDelay(vehicle, before, deltaSeconds);
                 if (rigBefore != null && previousRig == vehicle.Kinematics) vehicle.PreviousRigPose = rigBefore;
@@ -142,13 +144,16 @@ namespace ForesTycoon
         // shortcut: one time for every load at every stand, make it a rule when loading needs balancing.
         internal const double FreightTransferSeconds = 16;
 
+        // Until it stands on its lane again: driving off half way, it would leave the road once more.
+        private static bool Settling(Vehicle v) => v.SteeringBlockedReason != null && v.Correction == null && v.TrafficWait > KnotSeconds;
+
         private void UpdateVehicle(Vehicle vehicle, double deltaSeconds)
         {
             {
                 vehicle.RoadState = RoadState; vehicle.Passage = Passage;
                 if (vehicle.Freight != null && vehicle.LocalCargo) { vehicle.AdvanceTransfer(deltaSeconds, FreightTransferSeconds); return; }
                 if (vehicle.FleetOwner?.Parking == true) { vehicle.Hold(); return; }
-                if(vehicle.RouteBlocked || vehicle.DockQueued || vehicle.Broken || BehaviorPause?.Invoke(vehicle)==true){vehicle.Hold();return;}
+                if(vehicle.RouteBlocked || vehicle.DockQueued || vehicle.Broken || Settling(vehicle) || BehaviorPause?.Invoke(vehicle)==true){vehicle.Hold();return;}
                 if (vehicle.AtDepotGate && vehicle.TrafficLimit > 0 && vehicle.FleetOwner?.Home is {} depot) {
                     bool align = vehicle.RoadRoute != null && TruckBay?.Invoke(vehicle.FleetOwner) is {} bay &&
                         Depot.RequiresReverse(vehicle, bay.Centre, bay.Yaw, bay.Tile);

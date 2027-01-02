@@ -235,7 +235,7 @@ namespace ForesTycoon
             ImGui.SameLine(0, gap);
             HealthRing(forest.StandCount > 0 ? forest.AverageHealth : 0);
             const float Small = 30f;
-            int toggles = 8 + (world.Career == null ? 0 : 1) + (world.Logistics?.Land == null ? 0 : 1);
+            int toggles = 8 + (world.Career == null ? 0 : 1) + (world.Logistics?.Land == null ? 0 : 1) + (world.Contest ? 1 : 0);
             float buttons = ImGui.GetWindowWidth() - 14 - toggles * Small - (toggles - 1) * ImGui.GetStyle().ItemSpacing.X;
             if (world.Tuning[Tune.ForestWorkReach] > 0 && Width >= 980) {
                 if (ImGui.GetItemRectMax().X + 330 < buttons) ImGui.SameLine(0, 24);
@@ -249,6 +249,10 @@ namespace ForesTycoon
             }
             if (world.Logistics?.Land != null) {
                 WindowToggle("land", GameIcon.Land, ref showLand, Small, "Birtokok", "N", "Kié a föld, mennyi fa áll rajta, és mennyiért vehető meg.");
+                ImGui.SameLine();
+            }
+            if (world.Contest) {
+                WindowToggle("ranking", GameIcon.Ranking, ref showRanking, Small, "Rangsor", "L", "Hogyan állsz a másik erdészettel, és mennyi fér még a közös piacra.");
                 ImGui.SameLine();
             }
             WindowToggle("vehicles", GameIcon.Vehicles, ref showVehicles, Small, "Gépek", "V", "Gépvásárlás, saját gépek és rakodók.");
@@ -972,7 +976,7 @@ namespace ForesTycoon
             double planted = closed.PlantedTiles * world.TileArea / 10000;
             string goals = annualProgress.Count == 0 ? "" : "\nIdei célok: " + string.Join("; ", annualProgress.Select(m => m.Goal.Title));
             AddJournal($"{closed.Year}. erdőév mérlege: bevétel {income:N0} eFt, kiadás {spent:N0} eFt, {HudTheme.Timber(opened.OpeningDeliveries - closed.OpeningDeliveries)} leszállítva, {planted:0.##} ha telepítve." +
-                $"\nIdei keret: egyenleg {world.Balance:N0} eFt, hitelkeret {world.Tuning[Tune.CreditLimit]:N0} eFt.{goals}", HudTheme.AmberAccent);
+                $"\nIdei keret: egyenleg {world.Balance:N0} eFt, hitelkeret {world.Tuning[Tune.CreditLimit]:N0} eFt.{goals}" + (ContestAtYearClose(closed.Year).Line is { } standing ? "\n" + standing : ""), HudTheme.AmberAccent);
         }
 
         // Winter opens felling: one row per connected compartment due for final felling, each marked with one click.

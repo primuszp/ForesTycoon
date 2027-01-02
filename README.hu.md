@@ -83,7 +83,14 @@ A **Hegyaljai Erdészet** a gép vezette rivális. Ugyanannyi pénzzel, géppel 
 - A listák és a kimutatások csak a te gépeidet, rakodóidat és fuvarjaidat mutatják. Ha egy út vagy nyom idegen földre vezetne, a játék már húzás közben jelzi.
 - A mentés a riválist is menti, és betöltés után ugyanúgy folytatja.
 
-Rangsor, közös piac és győztes még nincs; a terv a [konkurens-erdeszet-design.md](docs/superpowers/specs/2027-01-01-konkurens-erdeszet-design.md) leírásban van. A kiinduló föld a pályafájl `career.land`, a rivális a `career.rival` mezője.
+A cél: a 25. erdőév végén (1×-en kb. 6 óra) a te birtokod érjen többet. Utána tovább játszhatsz.
+
+- **Birtokérték:** pénz + a saját földön álló fa nyers rönkára + a gépek és üzemek vételárának fele. A **Rangsor** ablak (L) mindkét cég értékét, pénzét, földjét, leszállított fáját, erdőállapotát és az értékek évenkénti vonalát mutatja. Az éves kártya is kiírja a két értéket.
+- **Közös piac:** a fűrészmalom évente 30 m³ fáért fizet teljes árat a két erdészetnek együtt, a többiért a felét. A keret március 1-jén újul meg. A saját üzemedbe szállított fát ez nem érinti.
+- **Csőd:** ha a rivális két egymást követő évzáráskor a hitelkeret alján áll, feloszlik: a gépei és üzemei eltűnnek, a földje újra megvehető. Rád a pályafutás szabálya érvényes.
+- **Fokozat**, az új játék lapján választható. A **kezdő** havonta egyszer néz körül, üzemet nem alapít, és csak akkor vesz földet, ha elfogyott a fája. A **haladó** évente legfeljebb egy földrészletet vesz. A **kemény** hitelből is vesz földet, és a legértékesebb fát vágja először.
+
+A terv a [konkurens-erdeszet-design.md](docs/superpowers/specs/2027-01-01-konkurens-erdeszet-design.md) leírásban van. A kiinduló föld a pályafájl `career.land`, a rivális a `career.rival` mezője.
 
 ### Erdőév – a hegyaljai birtok
 

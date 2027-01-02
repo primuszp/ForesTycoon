@@ -40,13 +40,18 @@ internal sealed class CareerProbePlayer(SimulationWorld world)
         Say($"start: {string.Join(", ", L.Machines.Select(m => m.Name).Concat(L.Trucks.Select(t => t.Name)))}; standing {world.ForestStatistics.TotalTimber:0} m3");
         double report = .5;
         var forester = new ComputerForester(world) { Say = Say };
-        foreach (var e in L.Estates.Where(e => e.Forester != null)) e.Forester.Say = text => Say($"[{e.Number}] {text}");
+        // CAREER_LEVEL=Beginner, Skilled or Hard: how the rival plays.
+        foreach (var e in L.Estates.Where(e => e.Forester != null)) {
+            e.Forester.Say = text => Say($"[{e.Number}] {text}");
+            if (Enum.TryParse(Environment.GetEnvironmentVariable("CAREER_LEVEL"), out RivalLevel level)) e.Forester.Level = level;
+        }
         bool idle = Environment.GetEnvironmentVariable("CAREER_IDLE") != null;   // the forest alone
         while (Hours < hours) {
             for (int i = 0; i < 60; i++) { world.Update(Step); if (!idle) forester.Update(); step++; Count(); }
             Pace(); Stuck();
             if (Hours >= report) {
                 foreach (var e in L.Estates.Skip(1)) { L.Act(e.Number); Say($"  [{e.Number}] {e.Name}: {L.Machines.Count(m => m.Estate == e.Number)} + {L.Trucks.Count(t => t.Estate == e.Number)}, {e.Status}"); L.Act(0); }
+                if (world.Contest) Say($"  WORTH {string.Join(" : ", L.Estates.Select(e => FormattableString.Invariant($"{world.WorthOf(e).Worth:0} ({L.Land?.Owners.Count(o => o == e.Number)} parcels{(e.Dissolved ? ", dissolved" : "")})")))}, winner {world.ContestWinner?.Name ?? "-"}");
                 // CAREER_SAVES=<folder>: a save every half hour, to open in the game.
                 if (Environment.GetEnvironmentVariable("CAREER_SAVES") is { Length: > 0 } saves) using (var file = File.Create(Path.Combine(saves, FormattableString.Invariant($"{report:0.0}.json")))) world.Save(file);
                 Forest(); report += .5; Say($"  standing {world.ForestStatistics.TotalTimber:0} m3, sites {L.Sites.Count}, stock {L.Stacks.Sum(s => s.Volume):0.0} m3, working {L.Machines.Count(m => m.Working)}/{L.Machines.Count} + {L.Trucks.Count(t => t.Phase != TruckPhase.Parked)}/{L.Trucks.Count}, {L.Status}"); Machines(); }

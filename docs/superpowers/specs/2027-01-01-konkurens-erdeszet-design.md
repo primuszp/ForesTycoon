@@ -29,7 +29,7 @@ A cél egy második erdészet ugyanazon a térképen. Látszik, hogyan dolgozik,
 ## A rivális
 
 - Ugyanannyi pénzzel, géppel és földdel indul, mint a játékos. Nem csal: ugyanaz a parancs, ugyanaz az ellenőrzés.
-- A fokozat csak azt szabja meg, milyen gyakran dönt, és mit mer: **kezdő** havonta néz körül, üzemet nem alapít, földet csak végszükségben vesz; **haladó** a mostani gépi erdész, évente legfeljebb egy földrészlettel; **kemény** a pénzéhez mérten bármikor vesz földet, és először a legjobb feldolgozható fát viszi el.
+- A fokozat csak azt szabja meg, milyen gyakran dönt, és mit mer: **kezdő** havonta néz körül, üzemet nem alapít, földet csak végszükségben vesz; **haladó** a mostani gépi erdész, évente legfeljebb egy földrészlettel; **kemény** bármikor vesz földet, a hitelkeret feléig hitelből is, és először a legjobb feldolgozható fát viszi el.
 - A telephelye a térkép másik felén, a meglévő út déli végénél áll, hogy a két cég gépei ne ugyanazon az egysávos úton éljenek.
 - Saját színe van: a földhatáron, a telephely zászlóján és a felületen. Új járműmodell nem kell.
 - A játékos rákattinthat a gépeire és üzemeire: látja a nevüket és a gazdát, parancsot nem adhat nekik.
@@ -67,7 +67,7 @@ Mindegyik magában is kész, külön ellenőrizve és külön beolvasztva.
 | 1 | Gazda a szimulációban (kész) | minden mai teszt átmegy, régi mentés betöltődik, a játékban semmi sem változik |
 | 2 | Földrészletek és földvásárlás (kész) | az új pályán egyedül, rivális nélkül játszható |
 | 3 | Dugók feloldása, rivális a térképen (kész) | 12 órás próba két gépi erdésszel; mentés közben és után is ugyanaz történik |
-| 4 | Verseny | közös piac, rangsor, hírek, győztes, csőd, három fokozat |
+| 4 | Verseny (kész) | közös piac, rangsor, hírek, győztes, csőd, három fokozat |
 
 ## Mérések, amelyeken a terv múlik
 

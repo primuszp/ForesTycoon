@@ -26,13 +26,14 @@ sealed partial class Viewport
         var (judged, outcome) = EstateStakes.AtYearClose(session, balance, creditLimit);
         var (after, completed) = EstateStakes.Completion(judged, missions);
         session = after with { StakesYear = closed.Year };
-        if (outcome == YearOutcome.Fine && !completed && !yearReviews) return;
+        var (standings, won) = ContestAtYearClose(closed.Year);
+        if (outcome == YearOutcome.Fine && !completed && won == null && !yearReviews) return;
         double income = (opened.OpeningIncome - closed.OpeningIncome) ?? 0, change = (opened.OpeningBalance - closed.OpeningBalance) ?? 0;
         int reached = missions.Count(state => state == MissionState.Reached);
         yearReview = new(closed.Year, income, income - change, balance, opened.OpeningDeliveries - closed.OpeningDeliveries,
             closed.PlantedTiles * world.TileArea / 10000, stockChange, reached, missions.Length, outcome, completed,
             EstateStakes.Verdict(reached, missions.Length, change, outcome), creditLimit,
-            world.Logistics.OpeningDensity(), world.Logistics.LastHaulProfit, world.Logistics.LastExtractionMetres);
+            world.Logistics.OpeningDensity(), world.Logistics.LastHaulProfit, world.Logistics.LastExtractionMetres) { Standings = standings, Won = won };
         yearReviewShown = false;
     }
 
@@ -60,7 +61,7 @@ sealed partial class Viewport
         ImGui.PushStyleColor(ImGuiCol.WindowBg, HudTheme.Panel with { W = 0.97f });
         ImGui.Begin("##year-review", ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings);
         PlainText.Colored(bankrupt ? HudTheme.Bad : HudTheme.AmberAccent, $"{review.Year}. ERDŐÉV MÉRLEGE");
-        TitleText(bankrupt ? "Csőd" : review.Completed ? "Birtok teljesítve" : "Évzárás", large: true);
+        TitleText(bankrupt ? "Csőd" : review.Won is bool won ? won ? "Megnyerted a versenyt" : "A versenyt elvesztetted" : review.Completed ? "Birtok teljesítve" : "Évzárás", large: true);
         ImGui.Spacing();
         Row("Bevétel", $"{review.Income:N0} eFt", HudTheme.Parchment);
         Row("Kiadás", $"{review.Spent:N0} eFt", HudTheme.Parchment);
@@ -75,6 +76,8 @@ sealed partial class Viewport
         ImGui.Spacing();
         ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + 480);
         if (review.Completed && !bankrupt) ImGui.TextColored(HudTheme.Good, "A birtok minden kitűzött célja teljesült. A játék folytatható.");
+        if (review.Standings != null) PlainText.Colored(review.Won switch { true => HudTheme.Good, false => HudTheme.Bad, _ => HudTheme.Parchment }, review.Standings);
+        if (review.Won != null && !bankrupt) ImGui.TextUnformatted($"Lejárt a {SimulationWorld.ContestYears}. erdőév: véget ért a verseny. A játék folytatható.");
         PlainText.Colored(review.Outcome == YearOutcome.Fine ? HudTheme.Parchment : bankrupt ? HudTheme.Bad : HudTheme.AmberAccent, review.Verdict);
         if (review.Outcome != YearOutcome.Fine) PlainText.Colored(HudTheme.Muted, $"Hitelkeret: {review.CreditLimit:N0} eFt.");
         ImGui.PopTextWrapPos();

@@ -5,6 +5,17 @@ using ForesTycoon.Rules;
 
 namespace ForesTycoon;
 
+/// <summary>How a rival plays. None gets anything for nothing: they differ in how often they look round and in what they dare.</summary>
+internal enum RivalLevel
+{
+    /// <summary>Looks round once a month, founds no plant, and buys land only when its own is felled.</summary>
+    Beginner,
+    /// <summary>At most one parcel of land a year.</summary>
+    Skilled,
+    /// <summary>Land whenever it can pay for it, on credit too, and the dearest wood first.</summary>
+    Hard
+}
+
 /// <summary>
 /// Runs an estate with the orders a player gives: it fells the best wood in reach and replants, has the wood carried, buys the machine
 /// its work waits for, opens the development tree, buys land and founds plants. It reads every decision from the world, so it goes on after a load.
@@ -19,6 +30,7 @@ internal sealed class ComputerForester(SimulationWorld world, int estate = 0)
     private static readonly ForestIndustry[] Founding = [ForestIndustry.Sawmill, ForestIndustry.TimberMerchant, ForestIndustry.PowerPlant, ForestIndustry.CoalMine, ForestIndustry.PaperMill,
         ForestIndustry.KaolinPit, ForestIndustry.ChemicalWorks, ForestIndustry.PrintWorks];
 
+    internal RivalLevel Level = RivalLevel.Skilled;
     /// <summary>What it has just done, for a log or the news of the day.</summary>
     internal Action<string> Say = _ => { };
     // Tried in vain since it took over: it does not try the same again at every look.
@@ -27,7 +39,7 @@ internal sealed class ComputerForester(SimulationWorld world, int estate = 0)
     private readonly HashSet<ForestMachine> mended = new();
     private readonly HashSet<TimberStack> lostPiles = new();
     private readonly HashSet<ForestIndustry> noPlace = new();
-    private bool noParking, outOfWood;
+    private bool noParking, outOfWood, boughtLand;
     private int month = -1;
 
     private ForestryLogistics L => world.Logistics;
@@ -52,13 +64,13 @@ internal sealed class ComputerForester(SimulationWorld world, int estate = 0)
     {
         look = null;
         return new(month, [.. cutOff.Where(L.Sites.Contains).Select(s => s.Tiles[0])], [.. cut.Order()], [.. mended.Where(L.Machines.Contains).Select(m => m.Id)],
-            [.. lostPiles.Where(L.Stacks.Contains).Select(s => s.Id)], [.. noPlace], noParking, outOfWood);
+            [.. lostPiles.Where(L.Stacks.Contains).Select(s => s.Id)], [.. noPlace], noParking, outOfWood, Level, boughtLand);
     }
 
     internal void Restore(RivalCheckpoint s)
     {
         CheckpointGuard.Require(s.CutOff != null && s.Cut != null && s.Mended != null && s.LostPiles != null && s.NoPlace != null, "rival's forester");
-        (month, noParking, outOfWood) = (s.Month, s.NoParking, s.OutOfWood);
+        (month, noParking, outOfWood, Level, boughtLand) = (s.Month, s.NoParking, s.OutOfWood, s.Level, s.BoughtLand);
         cutOff.UnionWith(L.Sites.Where(site => s.CutOff.Contains(site.Tiles[0]))); cut.UnionWith(s.Cut);
         mended.UnionWith(L.Machines.Where(m => s.Mended.Contains(m.Id))); lostPiles.UnionWith(L.Stacks.Where(p => s.LostPiles.Contains(p.Id)));
         noPlace.UnionWith(s.NoPlace);
@@ -85,12 +97,13 @@ internal sealed class ComputerForester(SimulationWorld world, int estate = 0)
 
     private IEnumerable<int> Look()
     {
-        foreach (int unit in SendCrews()) yield return unit;
         var date = new ForestWorkCalendar(world.Forest.ForestYear);
+        if (Level > RivalLevel.Beginner || date.Month != month) foreach (int unit in SendCrews()) yield return unit;
+        date = new ForestWorkCalendar(world.Forest.ForestYear);
         if (date.Month == month) yield break;
         int now = date.Month;
         if (now is 3 or 9) foreach (int unit in Replant()) yield return unit;
-        if (now == 1) { lostPiles.Clear(); noPlace.Clear(); noParking = false; cutOff.RemoveWhere(s => s.Tiles.Sum(L.DesignatedTimber) >= WorthATrip); }   // a year later the ground or the purse may allow it
+        if (now == 1) { lostPiles.Clear(); noPlace.Clear(); noParking = boughtLand = false; cutOff.RemoveWhere(s => s.Tiles.Sum(L.DesignatedTimber) >= WorthATrip); }   // a year later the ground or the purse may allow it
         foreach (int unit in KeepRoads()) yield return unit;
         foreach (int unit in ReopenTrail()) yield return unit;
         foreach (int unit in Invest()) yield return unit;
@@ -195,14 +208,15 @@ internal sealed class ComputerForester(SimulationWorld world, int estate = 0)
         for (int u = 2; u < Columns - CutSide - 2; u += 2) {
             yield return 1;
             for (int v = 2; v < Rows - CutSide - 2; v += 2) {
-                double volume = 0;
+                double volume = 0, value = 0;
                 foreach (int tile in Square(u, v)) {
                     if (!L.OwnLand(tile) || cut.Contains(tile) || L.SiteAt(tile) != null || world.Map.HasDynamicWater(world.Map.Tiles[tile])) { volume = 0; break; }
                     volume += world.Forest.AvailableTimber(tile);
+                    if (Level == RivalLevel.Hard) value += world.WoodValue(tile);
                 }
                 if (volume < CutVolume) continue;
                 var (road, away) = NearestNetwork((u + CutSide / 2) * Rows + v + CutSide / 2);
-                double score = volume / (6 + away);
+                double score = (Level == RivalLevel.Hard ? value : volume) / (6 + away);
                 if (away <= CutReach && score > best.Score) best = (score, u, v, road);
             }
         }
@@ -265,7 +279,7 @@ internal sealed class ComputerForester(SimulationWorld world, int estate = 0)
         if (outOfWood) foreach (int unit in BuyLand()) yield return unit;
         if (WantedMachine() is { } type && Spend(L.PurchasePrice(type))) foreach (int unit in Buy(type)) yield return unit;
         // One building site at a time, and the next only when the last one works.
-        if (Plants.All(m => m.Works.Operational) && Founding.Where(k => !noPlace.Contains(k) && !Plants.Any(m => m.Kind == k)).Cast<ForestIndustry?>().FirstOrDefault() is { } plant &&
+        if (Level > RivalLevel.Beginner && Plants.All(m => m.Works.Operational) && Founding.Where(k => !noPlace.Contains(k) && !Plants.Any(m => m.Kind == k)).Cast<ForestIndustry?>().FirstOrDefault() is { } plant &&
             world.Opened(DevelopmentTree.For(plant)) && Spend(L.PlantPrice(plant))) foreach (int unit in Found(plant)) yield return unit;
         foreach (var node in DevelopmentTree.Nodes.Where(n => world.StateOf(n) == DevelopmentState.Ready).OrderBy(n => n.Fee))
             if (Spend(node.Fee)) { world.QueueOpenDevelopment(node.Id); yield return 1; Say("OPEN " + node.Name); }
@@ -273,9 +287,9 @@ internal sealed class ComputerForester(SimulationWorld world, int estate = 0)
 
         IEnumerable<int> BuyLand()
         {
-            if (L.Land is not { } land) yield break;
-            // Without wood nothing more is earned: then half the credit line is there for land, the other half pays for getting the wood out.
-            double purse = free + (outOfWood ? world.Tuning[Tune.CreditLimit] / 2 : 0);
+            if (L.Land is not { } land || Level == RivalLevel.Beginner && !outOfWood || Level == RivalLevel.Skilled && boughtLand) yield break;
+            // Without wood nothing more is earned, and standing wood grows in value: half the credit line is there for land, the other half pays for getting the wood out.
+            double purse = free + (outOfWood || Level == RivalLevel.Hard ? world.Tuning[Tune.CreditLimit] / 2 : 0);
             // Every parcel costs what its wood is worth: the best one within its means has the most of it nearest to a road or trail.
             (double Score, int Parcel, double Price) best = default;
             for (int p = 0; p < land.Owners.Length; p++) {
@@ -285,7 +299,7 @@ internal sealed class ComputerForester(SimulationWorld world, int estate = 0)
                 if (price > 800 && price <= purse && away <= CutReach && price / (6 + away) > best.Score) best = (price / (6 + away), p, price);
             }
             if (best.Score == 0) yield break;
-            free -= best.Price; outOfWood = false;
+            free -= best.Price; outOfWood = false; boughtLand = true;
             world.QueueBuyLand(best.Parcel); yield return 1; Say($"LAND {best.Parcel}: {L.Status}");
         }
 

@@ -5,7 +5,7 @@ using System.Linq;
 namespace ForesTycoon;
 
 /// <summary>An estate the main menu offers: what the player reads before starting it, and whether it can go bankrupt.</summary>
-internal sealed record Scenario(string Title, string Description, string StartsWith, string SceneFile, bool FreePlay, bool Recommended = false)
+internal sealed record Scenario(string Title, string Description, string StartsWith, string SceneFile, bool FreePlay, bool Recommended = false, bool Rival = false)
 {
     /// <summary>The scene document beside the opening scene: the checkout's copy in a build, the shipped copy in a package.</summary>
     internal string Path() => System.IO.Path.Combine(
@@ -15,6 +15,15 @@ internal sealed record Scenario(string Title, string Description, string StartsW
 
 internal static class Scenarios
 {
+    /// <summary>How the rival of the next contest plays, as picked in the menu.</summary>
+    internal static RivalLevel RivalLevel { get; set; } = RivalLevel.Skilled;
+
+    internal static string LevelName(RivalLevel level) => level switch { RivalLevel.Beginner => "kezdő", RivalLevel.Hard => "kemény", _ => "haladó" };
+    internal static string LevelTip(RivalLevel level) => level switch {
+        RivalLevel.Beginner => "Havonta egyszer néz körül, üzemet nem alapít, és csak akkor vesz földet, ha a sajátján elfogyott a fa.",
+        RivalLevel.Hard => "Hitelből is vesz földet, amint futja rá, és mindig a legértékesebb fát viszi el először.",
+        _ => "Üzemeket alapít, és évente legfeljebb egy földrészletet vesz." };
+
     /// <summary>The working estate the first-steps card belongs to.</summary>
     internal static Scenario ForestYear { get; } =
         new("Erdőév – a hegyaljai birtok",
@@ -28,9 +37,9 @@ internal static class Scenarios
             "3 000 eFt, brigád, teherautó, rakodógép · fejlődési fa · a papírgyárig vezető út",
             "Content/Scenes/palyafutas.project.json", FreePlay: false, Recommended: true),
         new("Verseny – a Kettős-gerinc",
-            "Ugyanaz a gerinc, de csak négy földrészlet a tiéd, négy pedig a gép vezette Hegyaljai Erdészeté. A többi az államé: aki előbb megveszi, azé.",
-            "3 000 eFt, 4 földrészlet (kb. 325 m³ álló fa) · földvásárlás · rivális erdészet",
-            "Content/Scenes/verseny.project.json", FreePlay: false),
+            "Ugyanaz a gerinc, de csak négy földrészlet a tiéd, négy pedig a gép vezette Hegyaljai Erdészeté. A többi az államé: aki előbb megveszi, azé. A 25. év végén az nyer, akinek többet ér a birtoka.",
+            "3 000 eFt, 4 földrészlet (kb. 325 m³ álló fa) · földvásárlás · közös piac · csőd",
+            "Content/Scenes/verseny.project.json", FreePlay: false, Rival: true),
         ForestYear,
         new("Tölgyes-fuvar",
             "Kis tölgyes birtok egyetlen feladattal: juttasd el az első tölgyrakományt a fűrésztelepre.",

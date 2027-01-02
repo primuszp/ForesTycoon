@@ -60,7 +60,9 @@ namespace ForesTycoon.Ecology
             IndividualTrees.RemoveLiving(patch, index);
             MarkResourceArea(tile);
         }
-        internal IEnumerable<int> CompleteRuleEditsWork(double year) => RefreshChangedResourceRatesWork(year, currentConditions: true);
+        // An event rule can end while the forest day is suspended inside the same refresh: that one goes on and covers its tiles.
+        private bool refreshingResources;
+        internal IEnumerable<int> CompleteRuleEditsWork(double year) => refreshingResources ? [] : RefreshChangedResourceRatesWork(year, currentConditions: true);
         internal void NotifyCompetitionRuleEdit(int tile)
         {
             if (IndividualTrees.TryGet(tile, out var patch)) patch.Revision++;
@@ -227,18 +229,21 @@ namespace ForesTycoon.Ecology
         private IEnumerable<int> RefreshChangedResourceRatesWork(double year, bool currentConditions)
         {
             if (changedResourceTiles.Count == 0) yield break;
-            ulong before = Revision;
-            foreach (int unit in competition.SnapshotAffectedWork(habitat, IndividualTrees, year, changedResourceTiles)) yield return unit;
-            foreach (int id in changedResourceTiles)
-                if (IndividualTrees.TryGet(id, out var patch))
-                {
-                    foreach (int work in UpdateIndividualRatesWork(id, patch, year, currentConditions: currentConditions)) yield return work;
-                    stands[id] = IndividualStand(id, year);
-                }
-            foreach (int unit in RecalculateStatisticsWork()) yield return unit;
-            Revision++;
-            foreach (int unit in monthlyPreparation.InvalidateLocalWork(habitat, before, Revision, (month + 1) / 12.0, changedResourceTiles)) yield return unit;
-            changedResourceTiles.Clear(); changedResourceSources.Clear();
+            refreshingResources = true;
+            try {
+                ulong before = Revision;
+                foreach (int unit in competition.SnapshotAffectedWork(habitat, IndividualTrees, year, changedResourceTiles)) yield return unit;
+                foreach (int id in changedResourceTiles)
+                    if (IndividualTrees.TryGet(id, out var patch))
+                    {
+                        foreach (int work in UpdateIndividualRatesWork(id, patch, year, currentConditions: currentConditions)) yield return work;
+                        stands[id] = IndividualStand(id, year);
+                    }
+                foreach (int unit in RecalculateStatisticsWork()) yield return unit;
+                Revision++;
+                foreach (int unit in monthlyPreparation.InvalidateLocalWork(habitat, before, Revision, (month + 1) / 12.0, changedResourceTiles)) yield return unit;
+                changedResourceTiles.Clear(); changedResourceSources.Clear();
+            } finally { refreshingResources = false; }
         }
         private IEnumerable<int> StepIndividualMonthWork()
         {

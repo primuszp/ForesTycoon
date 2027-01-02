@@ -132,6 +132,21 @@ public sealed class LandTests
         Assert.True(l.OwnLand(At(9, 4)), l.Status);
     }
 
+    [Theory] [InlineData(nameof(RivalLevel.Beginner), 1)] [InlineData(nameof(RivalLevel.Skilled), 2)] [InlineData(nameof(RivalLevel.Hard), 3)]
+    public void HowMuchLandARichForesterBuysDependsOnItsLevel(string name, int parcels)
+    {
+        using var world = Estate(out var l);
+        world.QueuePlaceDepot(At(2, 5)); world.QueueSkidTrailPath(At(5, 4), At(7, 4), false);
+        world.ExecutePendingCommands();
+        l.Income += 90000;
+        var level = Enum.Parse<RivalLevel>(name);
+        var forester = new ComputerForester(world) { Level = level };
+        int Owned() => l.Land.Owners.Count(o => o == 0);
+        double end = world.Forest.ForestYear + .5;
+        while (world.Forest.ForestYear < end && Owned() < parcels + (level == RivalLevel.Hard ? 0 : 1)) { world.Update(1d / 30); forester.Update(); }
+        Assert.InRange(Owned(), parcels, level == RivalLevel.Hard ? 16 : parcels);
+    }
+
     [Fact]
     public void LandSurvivesASaveAndAnOldOneHasNone()
     {

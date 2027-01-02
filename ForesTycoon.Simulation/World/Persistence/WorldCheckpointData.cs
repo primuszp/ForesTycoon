@@ -164,11 +164,17 @@ namespace ForesTycoon
         // The estates beside the player's, whose own accounts stay where they have always been. Null without a rival.
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] EstateCheckpoint[] Estates = null,
         // The owner of every parcel of land. Null where all of it is the player's.
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int[] Land = null);
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int[] Land = null,
+        // What the player's estate was worth at every year close of a contest. Null without a rival.
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double[] Worth = null);
     internal sealed record EstateCheckpoint(string Name, double Income, double RunningCosts, double Expenses, double Delivered, string Status, CareerCheckpoint Career,
         // Null for an estate nobody runs.
-        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] RivalCheckpoint Forester = null);
-    internal sealed record RivalCheckpoint(int Month, int[] CutOff, int[] Cut, int[] Mended, int[] LostPiles, ForesTycoon.Rules.ForestIndustry[] NoPlace, bool NoParking, bool OutOfWood);
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] RivalCheckpoint Forester = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double[] Worth = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Warned = false,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Dissolved = false);
+    internal sealed record RivalCheckpoint(int Month, int[] CutOff, int[] Cut, int[] Mended, int[] LostPiles, ForesTycoon.Rules.ForestIndustry[] NoPlace, bool NoParking, bool OutOfWood,
+        RivalLevel Level = RivalLevel.Skilled, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool BoughtLand = false);
     internal sealed record ForesterJobCheckpoint(int Id, ForesterJobKind Kind, int Compartment, int OfficeId, int Tile, int Work, int Option,
         string Payload, double QueuedYear, string Problem, ulong BlockedAt = ulong.MaxValue);
     internal sealed record ForesterCheckpoint(int Id, ForesterPhase Phase, int Tile, int[] Path, int PathIndex, double Progress, double WorkLeft,

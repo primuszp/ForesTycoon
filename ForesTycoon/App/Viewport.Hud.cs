@@ -65,7 +65,7 @@ namespace ForesTycoon
             TrackForestryResult();
             TrackPlacement();
             TrackCrewOrder();
-            TrackSeason();
+            TrackSeason(); TrackRival();
             TrackMissions(); TrackWater(); TrackIssues(); TrackStalls();
             DrawStatusBar();
             DrawTimeControl();
@@ -108,6 +108,7 @@ namespace ForesTycoon
             DrawParcelStemWindow();
             DrawCompartmentRegister();
             DrawLandWindow();
+            DrawRankingWindow();
             DrawGraphicsWindow();
             if (showTerrainStudy)
             {
@@ -1475,6 +1476,7 @@ namespace ForesTycoon
             HudTheme.KeyValue("I", "infó: a kurzor alatti csempe adatai");
             HudTheme.KeyValue("P", "erdőrészletek a terepen: be / ki");
             if (world.Logistics?.Land != null) HudTheme.KeyValue("N", "birtokok: kié a föld, mennyiért vehető meg");
+            if (world.Contest) HudTheme.KeyValue("L", "rangsor: hogy állsz a másik erdészettel");
             HudTheme.KeyValue("Space", "szünet");
             HudTheme.KeyValue("V / F / K / M / G", "járművek / erdészet / környezet / erdőgazdálkodás / grafika");
             HudTheme.KeyValue("F12", "fejlesztői eszközök");
@@ -1518,6 +1520,7 @@ namespace ForesTycoon
                 case GameShortcut.Environment: showEnvironment = !showEnvironment; return true;
                 case GameShortcut.Management: showManagement = !showManagement; return true;
                 case GameShortcut.Land: showLand = !showLand && world.Logistics?.Land != null; return true;
+                case GameShortcut.Ranking: showRanking = !showRanking && world.Contest; return true;
                 case GameShortcut.Graphics: showGraphics = !showGraphics; return true;
                 case GameShortcut.Developer: showDeveloper = !showDeveloper; return true;
                 case GameShortcut.Help: showHelp = !showHelp; return true;

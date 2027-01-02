@@ -8,7 +8,13 @@ internal enum YearOutcome { Fine, Warned, Bankrupt }
 /// <summary>What the yearly review shows: the closed year's figures and what they mean for the estate.</summary>
 internal sealed record YearReview(long Year, double Income, double Spent, double Balance, double Delivered, double PlantedHectares,
     double? StockChange, int GoalsReached, int Goals, YearOutcome Outcome, bool Completed, string Verdict, double CreditLimit,
-    double OpeningDensity = 0, double HaulProfit = 0, double ExtractionMetres = 0);
+    double OpeningDensity = 0, double HaulProfit = 0, double ExtractionMetres = 0)
+{
+    /// <summary>What both estates of a contest are worth.</summary>
+    internal string Standings { get; init; }
+    /// <summary>Set when this year close decided the contest.</summary>
+    internal bool? Won { get; init; }
+}
 
 /// <summary>The stakes of an estate, decided at each year close. The simulation knows nothing of them.</summary>
 internal static class EstateStakes

@@ -1758,6 +1758,64 @@
               "y": 30
             }
           ]
+        },
+        {
+          "id": "default.gameplay.industry.demand",
+          "name": "K\u00F6z\u00F6s faanyagpiac: \u00E9vi 30 m\u00B3 teljes \u00E1ron",
+          "hook": "industry.demand",
+          "kind": "gameplay",
+          "objectId": null,
+          "output": "d3",
+          "nodes": [
+            {
+              "id": "d0",
+              "name": "industry.power",
+              "operation": "Input",
+              "value": 0,
+              "key": "industry.power",
+              "a": "",
+              "b": "",
+              "c": "",
+              "x": 30,
+              "y": 30
+            },
+            {
+              "id": "d1",
+              "name": "h\u0151er\u0151m\u0171 \u00E9ves kereslete",
+              "operation": "Constant",
+              "value": 640,
+              "key": "",
+              "a": "",
+              "b": "",
+              "c": "",
+              "x": 30,
+              "y": 150
+            },
+            {
+              "id": "d2",
+              "name": "f\u0171r\u00E9sz\u00FCzem \u00E9ves kereslete",
+              "operation": "Constant",
+              "value": 30,
+              "key": "",
+              "a": "",
+              "b": "",
+              "c": "",
+              "x": 30,
+              "y": 270
+            },
+            {
+              "id": "d3",
+              "name": "kereslet",
+              "operation": "Select",
+              "value": 0,
+              "key": "",
+              "a": "d0",
+              "b": "d1",
+              "c": "d2",
+              "x": 280,
+              "y": 30
+            }
+          ]
         }
       ],
       "$remove": [

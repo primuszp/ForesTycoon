@@ -518,7 +518,13 @@ public sealed class SkidderCrewTests
         Assert.True(Send(s, Stand[4]), s.Logistics.Status);
         Assert.True(RunUntil(s, 1200, () => s.Crew.Phase == SkidderPhase.Winch && s.Skidder.Cargo > 0), Where(s));
         Assert.True(Send(s, Tile(18, 11)), s.Logistics.Status);
-        Assert.True(RunUntil(s, 1500, () => s.Skidder.Site == s.Logistics.SiteAt(Tile(18, 11))), Where(s));
+        // Its new trail and landing fell trees: while a forest day still walks the tree lists, it waits.
+        bool day = true;
+        s.Forest.StructureHeld = () => day && s.Crew.Next >= 0 && s.Crew.Phase == SkidderPhase.Finished;
+        Assert.False(RunUntil(s, 1500, () => s.Skidder.Site == s.Logistics.SiteAt(Tile(18, 11))), Where(s));
+        Assert.Equal(SkidderPhase.Finished, s.Crew.Phase);
+        day = false;
+        Assert.True(RunUntil(s, 5, () => s.Skidder.Site == s.Logistics.SiteAt(Tile(18, 11))), Where(s));
         Assert.True(s.Logistics.Stacks.Sum(x => x.Volume) > 1);
         Assert.Equal(0, s.Skidder.Cargo);
     }

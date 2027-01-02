@@ -67,8 +67,14 @@ internal sealed partial class RigPathFollower
         if (gear != move.Direction) { gear = move.Direction; Stop(); return 0; }
         if (!Rig.Advance(move.Direction, move.Angle, seconds)) { Stop(); return 0; }
         AppliedSpeed = 1;
-        if (finish) { Stop(); BlockedReason = null; gear = 1; }
+        if (finish) Rejoined();
         return seconds;
+    }
+    private void Rejoined() { Stop(); BlockedReason = null; gear = 1; }
+
+    internal void SettleOnLane(PlanPoint place, double yaw, double dt)
+    {
+        if (Rig.SettleInLine(place, yaw, .5 * dt, .2 * dt)) Rejoined();
     }
 }
 
@@ -88,6 +94,14 @@ sealed partial class Vehicle
             candidate => InCorridor(map, candidate), result)) yield return unit;
         Correction = result.Value;
         if (Correction == null) failedOn = map.NavigationVersion;
+    }
+
+    // shortcut: with no way back onto the road by steering it is moved there bodily, slowly; replace it when a driver can go back to where he turned off.
+    internal void SettleOnLane(double dt)
+    {
+        var origin = GuidePoint(RoutePosition);
+        var tangent = GuidePoint(RoutePosition + .01) - origin;
+        SteeringDriver.SettleOnLane(origin, Math.Atan2(tangent.Y, tangent.X), dt);
     }
 
     private bool InCorridor(TerrainMap map, VehicleKinematics candidate)

@@ -20,6 +20,11 @@ internal sealed class Estate(int number, string name)
     internal CareerProgress Career;
     internal string Status = "";
     internal string TrailRefusal;
+    /// <summary>What it was worth at the end of every year, thousand forints; the first entry belongs to year 1.</summary>
+    internal readonly List<double> Worth = [];
+    /// <summary>At the credit line at the last year close: once more, and a rival is dissolved.</summary>
+    internal bool Warned;
+    internal bool Dissolved;
     /// <summary>Runs this estate, when it is a rival's.</summary>
     internal ComputerForester Forester;
 }

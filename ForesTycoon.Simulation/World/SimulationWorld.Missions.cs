@@ -50,6 +50,7 @@ partial class SimulationWorld
         if (year == estateYear.Year) return;
         var opened = new EstateYear(year, 0, 0, DeliveredTimber, Income, Balance);
         YearClosing = estateYear.Year == year - 1 ? (estateYear, opened) : null;
+        if (YearClosing != null) CloseContestYear(estateYear.Year);
         estateYear = opened;
         if (Logistics != null) foreach (var mill in Logistics.Mills) mill.YearReceived = 0;
         Logistics?.CloseHaulYear();

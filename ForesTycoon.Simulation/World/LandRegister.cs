@@ -55,12 +55,17 @@ partial class SimulationWorld
     /// <summary>What the wood standing on the parcel is worth as raw logs, thousand forints.</summary>
     internal double LandPrice(int parcel)
     {
-        double value = 0;
-        foreach (int tile in Logistics.Land.Tiles(parcel)) {
-            if (!forest.TryGetPresentedPatch(tile, out var patch)) continue;
-            for (int i = 0; i < patch.Count; i++) value += ForestTree.Volume(patch.Trees[i].At(forest.ForestYear)) * ForestryLogistics.TimberPrice(patch.Trees[i].Species);
-        }
+        double value = Logistics.Land.Tiles(parcel).Sum(WoodValue);
         return Math.Max(LeastLandPrice, Math.Round(value / 10) * 10);
+    }
+
+    /// <summary>The wood standing on the tile as raw logs, thousand forints.</summary>
+    internal double WoodValue(int tile)
+    {
+        double value = 0;
+        if (forest.TryGetPresentedPatch(tile, out var patch))
+            for (int i = 0; i < patch.Count; i++) value += ForestTree.Volume(patch.Trees[i].At(forest.ForestYear)) * ForestryLogistics.TimberPrice(patch.Trees[i].Species);
+        return value;
     }
 
     /// <summary>Why the acting estate cannot buy the parcel, or null.</summary>

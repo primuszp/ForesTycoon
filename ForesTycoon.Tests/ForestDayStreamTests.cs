@@ -99,6 +99,24 @@ public class ForestDayStreamTests
     }
 
     [Fact]
+    public void AnEventRuleThatEndsDuringTheRefreshOfTheForestDayLeavesItAlone()
+    {
+        using var world = World(1);
+        var forest = world.Forest; double year = forest.ForestYear;
+        int[] tiles = [.. forest.IndividualTrees.Patches.Select(p => p.Key).Take(4)];
+        bool under = true;
+        for (int stop = 1; under; stop += 7) {   // suspended while it reads its tiles, its trees, and while it writes its rates
+            foreach (int id in tiles) forest.NotifyCompetitionRuleEdit(id);
+            using var day = forest.CompleteRuleEditsWork(year).GetEnumerator();
+            for (int i = 0; i < stop && under; i++) under = day.MoveNext();
+            SimulationWork.Complete(forest.CompleteRuleEditsWork(year));
+            while (under && day.MoveNext()) { }
+        }
+        forest.NotifyCompetitionRuleEdit(forest.IndividualTrees.Patches.First().Key);
+        Assert.NotEmpty(forest.CompleteRuleEditsWork(year));   // and the next one runs again
+    }
+
+    [Fact]
     public void EditorSnapshotAskedForDuringADayDoesNotHoldTheGameForever()
     {
         using var world = InFlight();

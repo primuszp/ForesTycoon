@@ -397,6 +397,29 @@ internal sealed class VehicleKinematics
         return there;
     }
 
+    /// <summary>Moves the whole rig towards a place, its trailers still on their hitches; true once all of it stands in line there.</summary>
+    internal bool SettleInLine(PlanPoint axle, double yaw, double maxStep, double maxTurn)
+    {
+        var way = axle - units[0].Axle;
+        bool there = way.Length <= maxStep + 1e-9;
+        var pose = (RigUnitPose[])units.Clone();
+        pose[0] = new(there ? axle : units[0].Axle + way * (maxStep / way.Length), Turned(units[0].Yaw));
+        for (int i = 0, first = pose.Length - Profile.Trailers.Length; i < Profile.Trailers.Length; i++) {
+            var t = Profile.Trailers[i]; var before = pose[first + i - 1];
+            double heading = Turned(units[first + i].Yaw);
+            pose[first + i] = new(before.Axle + PlanPoint.Forward(before.Yaw) * t.HitchX - PlanPoint.Forward(heading) * t.Length, heading);
+        }
+        Publish(pose); Steer = 0;
+        return there;
+
+        double Turned(double from)
+        {
+            double turn = Wrap(yaw - from);
+            if (Math.Abs(turn) > maxTurn + 1e-9) there = false;
+            return Wrap(from + Math.Clamp(turn, -maxTurn, maxTurn));
+        }
+    }
+
     // Resolve each contact in metres, then transfer weight between bogies and across
     // the track. Only the sprung frames move relative to the terrain, not the tyres.
     internal void UpdateSuspension(TerrainMap map, RigUnitPose before, double dt, double emptyMass, double mass,
