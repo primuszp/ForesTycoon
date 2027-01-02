@@ -22,7 +22,7 @@ partial class ForestryLogistics
 
     /// <summary>A marked felling no machine works for: the estate offers it a crew. Beside a working processor only a skidder that stands free,
     /// for a felling out of that one's reach; further processors are sent from the fleet list.</summary>
-    internal bool AwaitsCrew(HarvestSite site) => InSeason(site) && (WorkingProcessor is not { } busy || FreeSkidder != null && !site.Tiles.Any(t => TilesApart(busy.Target.Tile, t) <= CrewLandingReach)) && !Machines.Exists(m => m.Skidder && m.Site == site) && site.Tiles.Any(t => DesignatedTimber(t) > 0);
+    internal bool AwaitsCrew(HarvestSite site) => InSeason(site) && (WorkingProcessor is not { } busy || FreeSkidder != null && !site.Tiles.Any(t => TilesApart(busy.Target.Tile, t) <= CrewLandingReach)) && !Machines.Exists(m => m.Skidder && m.Site == site) && site.Tiles.Any(t => forest.AvailableTimber(t, site.MarkedTrees) > 0);
 
     /// <summary>The crew went out while every truck was busy, and one stands free now: the same order sends it.</summary>
     internal bool LandingAwaitsTruck => AwaitsTruck(!OwnSites.Any(AwaitsCrew));
@@ -42,7 +42,7 @@ partial class ForestryLogistics
     private ForestMachine FreeForwarder => FreeMachine(ForestMachineKind.Forwarder);
     /// <summary>The processor piles beside a trail, nothing clears the pile, and a forwarder stands free: the same order sends it.</summary>
     internal bool PileAwaitsForwarder => AwaitsForwarder(!OwnSites.Any(AwaitsCrew));
-    private bool AwaitsForwarder(bool left) => WaitingPile(left) != null && FreeForwarder != null;
+    internal bool AwaitsForwarder(bool left) => WaitingPile(left) != null && FreeForwarder != null;
     /// <summary>Wood lies somewhere and a vehicle for it stands free, whatever felling waits for a crew: an order without a tile sends it.</summary>
     internal bool WoodLeftBehind => AwaitsTruck(true) || AwaitsForwarder(true);
     private TimberStack WaitingPile(bool left) => Stacks.Where(s => left && Mine(s.Estate) && s.Volume >= WaitingLoad).OrderByDescending(s => s.Volume).Prepend(WorkingProcessor?.Target)
@@ -80,21 +80,28 @@ partial class ForestryLogistics
             Status = $"#{waitingLanding.Id} sarang · {carrier.Value}.";
             yield break;
         }
-        var site = OwnSiteAt(tile);
-        if (site == null && CompartmentAt(tile) is { } parcel) site = OwnSites.FirstOrDefault(s => s.CompartmentNumber == parcel.Number);
+        var site = OwnFellingFor(tile);
         if (site == null) { Status = "Itt nincs kijelölt kitermelés."; yield break; }
-        var processor = FreeMachine(ForestMachineKind.Harvester);
-        if (processor == null) {
-            var skidder = FreeSkidder;
-            if (skidder == null) { Status = "Nincs szabad processzor vagy vonszoló a gépudvaron: vegyél egyet a telephelyen, vagy várd meg, amíg a másik munka véget ér."; yield break; }
-            var away = new WorkResult<bool>();
-            foreach (int unit in AssignSkidderWork(skidder, site.Tiles[0], away)) yield return unit;
-            if (!away.Value) yield break;
-            var upper = StackAt(skidder.Destination);
-            foreach (int unit in SendCrewTruckWork(upper, carrier)) yield return unit;
-            Status = $"Brigád kiküldve · #{skidder.Id} vonszoló → {StackName(upper)} · {carrier.Value}.";
-            yield break;
-        }
+        var crew = FreeMachine(ForestMachineKind.Harvester) is { } processor ? SendProcessorCrewWork(processor, site)
+            : FreeSkidder is { } skidder ? SendSkidderCrewWork(skidder, site) : null;
+        if (crew == null) { Status = "Nincs szabad processzor vagy vonszoló a gépudvaron: vegyél egyet a telephelyen, vagy várd meg, amíg a másik munka véget ér."; yield break; }
+        foreach (int unit in crew) yield return unit;
+    }
+
+    private IEnumerable<int> SendSkidderCrewWork(ForestMachine skidder, HarvestSite site)
+    {
+        var carrier = new WorkResult<string>();
+        var away = new WorkResult<bool>();
+        foreach (int unit in AssignSkidderWork(skidder, site.Tiles[0], away)) yield return unit;
+        if (!away.Value) yield break;
+        var upper = StackAt(skidder.Destination);
+        foreach (int unit in SendCrewTruckWork(upper, carrier)) yield return unit;
+        Status = $"Brigád kiküldve · #{skidder.Id} vonszoló → {StackName(upper)} · {carrier.Value}.";
+    }
+
+    private IEnumerable<int> SendProcessorCrewWork(ForestMachine processor, HarvestSite site)
+    {
+        var carrier = new WorkResult<string>();
         int centre = site.Tiles[site.Tiles.Length / 2];
         double Distance(int other) => terrain.TryGetTileCenter(centre, out var a) && terrain.TryGetTileCenter(other, out var b) ? (b - a).Length : double.MaxValue;
         var stack = Stacks.Where(s => Mine(s.Estate) && Distance(s.Tile) <= CrewLandingReach * terrain.TileWidth).MinBy(s => Distance(s.Tile));

@@ -112,7 +112,7 @@ internal sealed partial class MapEditorView
                 GameIcons.Draw(draw, icon, TileCentre(tile) + new Vec2(cell * ((side - 1) * .5f - .82f)), cell * 1.64f, EditorStyle.U(1, 1, 1));
         }
         foreach (var mill in world.Logistics.Mills)
-            Building(mill.TileId, GameIcon.Sawmill, EditorStyle.Selection, (int)Math.Round(Math.Sqrt(mill.Footprint.Length)), mill.Front, mill.AcceptsWood && railwayStart >= 0);
+            Building(mill.TileId, GameIcon.Sawmill, EditorStyle.Selection, TerrainMap.PlotSide(mill.Footprint), mill.Front, mill.AcceptsWood && railwayStart >= 0);
         foreach (var depot in world.Logistics.Depots) Building(depot.TileId, GameIcon.Depot, EditorStyle.U(HudTheme.Info), depot.Hall == null ? Depot.Side : Depot.LotSide, depot.Front);
         foreach (var stack in world.Logistics.Stacks)
             if (stack.Siding != null) FootprintOutline(draw, stack.Tile, EditorStyle.U(Trail), 2, 1);

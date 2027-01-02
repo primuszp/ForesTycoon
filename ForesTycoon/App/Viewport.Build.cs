@@ -82,9 +82,8 @@ sealed partial class Viewport
             HudTheme.ButtonSkin(draw, "build-" + c.Name, min, min + size, 7, hover, c.Active, ImGui.IsItemActive());
             Portraits.Draw(draw, c.Picture, min + new NVec2(6, 4), new NVec2(size.X - 12, High - 48), open ? 1 : .38f);
             FittedText(draw, min + new NVec2(8, High - 42), size.X - 16, c.Active ? HudTheme.AmberAccent : open ? HudTheme.Parchment : HudTheme.Muted, c.Name);
-            var node = DevelopmentTree.Find(c.Node);
-            string below = open ? c.Price : world.StateOf(node) == DevelopmentState.Ready ? $"Megnyitható · {node.Fee:N0} eFt" : !world.Opened(node.Parent) ? $"Előbb: {ShortName(DevelopmentTree.Find(node.Parent))}" : DeedText(node, world.DeedValue(node));
-            FittedText(draw, min + new NVec2(8, High - 22), size.X - 16, open ? HudTheme.Muted : world.StateOf(node) == DevelopmentState.Ready ? HudTheme.AmberAccent : HudTheme.Muted, below, ImGui.GetFontSize() * .88f);
+            var (below, colour) = open ? (c.Price, HudTheme.Muted) : ClosedStatus(DevelopmentTree.Find(c.Node));
+            FittedText(draw, min + new NVec2(8, High - 22), size.X - 16, colour, below, ImGui.GetFontSize() * .88f);
             if (c.Active) activeToolName = c.Name;
             if (hover) HudTheme.Tooltip(c.Name, null, (open ? "" : world.Locked(c.Node) + "\n") + c.Price + "\n" + c.Tip);
             if (!clicked) continue;

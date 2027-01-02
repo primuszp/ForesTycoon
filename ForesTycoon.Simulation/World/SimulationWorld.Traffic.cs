@@ -21,7 +21,7 @@ internal sealed record RoadMaintenanceState(double Traffic, double Year,
 partial class SimulationWorld
 {
     private ref Dictionary<int, RoadMaintenanceState> roadMaintenance => ref state.RoadMaintenance;
-    internal int MaintainedRoadCount => roadMaintenance.Values.Count(r => r.Estate == Logistics.Acting.Number);
+    internal int MaintainedRoadCount => roadMaintenance.Values.Count(r => Logistics.Mine(r.Estate));
     internal bool IsMaintainedRoad(int tile) => roadMaintenance.ContainsKey(tile);
     internal event Action<int, double> RoadMaintained;
     internal event Action<int, double, double> TrailTraversed;
@@ -39,12 +39,10 @@ partial class SimulationWorld
         float damage = 1 - condition;
         if (!TerrainMap.NeedsRepair(condition, Tuning[Tune.MinimumServiceCondition]) || policy.Evaluate("road.maintain", damage, traffic, Environment.LiquidRainAt(tile)) < .5) return;
         double cost = RoadTileRepairCost(tile, damage);
-        int outside = Logistics.Acting.Number;
-        Logistics.Act(state.Estate);
-        bool paid = Fundable(cost);
-        if (paid) Expenses += cost;
-        Logistics.Act(outside);
-        if (!paid) return;
+        using (Logistics.As(state.Estate)) {
+            if (!Fundable(cost)) return;
+            Expenses += cost;
+        }
         map.SetRoadCondition(tile, 1);
         RoadMaintained?.Invoke(tile, cost);
     }

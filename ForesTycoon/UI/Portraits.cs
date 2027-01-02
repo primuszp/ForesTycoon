@@ -68,13 +68,10 @@ internal static class Portraits
         ForestIndustry.CoalMine => Portrait.CoalMine, ForestIndustry.PaperMill => Portrait.PaperFactory, ForestIndustry.KaolinPit => Portrait.KaolinQuarry,
         ForestIndustry.ChemicalWorks => Portrait.ChemicalWorks, ForestIndustry.PrintWorks => Portrait.PrintWorks, _ => Portrait.WaterSawmill }, GameIcon.Sawmill);
 
-    internal static (Portrait?, GameIcon) Of(DevelopmentNode node) => node.Id switch {
-        DevelopmentTree.Skidder => Of(FleetVehicleType.Skidder), DevelopmentTree.Processor => Of(FleetVehicleType.Processor), DevelopmentTree.Forwarder => Of(FleetVehicleType.Forwarder),
-        DevelopmentTree.OldTruck => Of(FleetVehicleType.OldTruck), DevelopmentTree.CraneRear => Of(FleetVehicleType.CraneRear), DevelopmentTree.CraneTruck => Of(FleetVehicleType.Truck),
-        DevelopmentTree.Semi => Of(FleetVehicleType.Semi), DevelopmentTree.Railway => Of(FleetVehicleType.Train), DevelopmentTree.Depot => (Portrait.Depot, GameIcon.Depot),
+    internal static (Portrait?, GameIcon) Of(DevelopmentNode node) => node.Vehicle is { } vehicle ? Of(vehicle) : node.Plant is { } plant ? Of(plant) : node.Id switch {
+        DevelopmentTree.Railway => Of(FleetVehicleType.Train), DevelopmentTree.Depot => (Portrait.Depot, GameIcon.Depot),
         DevelopmentTree.Yard => (null, GameIcon.Macadam), DevelopmentTree.Asphalt => (null, GameIcon.Road), DevelopmentTree.SecondDepot => Of(FleetVehicleType.FireTruck),
         DevelopmentTree.Planting => (null, GameIcon.Plant), DevelopmentTree.Lodge => (Portrait.ForestryLodge, GameIcon.Office), DevelopmentTree.Game => (Portrait.HighSeat, GameIcon.Deer),
-        DevelopmentTree.Market => Of(ForestIndustry.EstateSawmill), DevelopmentTree.Sawmill => Of(ForestIndustry.Sawmill), DevelopmentTree.TimberYard => Of(ForestIndustry.TimberMerchant),
-        DevelopmentTree.Power => Of(ForestIndustry.PowerPlant), DevelopmentTree.Paper => Of(ForestIndustry.PaperMill), DevelopmentTree.PaperChain => Of(ForestIndustry.PrintWorks),
+        DevelopmentTree.Market => Of(ForestIndustry.EstateSawmill), DevelopmentTree.PaperChain => Of(ForestIndustry.PrintWorks),
         _ => throw new ArgumentOutOfRangeException(nameof(node)) };
 }

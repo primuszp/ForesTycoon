@@ -27,35 +27,44 @@ partial class ForestryLogistics
 
     private static PlanPoint Metres(OpenTK.Mathematics.Vector3 at) => new PlanPoint(at.X, at.Y) * (1 / WorldScale.MetresToWorld);
 
-    /// <summary>Everything still to be brought out of a site.</summary>
-    internal IEnumerable<int> StandTimberWork(HarvestSite site, List<StandTimber> result)
+    /// <summary>Everything still to be brought out of a site, or only what a rope reaches from <paramref name="stand"/>.</summary>
+    internal IEnumerable<int> StandTimberWork(HarvestSite site, List<StandTimber> result, int stand = -1)
     {
+        // The network is surveyed only once there is wood to ask about.
         ForestAccess access = null;
-        if (Tuning[Tune.ForestWorkReach] > 0) {
-            access = new ForestAccess(terrain, this);
-            foreach (int unit in access.SurveyWork()) yield return unit;
-        }
         foreach (int id in site.Tiles) {
             yield return 1;
-            if (!forest.IndividualTrees.TryGet(id, out var patch) || access?.Serves(id) == false) continue;
-            var tile = terrain.Tiles[id];
-            if (patch.Logs != null) foreach (var log in patch.Logs) {
-                var (butt, tip, _) = terrain.GroundLogPlacement(tile, log);
-                result.Add(new(id, log.Tree.Id, Metres(butt), Metres(tip), log.Volume, false));
-            }
-            if (patch.UnattributedTimber > 0) result.Add(new(id, 0, Middle(id), Middle(id), patch.UnattributedTimber, false));
+            if (!forest.IndividualTrees.TryGet(id, out var patch)) continue;
+            int before = result.Count;
+            if (patch.Logs != null) foreach (var log in patch.Logs) result.Add(OnGround(id, log));
+            if (patch.UnattributedTimber > 0) result.Add(Loose(id, patch.UnattributedTimber));
             for (int i = 0; i < patch.Count; i++) {
                 var tree = patch.Trees[i];
                 if (site.MarkedTrees != null && !site.MarkedTrees.Contains(tree.Id) || !forest.CanFell(tree)) continue;
                 var at = TreeAt(id, tree);
                 result.Add(new(id, tree.Id, at, at, ForestTree.Volume(tree.At(forest.ForestYear)), true));
             }
+            if (stand >= 0) for (int i = result.Count - 1; i >= before; i--) if (!InRope(stand, result[i])) result.RemoveAt(i);
+            if (result.Count == before || Tuning[Tune.ForestWorkReach] <= 0) continue;
+            if (access == null) {
+                access = new ForestAccess(terrain, this);
+                foreach (int unit in access.SurveyWork()) yield return unit;
+            }
+            if (!access.Serves(id)) result.RemoveRange(before, result.Count - before);
         }
     }
 
-    private PlanPoint TreeAt(int tile, ForestTree tree)
+    private StandTimber OnGround(int tile, GroundTimber log)
     {
-        TerrainMap.SurfacePoint(terrain.Tiles[tile], tree.U, tree.V, out float x, out float y, out _);
+        var (butt, tip, _) = terrain.GroundLogPlacement(terrain.Tiles[tile], log);
+        return new(tile, log.Tree.Id, Metres(butt), Metres(tip), log.Volume, false);
+    }
+    private StandTimber Loose(int tile, float volume) => new(tile, 0, Middle(tile), Middle(tile), volume, false);
+
+    private PlanPoint TreeAt(int tile, ForestTree tree) => TreeAt(tile, tree.U, tree.V);
+    private PlanPoint TreeAt(int tile, float u, float v)
+    {
+        TerrainMap.SurfacePoint(terrain.Tiles[tile], u, v, out float x, out float y, out _);
         return new PlanPoint(x, y) * (1 / WorldScale.MetresToWorld);
     }
 
@@ -194,7 +203,7 @@ partial class ForestryLogistics
     /// <summary>Where a skidder sent to <paramref name="tile"/> would work and put its wood. It changes nothing.</summary>
     internal IEnumerable<int> PlanSkidderWork(ForestMachine machine, int tile, WorkResult<SkidderPlan> result)
     {
-        var site = OwnSiteAt(tile) ?? (CompartmentAt(tile) is { } parcel ? OwnSites.FirstOrDefault(s => s.CompartmentNumber == parcel.Number) : null);
+        var site = OwnFellingFor(tile);
         var timber = new List<StandTimber>();
         if (site != null) foreach (int unit in StandTimberWork(site, timber)) yield return unit;
         if (timber.Count == 0) { result.Value = new(site != null && Volume(site) > .001f ? "Ezt az erdőrészt innen még nem éri el az erdőművelés." : MarkFirst); yield break; }

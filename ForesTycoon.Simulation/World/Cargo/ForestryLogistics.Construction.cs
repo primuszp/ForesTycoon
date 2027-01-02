@@ -38,7 +38,7 @@ partial class ForestryLogistics
         if (stack == null) {
             if (terrain.IsNetworkTile(tile) || !terrain.CanCarrySkidTrail(tile) || forest.HasPhysicalObjects(tile))
                 throw new InvalidOperationException("Az építési faanyag saranghelye foglalt vagy nem járható.");
-            stack = new TimberStack { Id = nextStackId++, Tile = tile, Estate = Acting.Number }; Stacks.Add(stack); InvalidateOrderPreviews();
+            stack = NewStack(tile); InvalidateOrderPreviews();
         }
         double price = TimberPrice(item.Species);
         stack.Add(item.Volume, item.Volume * price, Classify(item.Diameter, item.Volume, price));

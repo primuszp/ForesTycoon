@@ -237,7 +237,7 @@ partial class SimulationWorld
             case WorldCommandKind.PlaceForestryOffice:
                 {
                     double price = Tuning[Tune.ForestryOfficePrice];
-                    if (!CanAfford(price)) { Logistics.Status = Economy.NoFunds; break; }
+                    if (!Fundable(price)) break;
                     var placed = new WorkResult<bool>();
                     foreach (int unit in Logistics.PlaceOfficeWork(record.A, placed, record.B)) yield return unit;
                     if (!placed.Value) break;
@@ -254,7 +254,7 @@ partial class SimulationWorld
                     if (office == null) { Logistics.Status = "Nincs ilyen erdészet."; break; }
                     if (!Logistics.CanHire(office)) { Logistics.Status = $"{office.Name}: a létszám betelt."; break; }
                     double price = Tuning[Tune.ForesterHirePrice];
-                    if (!CanAfford(price)) { Logistics.Status = Economy.NoFunds; break; }
+                    if (!Fundable(price)) break;
                     Expenses += price;
                     Logistics.AddForester(office);
                     Logistics.Status = $"{office.Name}: új erdész terepjáróval · {office.Foresters.Count} fő.";
@@ -278,7 +278,7 @@ partial class SimulationWorld
                     var kind = (ForestIndustry)record.B;
                     if (!Enum.IsDefined(kind) || kind == ForestIndustry.EstateSawmill) break;
                     double price = Logistics.PlantPrice(kind);
-                    if (!CanAfford(price)) { Logistics.Status = Economy.NoFunds; break; }
+                    if (!Fundable(price)) break;
                     var placed = new WorkResult<bool>();
                     foreach (int unit in Logistics.PlaceMillWork(record.A, placed, kind, front: record.C)) yield return unit;
                     if (!placed.Value) break;
@@ -329,7 +329,7 @@ partial class SimulationWorld
                 {
                     bool lot = record.Kind == WorldCommandKind.PlaceParking;
                     double cost = lot ? Tuning[Tune.ParkingPrice] : DepotPrice;
-                    if (cost > 0 && !CanAfford(cost)) { Logistics.Status = Economy.NoFunds; break; }
+                    if (cost > 0 && !Fundable(cost)) break;
                     var placedDepot = new WorkResult<bool>();
                     foreach (int unit in Logistics.PlaceDepotWork(record.A, placedDepot, lot, record.B)) yield return unit;
                     if (placedDepot.Value) Expenses += cost;
@@ -382,7 +382,7 @@ partial class SimulationWorld
                 foreach (int unit in map.MaintenancePathWork(record.A, record.B, route)) yield return unit;
                 foreach (int tile in route.Value.Path) {
                     if (record.Flag) roadMaintenance.TryAdd(tile, new(0, forest.ForestYear, Logistics.Acting.Number));
-                    else if (roadMaintenance.TryGetValue(tile, out var kept) && kept.Estate == Logistics.Acting.Number) roadMaintenance.Remove(tile);
+                    else if (roadMaintenance.TryGetValue(tile, out var kept) && Logistics.Mine(kept.Estate)) roadMaintenance.Remove(tile);
                     yield return 1;
                 }
                 Logistics.Status = route.Value.Path.Length == 0 ? "A két végpont között nincs összefüggő fuvarút."
@@ -676,7 +676,7 @@ partial class SimulationWorld
     {
         if (!site.Valid) yield break;
         if (Logistics.GameFixtureProblem(tile) is { } problem) { Logistics.Status = problem; yield break; }
-        if (!CanAfford(site.Kind.Price())) { Logistics.Status = Economy.NoFunds; yield break; }
+        if (!Fundable(site.Kind.Price())) yield break;
         foreach (int unit in forest.ClearTerrainTilesWork([tile])) yield return unit; // stumps and dead wood
         Logistics.PlaceGameFixture(tile, site);
         Expenses += site.Kind.Price();
@@ -689,7 +689,7 @@ partial class SimulationWorld
         if (Logistics.FindSiding(tile) is not { } plan) { Logistics.Status = NoSiding; yield break; }
         if (Logistics.StackAt(tile) is { } old && Logistics.StackInUse(old) is { } busy) { Logistics.Status = busy + " Előbb hívd haza."; yield break; }
         double price = RoadNetworkPlan.StrokeCost(this, plan.Tiles.Length, plan.Paving);
-        if (!CanAfford(price)) { Logistics.Status = Economy.NoFunds; yield break; }
+        if (!Fundable(price)) yield break;
         // As with a road, the trees in its way go; their wood stays on the landing.
         var cleared = new WorkResult<ForestClearance[]>();
         foreach (int unit in forest.ClearForConstructionWork([.. plan.Tiles, plan.Landing], cleared)) yield return unit;

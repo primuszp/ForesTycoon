@@ -86,7 +86,7 @@ namespace ForesTycoon.Map
         /// </summary>
         internal (int[] Tiles, int From, int To, int Side)? FindLane(int[] plot, Func<int, bool> free, int front = 0)
         {
-            int n = (int)Math.Round(Math.Sqrt(plot.Length)), size = nodeRows - 1, u0 = plot[0] / size, v0 = plot[0] % size;
+            int n = PlotSide(plot), size = nodeRows - 1, u0 = plot[0] / size, v0 = plot[0] % size;
             float level = tiles[plot[0]].W.zPos;
             (int[], int, int, int)? best = null;
             for (int side = 0; side < 4; side++) {
@@ -134,7 +134,7 @@ namespace ForesTycoon.Map
         /// <summary>Where the stretch along a side of the plot begins in its lane.</summary>
         internal int LaneStart(int[] plot, int[] lane, int side)
         {
-            int n = (int)Math.Round(Math.Sqrt(plot.Length)), size = nodeRows - 1;
+            int n = PlotSide(plot), size = nodeRows - 1;
             return Array.IndexOf(lane, side switch { 0 => plot[0] + n * size - 1, 1 => plot[^1] + size + 1, 2 => plot[0] - size + n, _ => plot[0] - size - 1 });
         }
 

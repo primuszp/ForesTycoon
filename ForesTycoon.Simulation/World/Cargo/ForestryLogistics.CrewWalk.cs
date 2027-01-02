@@ -53,6 +53,7 @@ partial class ForestryLogistics
         return true;
     }
 
+    /// <summary>From a point to the segment between two others.</summary>
     private static double Distance(PlanPoint p, PlanPoint a, PlanPoint b)
     {
         var line = b - a;

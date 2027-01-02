@@ -245,7 +245,7 @@ namespace ForesTycoon
             if (Logistics.StackAt(tile) is not { Loader: false } stack) return;
             double price = Logistics.LoaderPrice;
             if (!Logistics.IsRoadLanding(tile)) { Logistics.Status = "Rakodógép út menti rakodóra építhető."; return; }
-            if (!CanAfford(price)) { Logistics.Status = Economy.NoFunds; return; }
+            if (!Fundable(price)) return;
             stack.Loader = true;
             Expenses += price;
             Logistics.InvalidateOrderPreviews();
@@ -265,10 +265,7 @@ namespace ForesTycoon
                 return;
             }
             double price = Logistics.PurchasePrice(type);
-            if (!CanAfford(price)) {
-                Logistics.Status = Economy.NoFunds;
-                return;
-            }
+            if (!Fundable(price)) return;
             if (type == FleetVehicleType.FireTruck) disasters.AddTruck(hall);
             else Logistics.AddFleetVehicle(yard, type);
             Expenses += price;
@@ -300,7 +297,7 @@ namespace ForesTycoon
         {
             if (Logistics.MillAt(tile) is not { Works: { } works } || !works.Operational || works.Condition >= 1) return;
             double cost = Logistics.Gameplay.Evaluate("industry.renovationCost") * (1 - works.Condition);
-            if (!CanAfford(cost)) { Logistics.Status = Economy.NoFunds; return; }
+            if (!Fundable(cost)) return;
             Expenses += cost;
             works.WorkRemaining = Logistics.Gameplay.Evaluate("industry.buildSeconds") * (1 - works.Condition);
             if (works.WorkRemaining == 0) works.Condition = 1;
@@ -316,7 +313,7 @@ namespace ForesTycoon
             map.TryGetBuildingFootprint(PlantSite(tile, side), side, out var plot, out _) ? Logistics.NextPlantFront(plot, front) : front;
         public int NextFront(int tile, int side, int front) => map.TryGetBuildingFootprint(tile, side, out var area, out _) ? map.NextFront(area, front) : front;
         /// <summary>The first hall is free and brings the starting fleet.</summary>
-        internal double DepotPrice => !Logistics.Depots.Exists(d => d.Estate == Logistics.Acting.Number) ? 0 : Tuning[Tune.DepotPrice];
+        internal double DepotPrice => !Logistics.Depots.Exists(d => Logistics.Mine(d.Estate)) ? 0 : Tuning[Tune.DepotPrice];
         internal void QueueSendVehicle(int vehicleId, int tileId, int destination, bool truck) =>
             Enqueue(new SendVehicleCommand(vehicleId, tileId, destination, truck));
         public void QueueStackSite(int tileId, bool remove) => Enqueue(new StackSiteCommand(tileId, remove));

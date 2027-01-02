@@ -35,8 +35,8 @@ partial class SimulationWorld
     internal double DeedValue(DevelopmentNode node) => node.Deed switch {
         DevelopmentDeed.Delivered => DeliveredTimber,
         DevelopmentDeed.Planted => (Career?.PlantedTiles ?? 0) * TileArea / 10000,
-        DevelopmentDeed.Sawn => Logistics.Mills.Where(m => m.Kind == ForestIndustry.Sawmill && m.Estate == Logistics.Acting.Number).Sum(m => m.Shipped) + (Career?.Sawn ?? 0),
-        DevelopmentDeed.Paper => Logistics.Mills.Where(m => m.Kind == ForestIndustry.PaperMill && m.Estate == Logistics.Acting.Number).Sum(m => m.Shipped) + (Career?.Paper ?? 0),
+        DevelopmentDeed.Sawn => Logistics.Mills.Where(m => m.Kind == ForestIndustry.Sawmill && Logistics.Mine(m.Estate)).Sum(m => m.Shipped) + (Career?.Sawn ?? 0),
+        DevelopmentDeed.Paper => Logistics.Mills.Where(m => m.Kind == ForestIndustry.PaperMill && Logistics.Mine(m.Estate)).Sum(m => m.Shipped) + (Career?.Paper ?? 0),
         _ => 0 };
 
     /// <summary>Ready: only the fee is missing.</summary>
@@ -57,7 +57,7 @@ partial class SimulationWorld
             Logistics.Status = now == DevelopmentState.Open ? $"{node.Name}: már megnyitottad." : $"{node.Name}: a feltétele még nem teljesült.";
             return;
         }
-        if (!CanAfford(node.Fee)) { Logistics.Status = Economy.NoFunds; return; }
+        if (!Fundable(node.Fee)) return;
         Career.Open.Add(node.Id);
         Expenses += node.Fee;
         Logistics.Status = $"Megnyitva: {node.Name} · {node.Fee:N0} eFt.";
@@ -70,7 +70,7 @@ partial class SimulationWorld
         if (order.Kind == WorldCommandKind.PlaceSawmill) return "Üzemet csak saját beruházásként építhetsz: Épít · Üzemek.";
         return Locked(order.Kind switch {
             WorldCommandKind.BuyFleetVehicle => DevelopmentTree.For((FleetVehicleType)order.B),
-            WorldCommandKind.PlaceDepot => Logistics.Depots.Exists(d => d.Estate == Logistics.Acting.Number) ? DevelopmentTree.SecondDepot : null,
+            WorldCommandKind.PlaceDepot => Logistics.Depots.Exists(d => Logistics.Mine(d.Estate)) ? DevelopmentTree.SecondDepot : null,
             WorldCommandKind.PlaceParking or WorldCommandKind.BuildLandingSiding => DevelopmentTree.Yard,
             WorldCommandKind.PassingPlace => order.Flag ? null : DevelopmentTree.Yard,
             WorldCommandKind.RoadPath => order.Flag ? null : DevelopmentTree.For((RoadPaving)order.C),

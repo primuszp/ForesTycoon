@@ -42,7 +42,12 @@ internal readonly record struct RopedStem(ulong Id, PlanPoint Butt, PlanPoint Ti
 internal readonly record struct LandedStem(CutLog[] Pieces, PlanPoint Butt, PlanPoint Tip);
 
 /// <summary>What a picture shows of one of the people.</summary>
-internal readonly record struct CrewPose(CrewTask Task, PlanPoint At, double Yaw, double Time, ulong Stem, int Tile, int Round);
+internal readonly record struct CrewPose(CrewTask Task, PlanPoint At, double Yaw, double Time, ulong Stem, int Tile, int Round)
+{
+    /// <summary>Between the picture before and this one. The figure and the tree in its hands have to ask the same clock.</summary>
+    internal CrewPose Since(in CrewPose before, double amount) => this with {
+        At = before.At + (At - before.At) * amount, Time = before.Task == Task && before.Time <= Time ? before.Time + (Time - before.Time) * amount : Time };
+}
 
 /// <summary>What a picture shows of a crew: published whole at the end of a tick, never changed afterwards.</summary>
 /// <param name="OnRopes">Stems the choker has hooked that still lie where they fell.</param>

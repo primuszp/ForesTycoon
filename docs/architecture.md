@@ -128,6 +128,11 @@ Részletek: [tree-shape-system.md](tree-shape-system.md), [arbaro-parameter-sets
   birtokot a `ComputerForester` vezeti, az `EstateOrder` a játékoséval azonos parancsokat ad ki a nevében. A közös piac,
   a birtokérték, a csőd és a győztes szabályai a `Contest.cs` fájlban, a fejlődési fa a `Development.cs` fájlban van.
   A játék felületén a `Viewport.Land.cs`, `Viewport.Contest.cs` és `Viewport.Development.cs` csak olvassa ezeket.
+  Idegen vagyonra a `ForeignOrder`, idegen földre a `LandRefusal` utasít el parancsot. Új `WorldCommandKind` az egyik kapuba
+  vagy az `EveryOrderIsWeighedAgainstForeignProperty` teszt indokolt kivételei közé kerül.
+* **Új gép vagy üzem.** A `FleetVehicleType` mondja meg, minek vették a gépet (`ForestMachine.Type`, `FleetTruck.Type`); a
+  `ForestMachineKind` csak az alváza, ezért a vonszoló ott kihordó. A fejlődési fa eleme maga nevezi meg a járművet vagy az
+  üzemet, amelyet megnyit: az ár, a kép és a gomb ebből következik.
 * A parancsok végrehajtását a `SimulationWorld.ExecuteCommandWork` vezérli. A `WorldCommandQueue`
   tartja a sorrendet és a lépésenkénti munkakeretet. A közvetlen hívás ugyanezt a műveletet
   végzi el egyben, naplóbejegyzés nélkül. A mentésből a `WorldCommandFactory` állítja vissza a parancsot.

@@ -219,22 +219,21 @@ namespace ForesTycoon
                 if (Logistics != null && !placed.Value) foreach (int unit in Logistics.PlaceMillWork(tile, placed, scenario.IndustryKinds.GetValueOrDefault(tile), side: 2)) yield return unit;
                 if (!placed.Value) SceneProblems.Add($"{scenario.IndustryKinds.GetValueOrDefault(tile).Label()} #{tile}: {Logistics?.Status ?? "nincs logisztika."}");
             }
-            if (Logistics != null) Logistics.StartingFleet = scenario.Career?.Fleet.Select(Enum.Parse<FleetVehicleType>).ToArray();
-            foreach (int tile in scenario.Depots) foreach (int unit in PlaceDepot(tile)) yield return unit;
-            if (Logistics != null) Logistics.StartingFleet = null;
+            // The first hall that finds its place brings the machines the estate starts with.
+            var fleet = scenario.Career?.Fleet.Select(Enum.Parse<FleetVehicleType>).ToArray();
+            int halls = Logistics?.Depots.Count ?? 0;
+            foreach (int tile in scenario.Depots) foreach (int unit in PlaceDepot(tile, Logistics?.Depots.Count == halls ? fleet : null)) yield return unit;
             foreach (int tile in scenario.Career?.Landings ?? []) foreach (int unit in PlaceLanding(tile)) yield return unit;
             if (scenario.Career?.Rival is { } rival) {
                 Logistics.Act(FoundEstate(rival.Name, scenario.Career.Funds));
-                Logistics.StartingFleet = scenario.Career.Fleet.Select(Enum.Parse<FleetVehicleType>).ToArray();
-                foreach (int unit in PlaceDepot(rival.Depot)) yield return unit;
-                Logistics.StartingFleet = null;
+                foreach (int unit in PlaceDepot(rival.Depot, fleet)) yield return unit;
                 foreach (int unit in PlaceLanding(rival.Landing)) yield return unit;
                 Logistics.Acting.Forester = new(this, Logistics.Acting.Number);
                 Logistics.Act(0);
             }
-            IEnumerable<int> PlaceDepot(int tile) {
+            IEnumerable<int> PlaceDepot(int tile, FleetVehicleType[] brings) {
                 var placed = new WorkResult<bool>();
-                if (Logistics != null) foreach (int unit in Logistics.PlaceDepotWork(tile, placed, front: scenario.BuildingFronts?.GetValueOrDefault(tile) ?? 0)) yield return unit;
+                if (Logistics != null) foreach (int unit in Logistics.PlaceDepotWork(tile, placed, front: scenario.BuildingFronts?.GetValueOrDefault(tile) ?? 0, fleet: brings)) yield return unit;
                 if (!placed.Value) SceneProblems.Add($"Telephely #{tile}: {Logistics?.Status ?? "nincs logisztika."}");
             }
             IEnumerable<int> PlaceLanding(int tile) {

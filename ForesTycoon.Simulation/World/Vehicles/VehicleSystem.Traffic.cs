@@ -210,7 +210,7 @@ sealed partial class VehicleSystem
                     double gap = a.Distance - b.Distance;
                     // Approaching from a different branch: reserve the merge without following a side-road truck.
                     if (merge) {
-                        Limit(a.Truck, Math.Max(a.Distance - a.StopAt(a.Corner || b.Corner), gap - Spacing), "Elsőbbséget ad", tile, b.Truck);
+                        Limit(a.Truck, Math.Max(a.Distance - a.StopAt(a.Corner || b.Corner), gap - Spacing), GivesWay, tile, b.Truck);
                         continue;
                     }
                     if (b.Truck.Broken && TryPassing(a.Truck, b.Truck, gap)) continue;
@@ -256,7 +256,7 @@ sealed partial class VehicleSystem
                     bool first = bend ? Ahead(b with { Distance = b.Distance - b.BendDepth },
                         a with { Distance = a.Distance - a.BendDepth }) : CrossesFirst(b, a);
                     if (b.Distance < b.StopAt(bend) - .01 || !blocked && ExitFree(b) && first) {
-                        Limit(a.Truck, a.Distance - a.StopAt(bend), bend ? "Kitér a kanyarban" : "Elsőbbséget ad", tile, b.Truck);
+                        Limit(a.Truck, a.Distance - a.StopAt(bend), bend ? GivesWayInBend : GivesWay, tile, b.Truck);
                         break;
                     }
                 }

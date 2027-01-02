@@ -86,13 +86,10 @@ internal sealed class ComputerForester(SimulationWorld world, int estate = 0)
     internal bool Continue()
     {
         if (look == null && (world.SimulationTick % LookTicks != 0 || !Depots.Any()) || world.HasQueuedOrRunningCommands) return false;
-        int before = L.Acting.Number;
-        L.Act(estate);   // it reads its own money and its orders go out in its own name
-        try {
-            look ??= Look().GetEnumerator();
-            if (!look.MoveNext()) look = null;
-            return world.HasQueuedOrRunningCommands;
-        } finally { L.Act(before); }
+        using var own = L.As(estate);   // it reads its own money and its orders go out in its own name
+        look ??= Look().GetEnumerator();
+        if (!look.MoveNext()) look = null;
+        return world.HasQueuedOrRunningCommands;
     }
 
     private IEnumerable<int> Look()
@@ -337,7 +334,7 @@ internal sealed class ComputerForester(SimulationWorld world, int estate = 0)
         int lots = L.Lots(depot);
         foreach (int tile in Enumerable.Range(0, world.Map.Tiles.Count).Where(t => L.OwnLand(t) && Math.Abs(t / Rows - depot.TileId / Rows) <= 4 && Math.Abs(t % Rows - depot.TileId % Rows) <= 4)) {
             world.QueuePlaceParking(tile); yield return 1;
-            if (L.Lots(depot) == lots && L.Status.Contains("buldózer")) {
+            if (L.Lots(depot) == lots && L.Status == ForestryLogistics.DepotNeedsClearing) {
                 world.QueueBulldoze(tile, tile + Rows + 1, BulldozeFilter.Trees); yield return 1;
                 world.QueuePlaceParking(tile); yield return 1;
             }

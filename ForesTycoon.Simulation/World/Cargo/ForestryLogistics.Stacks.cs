@@ -137,12 +137,19 @@ namespace ForesTycoon
             return terrain.CanCarrySkidTrail(tile) && (railAccess || terrain.HasNetworkDock(tile));
         }
 
+        private TimberStack NewStack(int tile)
+        {
+            var stack = new TimberStack { Id = nextStackId++, Tile = tile, Estate = Acting.Number };
+            Stacks.Add(stack);
+            return stack;
+        }
+
         /// <summary>Marks a stack site (Sarang tool). The processor carries its logs to the nearest one.</summary>
         internal bool PlaceStack(int tile, bool railAccess = false)
         {
             if (StackAt(tile) != null) { Status = "Itt már van sarang."; return false; }
             if (!CanPlaceStack(tile, railAccess)) { Status = "A sarang nyom vagy út mellé, szabad talajra kerülhet."; return false; }
-            Stacks.Add(new TimberStack { Id = nextStackId++, Tile = tile, Estate = Acting.Number });
+            NewStack(tile);
             InvalidateOrderPreviews();
             Status = "Sarang helye kijelölve.";
             return true;
@@ -194,8 +201,7 @@ namespace ForesTycoon
         internal IEnumerable<int> BuildSidingWork(int tile, (int Landing, int[] Tiles, int From, int To, RoadPaving Paving) plan)
         {
             var stack = StackAt(tile);
-            if (stack == null) Stacks.Add(stack = new TimberStack { Id = nextStackId++, Estate = Acting.Number });
-            stack.Tile = plan.Landing;
+            if (stack == null) stack = NewStack(plan.Landing); else stack.Tile = plan.Landing;
             foreach (int unit in terrain.BuildLaneWork(plan.Tiles, plan.From, plan.To, plan.Paving)) yield return unit;
             stack.Siding = plan.Tiles;
             SetLane(stack);
@@ -238,7 +244,7 @@ namespace ForesTycoon
                     return earned;
                 }
             var stack = StackAt(tile);
-            if (stack == null) { stack = new TimberStack { Id = nextStackId++, Tile = tile, Estate = Acting.Number }; Stacks.Add(stack); InvalidateOrderPreviews(); }
+            if (stack == null) { stack = NewStack(tile); InvalidateOrderPreviews(); }
             stack.Add(volume, value, grades, piece);
             return 0;
         }

@@ -37,6 +37,13 @@ public sealed class DevelopmentTests
         }
         foreach (var type in Enum.GetValues<FleetVehicleType>()) Assert.NotNull(DevelopmentTree.Find(DevelopmentTree.For(type)));
         foreach (var kind in Enum.GetValues<ForestIndustry>()) Assert.NotNull(DevelopmentTree.Find(DevelopmentTree.For(kind)));
+        // One that opens a single vehicle or plant is found from either side.
+        foreach (var node in DevelopmentTree.Nodes) {
+            if (node.Vehicle is { } vehicle) Assert.Equal(node.Id, DevelopmentTree.For(vehicle));
+            if (node.Plant is { } plant) Assert.Equal(node.Id, DevelopmentTree.For(plant));
+        }
+        Assert.Equal((DevelopmentTree.SecondDepot, DevelopmentTree.Railway), (DevelopmentTree.For(FleetVehicleType.FireTruck), DevelopmentTree.For(FleetVehicleType.Train)));
+        Assert.Equal((DevelopmentTree.Power, DevelopmentTree.PaperChain, DevelopmentTree.Market), (DevelopmentTree.For(ForestIndustry.CoalMine), DevelopmentTree.For(ForestIndustry.PrintWorks), DevelopmentTree.For(ForestIndustry.EstateSawmill)));
         foreach (var paving in Enum.GetValues<RoadPaving>()) Assert.NotNull(DevelopmentTree.Find(DevelopmentTree.For(paving)));
     }
 

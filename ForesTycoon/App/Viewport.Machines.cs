@@ -129,10 +129,7 @@ sealed partial class Viewport
             ImGui.SetCursorScreenPos(min + new NVec2(card - button - 8, high - 38));
             ImGui.PushID((int)type);
             if (open && !full && funded) {
-                ImGui.PushStyleColor(ImGuiCol.Button, HudTheme.AmberAccent); ImGui.PushStyleColor(ImGuiCol.ButtonHovered, new NVec4(1, .85f, .56f, 1));
-                ImGui.PushStyleColor(ImGuiCol.ButtonActive, new NVec4(.88f, .64f, .25f, 1)); ImGui.PushStyleColor(ImGuiCol.Text, HudTheme.Panel);
-                if (ImGui.Button(label, new NVec2(button, 30))) world.QueuePurchase(hall.TileId, type);
-                ImGui.PopStyleColor(4);
+                if (HudTheme.PrimaryButton(label, new NVec2(button, 30), ImGui.GetStyle().FramePadding)) world.QueuePurchase(hall.TileId, type);
             } else {
                 ImGui.BeginDisabled(open);
                 if (ImGui.Button(label, new NVec2(button, 30))) OpenDevelopment(node);

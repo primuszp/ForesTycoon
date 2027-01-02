@@ -39,10 +39,7 @@ partial class ForestryLogistics
         if (man.Goal == null) {
             var (hooked, far) = TipFirst(crew, stem.Pieces[0].TreeId) ? (stem.Tip, stem.Butt) : (stem.Butt, stem.Tip);
             var along = far - hooked; double yaw = Math.Atan2(along.Y, along.X);
-            var at = hooked + PlanPoint.Forward(yaw) * .35;
-            double side = (man.At - at).Dot(PlanPoint.Left(yaw)) < 0 ? -1 : 1;
-            man.Goal = at + PlanPoint.Left(yaw) * (side * (.41 + stem.Pieces[0].Diameter * .5));
-            man.Angle = VehicleKinematics.Wrap(yaw - side * Math.PI / 2);
+            (man.Goal, man.Angle) = Kneel(man, hooked + PlanPoint.Forward(yaw) * .35, yaw, stem.Pieces[0].Diameter * .5);
         }
         man.Time += dt;
         if (!Walk(machine, man, man.Goal.Value, dt)) return false;
@@ -56,7 +53,7 @@ partial class ForestryLogistics
     /// <summary>Where the first stem still on the ropes comes to rest: behind the machine, beside the ones already let go.</summary>
     internal static LandedStem LaidDown(ForestMachine machine)
     {
-        var crew = machine.Crew; var rear = machine.Kinematics.Units[^1];
+        var crew = machine.Crew;
         var stems = Stems(machine.Pieces).ToArray();
         return LaidDown(machine, stems[0], crew.Landed.Count, crew.Landed.Count + stems.Length);
     }
@@ -81,7 +78,7 @@ partial class ForestryLogistics
         var from = there ? Fairlead(machine) : default;
         var hooked = new List<RopedStem>();
         for (int i = 0; i < crew.Hooked && i < crew.Choked.Count && there; i++)
-            if (Find(crew.Choked[i]) is { Id: > 0 } stem) hooked.Add(new(stem.Id, stem.At, stem.Tip, (stem.Tip - from).Length < (stem.At - from).Length, Lying(stem.Tile, stem.Id)?.Tree.Dimensions.Diameter ?? .4f));
+            if (Find(crew.Choked[i]) is { Id: > 0 } stem) hooked.Add(Rope(from, stem, Lying(stem.Tile, stem.Id)));
         LandedStem[] laying = [];
         if (crew.Phase == SkidderPhase.Unhook && machine.Pieces.Length > 0 && there) {
             var stems = Stems(machine.Pieces).ToArray();

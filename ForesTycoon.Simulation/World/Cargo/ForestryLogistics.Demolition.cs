@@ -64,7 +64,7 @@ internal sealed partial class ForestryLogistics
         {
             if (volume <= 0) return;
             var stack = preferred != null && Stacks.Contains(preferred) ? preferred : landing < 0 ? null : StackAt(landing);
-            if (stack == null && landing >= 0) Stacks.Add(stack = new TimberStack { Id = nextStackId++, Tile = landing, Estate = Acting.Number });
+            if (stack == null && landing >= 0) stack = NewStack(landing);
             stack?.Add(volume, value, grades);
         }
         foreach (var stack in stacks) Return(stack.Volume, stack.Value, stack.Grades, null);

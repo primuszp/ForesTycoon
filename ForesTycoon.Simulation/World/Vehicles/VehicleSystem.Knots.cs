@@ -3,7 +3,8 @@ namespace ForesTycoon;
 // Each rule of the road holds one truck for another. Together they can close a ring that none of them foresaw.
 internal sealed partial class VehicleSystem
 {
-    private const string GateWait = "A telephely kijáratára vár", ExitWait = "A kijárat foglalt", RoomWait = "Nincs hely a kereszteződés után";
+    private const string GateWait = "A telephely kijáratára vár", ExitWait = "A kijárat foglalt", RoomWait = "Nincs hely a kereszteződés után",
+        GivesWay = "Elsőbbséget ad", GivesWayInBend = "Kitér a kanyarban";
 
     /// <summary>Standing in line behind another: going on would mean driving through it, and would not open the ring.</summary>
     internal static bool InLine(string reason) => reason is FollowingReason or GateWait or ExitWait or RoomWait;
@@ -36,7 +37,7 @@ internal sealed partial class VehicleSystem
 
     private const int Everyone = -1;
     /// <summary>A hold that keeps junctions free, as opposed to one before something that stands in the way.</summary>
-    private static bool IsCourtesy(string reason) => reason is ExitWait or RoomWait or FreeWay or "Elsőbbséget ad" or "Kitér a kanyarban";
+    private static bool IsCourtesy(string reason) => reason is ExitWait or RoomWait or FreeWay or GivesWay or GivesWayInBend;
 
     private static bool SqueezesPast(Vehicle v, Vehicle other) => other != null && v.SqueezePast.Contains(other.Id) && Squeezes(v.RoutePosition, v.SqueezeUntil);
 }

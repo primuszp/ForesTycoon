@@ -117,7 +117,7 @@ namespace ForesTycoon.Rendering
             internal Shape(TerrainMap map, int[] cells, Plot plot, RoadPaving paving)
             {
                 this.map = map; this.cells = cells; this.plot = plot; this.paving = paving;
-                N = (int)Math.Round(Math.Sqrt(cells.Length)); Tile = map.TileWidth;
+                N = TerrainMap.PlotSide(cells); Tile = map.TileWidth;
                 var first = TileOf(cells[0]);
                 origin = new(first.W.xPos, first.W.yPos, first.W.zPos);
                 for (int side = 0; side < 4; side++)

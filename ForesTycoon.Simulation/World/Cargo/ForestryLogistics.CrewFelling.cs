@@ -150,14 +150,21 @@ partial class ForestryLogistics
         // Off the line to the machine by this much, whichever end looks that way.
         double Off(int i) { double turn = Math.Abs(VehicleKinematics.Wrap(i * Math.PI / 18 - homeward)); return Math.Min(turn, Math.PI - turn); }
         int[] order = [.. Enumerable.Range(0, 36).OrderBy(i => Math.Max(Off(i), Math.PI / 6)).ThenBy(i => i)];
+        var stump = target.At;
+        // Where a fall that way would come to lie: 0 clear, 1 over the trail, 2 over the road, -1 on somebody. It is looked at once.
+        var falls = new ((Vector3 Butt, Vector3 Tip, float Radius) Lies, int Over)?[36];
+        ((Vector3 Butt, Vector3 Tip, float Radius) Lies, int Over) Fall(int i)
+        {
+            double way = i * Math.PI / 18;
+            if (!FallIsSafe(stump, way, tree.Dimensions.Height)) return (default, -1);
+            var lies = terrain.GroundLogPlacement(tile, new GroundTimber(tree, ForestTree.Volume(tree.Dimensions), (float)way));
+            return (lies, LiesOnRoad(lies.Butt, lies.Tip) ? 2 : LiesOn(lies.Butt, lies.Tip, InTrailLane) ? 1 : 0);
+        }
         foreach (bool crowns in new[] { true, false }) {
             GatherTimber(machine, target.Id, standing: crowns, lying: !across, around: target.Tile);
             foreach (int limit in new[] { 0, 1, 2 }) foreach (int i in order) {
                 double way = i * Math.PI / 18;
-                if (!FallIsSafe(target.At, way, tree.Dimensions.Height)) continue;
-                var log = new GroundTimber(tree, ForestTree.Volume(tree.Dimensions), (float)way);
-                var lies = terrain.GroundLogPlacement(tile, log);
-                int over = LiesOnRoad(lies.Butt, lies.Tip) ? 2 : LiesOn(lies.Butt, lies.Tip, InTrailLane) ? 1 : 0;
+                var (lies, over) = falls[i] ??= Fall(i);
                 if (over != limit || !ClearFall(stem with { DirectionX = MathF.Cos((float)way), DirectionY = MathF.Sin((float)way) }, lies, ProcessorStem.FallSeconds, 0)) continue;
                 angle = VehicleKinematics.Wrap(way);
                 return true;

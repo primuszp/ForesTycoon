@@ -21,6 +21,8 @@ namespace ForesTycoon
         internal ForestMachineKind Kind;
         /// <summary>A cable skidder: its crew fells in a marked stand, and it winches whole stems in and drags them to the landing.</summary>
         internal bool Skidder;
+        /// <summary>What it was bought as. <see cref="Kind"/> tells the chassis only: a skidder drives like a forwarder.</summary>
+        internal FleetVehicleType Type => Skidder ? FleetVehicleType.Skidder : Kind == ForestMachineKind.Harvester ? FleetVehicleType.Processor : FleetVehicleType.Forwarder;
         private double HandlingPace => Skidder ? Tuning[Tune.SkidderHandling] : 1;
         internal string Name => Kind == ForestMachineKind.Harvester ? "Processzor" : Skidder ? "Vonszoló" : "Forwarder";
         /// <summary>Processor: the site it fells. Null while at (or on the way to) its depot.</summary>

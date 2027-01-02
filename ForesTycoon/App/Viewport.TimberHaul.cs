@@ -249,12 +249,12 @@ sealed partial class Viewport
             if (!order.Direct && haulOwner.StackAt(line.From) is { } stop && (order.StackId <= 0 || order.StackId == stop.Id) &&
                 (order.MillTile < 0 || order.MillTile == line.To))
                 Carrier(FleetVehicleType.Train, stop.Id, $"→ #{line.To} · {haulOwner.TrainCapacity(line):0} m³");
-        if (haulOwner.Trucks.Count == 0 && haulOwner.Railways.Count == 0 && !haulOwner.Machines.Exists(m => m is { Kind: ForestMachineKind.Forwarder, Skidder: false }))
+        if (haulOwner.Trucks.Count == 0 && haulOwner.Railways.Count == 0 && !haulOwner.Machines.Exists(m => m.Type == FleetVehicleType.Forwarder))
             ImGui.TextDisabled("A telephelyen vásárolhatsz szállítójárművet.");
         foreach (var t in haulOwner.Trucks)
             Carrier(FleetVehicleType.Truck,t.Id,t.Phase == TruckPhase.Parked ? "szabad" : "fuvarban",t.Name);
         foreach (var m in haulOwner.Machines)
-            if (!order.Direct && m is { Kind: ForestMachineKind.Forwarder, Skidder: false }) Carrier(FleetVehicleType.Forwarder,m.Id,m.Working ? "fuvarban" : "szabad");
+            if (!order.Direct && m.Type == FleetVehicleType.Forwarder) Carrier(FleetVehicleType.Forwarder,m.Id,m.Working ? "fuvarban" : "szabad");
         if (order.Carrier == FleetVehicleType.Truck && haulOwner.Trucks.Count > 1) {
             ImGui.SeparatorText("További rönkszállítók");
             foreach (var t in haulOwner.Trucks) {

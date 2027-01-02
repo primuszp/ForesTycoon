@@ -193,17 +193,24 @@ partial class ForestryLogistics
         if (Lying(stem.Tile, stem.Id) is { } log) radius = log.Tree.Dimensions.Diameter * .5;
         double yaw = Math.Atan2(along.Y, along.X);
         var at = near + along * (Math.Min(.35, length / 2) / length);
+        return Kneel(man, at, yaw, radius);
+    }
+
+    // Beside a stem that lies the way of yaw, facing it, on the side he comes from.
+    private static (PlanPoint At, double Yaw) Kneel(CrewMember man, PlanPoint at, double yaw, double radius)
+    {
         double side = (man.At - at).Dot(PlanPoint.Left(yaw)) < 0 ? -1 : 1;
         return (at + PlanPoint.Left(yaw) * (side * (.41 + radius)), VehicleKinematics.Wrap(yaw - side * Math.PI / 2));
     }
 
+    private static RopedStem Rope(PlanPoint from, in StandTimber stem, GroundTimber? log) =>
+        new(stem.Id, stem.At, stem.Tip, (stem.Tip - from).Length < (stem.At - from).Length, log?.Tree.Dimensions.Diameter ?? .4f);
+
     private StandTimber? Find(LyingStem stem)
     {
         if (stem.Id == 0) return forest.IndividualTrees.TryGet(stem.Tile, out var patch) && patch.UnattributedTimber > 0
-            ? new(stem.Tile, 0, Middle(stem.Tile), Middle(stem.Tile), patch.UnattributedTimber, false) : null;
-        if (Lying(stem.Tile, stem.Id) is not { } log) return null;
-        var (butt, tip, _) = terrain.GroundLogPlacement(terrain.Tiles[stem.Tile], log);
-        return new(stem.Tile, stem.Id, Metres(butt), Metres(tip), log.Volume, false);
+            ? Loose(stem.Tile, patch.UnattributedTimber) : null;
+        return Lying(stem.Tile, stem.Id) is { } log ? OnGround(stem.Tile, log) : null;
     }
 
     private IEnumerable<int> ChokeWork(ForestMachine machine, double dt, double hands)
@@ -267,8 +274,8 @@ partial class ForestryLogistics
         // The last load of the stand takes the people along.
         if (crew.NoTree && crew.Faller is { Stem: 0, Task: CrewTask.Idle or CrewTask.Walk or CrewTask.Aboard }) {
             var timber = new List<StandTimber>();
-            foreach (int unit in StandTimberWork(machine.Site, timber)) yield return unit;
-            if (!timber.Exists(t => InRope(crew.Stand, t)) && !AllAboard(machine, dt)) yield break;
+            foreach (int unit in StandTimberWork(machine.Site, timber, crew.Stand)) yield return unit;
+            if (timber.Count == 0 && !AllAboard(machine, dt)) yield break;
         }
         // The landing takes one load at a time.
         if (crew.Landed.Count == 0) crew.Phase = SkidderPhase.ToLanding;
@@ -288,8 +295,7 @@ partial class ForestryLogistics
         machine.Cargo += taken.Value; machine.CargoValue += taken.Value * price; machine.Grades += grades;
         if (log is { } whole) CutLog.Feed(ref machine.Pieces, whole, grades);
         if (FollowedTreeId != 0 && stem.Id == FollowedTreeId) machine.FollowedTreeInLoad = stem.Id;
-        var from = Fairlead(machine);
-        crew.Roped.Add(new(stem.Id, stem.At, stem.Tip, (stem.Tip - from).Length < (stem.At - from).Length, log?.Tree.Dimensions.Diameter ?? .4f));
+        crew.Roped.Add(Rope(Fairlead(machine), stem, log));
         crew.Choked.RemoveAt(0);
     }
 

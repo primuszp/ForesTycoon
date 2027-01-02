@@ -126,8 +126,7 @@ internal sealed partial class ForestryLogistics
                 if (!forest.IndividualTrees.TryGet(id, out var patch)) continue;
                 for (int i = 0; i < patch.Count; i++) {
                     var tree = patch.Trees[i];
-                    TerrainMap.SurfacePoint(terrain.Tiles[id], tree.U, tree.V, out float tx, out float ty, out _);
-                    stems.Add((new PlanPoint(tx, ty) * (1 / WorldScale.MetresToWorld), tree.At(forest.ForestYear).Diameter * .5));
+                    stems.Add((TreeAt(id, tree.U, tree.V), tree.At(forest.ForestYear).Diameter * .5));
                 }
             }
     }
@@ -156,8 +155,7 @@ internal sealed partial class ForestryLogistics
     internal bool InTrailLane(int tile, float u, float v)
     {
         var centre = MachineGuide.Tile(terrain, tile);
-        TerrainMap.SurfacePoint(terrain.Tiles[tile], u, v, out float x, out float y, out _);
-        var stem = new PlanPoint(x, y) * (1 / WorldScale.MetresToWorld);
+        var stem = TreeAt(tile, u, v);
         Span<int> next = stackalloc int[4];
         Span<PlanPoint> ends = stackalloc PlanPoint[4];
         int count = terrain.GetTileNeighbours(tile, next), arms = 0;
@@ -174,12 +172,5 @@ internal sealed partial class ForestryLogistics
                 if (Distance(stem, ends[i], ends[j]) < half) return true;
         }
         return false;
-
-        static double Distance(PlanPoint p, PlanPoint a, PlanPoint b)
-        {
-            var way = b - a;
-            double t = Math.Clamp((p - a).Dot(way) / way.Dot(way), 0, 1);
-            return (p - (a + way * t)).Length;
-        }
     }
 }

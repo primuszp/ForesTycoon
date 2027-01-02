@@ -8,7 +8,7 @@ using OpenTK.Mathematics;
 
 namespace ForesTycoon;
 
-/// <summary>What stands at the goods stand of a receiving lane: the pit under a tipper, the filling arm of a tanker, and the forklift or loader that serves the lorry there.</summary>
+/// <summary>What stands at a receiving lane: the weighbridge, and at its goods stand the pit under a tipper, the filling arm of a tanker, and the forklift or loader that serves the lorry there.</summary>
 internal sealed class StandMachines : IDisposable
 {
     /// <summary>Metres in the stand's frame: X the way the lorry drives, the plant at -Y. One that drives turns to the lorry and comes from Y to Side.</summary>
@@ -35,6 +35,7 @@ internal sealed class StandMachines : IDisposable
 
     internal void Draw(Terrain terrain, ForestryLogistics logistics, GraphicsSettings settings)
     {
+        DrawWeighbridges(terrain, logistics, settings);
         served.Clear();
         if (logistics.Vehicles != null) foreach (var v in logistics.Vehicles.Vehicles)
             if (v.Freight != null && v.LocalCargo) served[v.TransportState == VehicleTransportState.Loading ? v.Route[0] : v.Route[^1]] = v;
@@ -50,6 +51,25 @@ internal sealed class StandMachines : IDisposable
                 var at = Pose(pose, place, lorry != null && Serves(place.File, lorry.Freight.Cargo) ? lorry : null);
                 renderer.Draw(pose, Matrix4.CreateRotationX(MathF.PI / 2) * at * stand, settings, sourceMaterial: true);
             }
+        }
+    }
+
+    /// <summary>The weighbridges set flush in the receiving lanes. The light is red while a lorry stands on the deck.</summary>
+    private void DrawWeighbridges(Terrain terrain, ForestryLogistics logistics, GraphicsSettings settings)
+    {
+        foreach (var mill in logistics.Mills) {
+            if (mill.Lane == null || mill.Works is { Operational: false } || mill.Kind is ForestIndustry.EstateSawmill or ForestIndustry.TimberMerchant or ForestIndustry.PrintWorks) continue;
+            var place = Matrix4.CreateTranslation(1.2f, 0, -.31f) * TimberFrames.Stand(terrain.Map, mill);
+            if (!RenderDevice.ObjectVisible(place.Row3.Xyz, 14 * WorldScale.MetresToWorld)) continue;
+            if (Load("weighbridge") is not var (pose, renderer)) return;
+            int stand = TimberFrames.StandTile(terrain.Map, mill);
+            bool taken = logistics.Vehicles?.Vehicles.Any(v => {
+                if (v.TransportState is not (VehicleTransportState.Loading or VehicleTransportState.Unloading)) return false;
+                v.GetSegment(v.RoutePosition, out int from, out int to, out float fraction);
+                return (fraction < .5f ? from : to) == stand;
+            }) == true;
+            pose.Evaluate("weigh", taken ? 0 : 7.9);
+            renderer.Draw(pose, Matrix4.CreateRotationX(MathF.PI / 2) * place, settings, sourceMaterial: true);
         }
     }
 

@@ -112,7 +112,7 @@ namespace ForesTycoon
                     // Saves from when a plant could be built on a marked felling: its plot leaves the felling.
                     if (used.Remove(id) && sites.Find(x => Array.IndexOf(x.Tiles, id) >= 0) is { } felling) felling.Tiles = Array.FindAll(felling.Tiles, t => t != id);
                     CheckpointGuard.Require(terrain.IsValidTileId(id) && terrain.IsBuildingTile(id) && footprints.Add(id) && !sites.Exists(x => Array.IndexOf(x.Tiles, id) >= 0), "sawmill tile"); }
-                int plot = (int)Math.Round(Math.Sqrt(m.Footprint.Length));
+                int plot = TerrainMap.PlotSide(m.Footprint);
                 CheckpointGuard.Require(m.Front is >= 0 and <= 4, "plant front");
                 // The first saves with a lane did not name the side: it is the one the lane runs along.
                 int front = m.Front > 0 || m.Lane == null ? m.Front : Enumerable.Range(1, 4).FirstOrDefault(f => terrain.LaneStart(m.Footprint, m.Lane, f - 1) == 0);

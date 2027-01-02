@@ -334,6 +334,28 @@ public class ArchitectureTests
         Assert.Equal(0, effects.Count);
     }
 
+    /// <summary>The gates let through what they do not name, so a new order has to be named in one of them or here, with its reason.</summary>
+    [Fact]
+    public void EveryOrderIsWeighedAgainstForeignProperty()
+    {
+        WorldCommandKind[] free = [
+            // Cut to the own land where the work is carried out.
+            WorldCommandKind.PlantForest, WorldCommandKind.HarvestForest, WorldCommandKind.PlantForestArea, WorldCommandKind.HarvestForestArea, WorldCommandKind.ThinForestArea, WorldCommandKind.TendPlantation,
+            // Roads are everybody's to repair; who keeps a tile up is written down with it.
+            WorldCommandKind.RoadRepair, WorldCommandKind.RoadMaintenance,
+            // The gate knows it by its command type.
+            WorldCommandKind.TimberHaul,
+            // The estate's own books.
+            WorldCommandKind.OpenDevelopment, WorldCommandKind.DissolveEstate,
+            // The world itself and its tools.
+            WorldCommandKind.SpawnVehicle, WorldCommandKind.SetWeather, WorldCommandKind.SetTuning, WorldCommandKind.SetBehaviors, WorldCommandKind.SetRuleProject,
+            WorldCommandKind.TrafficPassage, WorldCommandKind.ForestCalendar, WorldCommandKind.TriggerDisturbance];
+        string world = Path.Combine(RepositoryRoot(), "ForesTycoon.Simulation", "World");
+        string gates = File.ReadAllText(Path.Combine(world, "Commands", "EstateOrder.cs")) + File.ReadAllText(Path.Combine(world, "LandRegister.cs"));
+        Assert.All(Enum.GetValues<WorldCommandKind>(), kind =>
+            Assert.True(free.Contains(kind) != System.Text.RegularExpressions.Regex.IsMatch(gates, $@"WorldCommandKind\.{kind}\b"), $"{kind}: name it in a gate or in the list above, not in both."));
+    }
+
     private static string RepositoryRoot()
     {
         for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir != null; dir = dir.Parent)

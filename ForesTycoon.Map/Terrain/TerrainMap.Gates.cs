@@ -46,12 +46,15 @@ namespace ForesTycoon.Map
             return building.Gates;
         }
 
+        /// <summary>How many tiles one side of a building's plot has: every plot is a square.</summary>
+        internal static int PlotSide(int[] footprint) => (int)Math.Round(Math.Sqrt(footprint.Length));
+
         /// <summary>The building at a point: its side in tiles, and the quarter turns that bring its -Y side to its road.</summary>
         internal (int Side, float Facing) PlotAt(float x, float y)
         {
             if (!TryGetTileCoordinates(x, y, out int u, out int v, out _, out _)
                 || !buildingGates.TryGetValue(GetTile(u, v).Id, out var building) || GatesOf(building.Cells) == null) return (2, 0);
-            return ((int)Math.Round(Math.Sqrt(building.Cells.Length)), building.Side * (MathF.PI / 2));
+            return (PlotSide(building.Cells), building.Side * (MathF.PI / 2));
         }
 
         /// <summary>The middle of the building that stands on a tile, or of the tile itself.</summary>
@@ -102,7 +105,7 @@ namespace ForesTycoon.Map
         private List<(int Cell, int Road, int Side, int Along)> Frontage(int[] ids)
         {
             var result = new List<(int, int, int, int)>();
-            int size = nodeRows - 1, n = (int)Math.Round(Math.Sqrt(ids.Length));
+            int size = nodeRows - 1, n = PlotSide(ids);
             for (int side = 0; side < 4; side++)
                 for (int along = 0; along < n; along++) {
                     int cell = GateCell(ids, n, side, along), u = cell / size, v = cell % size;
@@ -126,7 +129,7 @@ namespace ForesTycoon.Map
             var frontage = Frontage(ids);
             var gates = new List<(int Cell, int Road)>();
             if (frontage.Count == 0) return gates;
-            int n = (int)Math.Round(Math.Sqrt(ids.Length)), side = FrontSide(ids, Math.Max(front, face)), far = 0;
+            int n = PlotSide(ids), side = FrontSide(ids, Math.Max(front, face)), far = 0;
             // An office's gate is at the left end of its front whichever way it faces, so its drive always meets it.
             if (front == OneGate && side > 1) far = n - 1;
             if (hall != null && Distance(GateCell(ids, n, side, n - 1)) > Distance(GateCell(ids, n, side, 0))) far = n - 1;

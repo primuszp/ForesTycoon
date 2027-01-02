@@ -39,8 +39,13 @@ internal sealed partial class ForestryLogistics
     /// </summary>
     internal Estate Acting { get; private set; }
     internal void Act(int estate) => Acting = Estates[estate];
-    private bool Mine(int estate) => estate == Acting.Number;
+    /// <summary>Acts for <paramref name="estate"/> until the scope ends. Work in slices does not use it: it would have to keep the estate across a yield.</summary>
+    internal ActingScope As(int estate) { var scope = new ActingScope(this, Acting.Number); Act(estate); return scope; }
+    internal readonly struct ActingScope(ForestryLogistics logistics, int before) : IDisposable { public void Dispose() => logistics.Act(before); }
+    internal bool Mine(int estate) => estate == Acting.Number;
     private HarvestSite OwnSiteAt(int tile) => SiteAt(tile) is { } site && Mine(site.Estate) ? site : null;
+    /// <summary>The own felling an order for <paramref name="tile"/> means: the one on it, or else the one of its compartment.</summary>
+    private HarvestSite OwnFellingFor(int tile) => OwnSiteAt(tile) ?? (CompartmentAt(tile) is { } parcel ? OwnSites.FirstOrDefault(s => s.CompartmentNumber == parcel.Number) : null);
 
     // What a view of one's own estate lists: everything where there is no other.
     internal List<Depot> OwnDepots => Own(Depots, d => d.Estate);
@@ -48,6 +53,7 @@ internal sealed partial class ForestryLogistics
     internal List<FleetTruck> OwnTrucks => Own(Trucks, t => t.Estate);
     internal List<TimberStack> OwnStacks => Own(Stacks, s => s.Estate);
     internal List<HarvestSite> OwnSites => Own(Sites, s => s.Estate);
+    internal IEnumerable<Sawmill> OwnPlants => Mills.Where(m => m.Works != null && Mine(m.Estate));
     /// <summary>Its own plants and the buyers open to everybody.</summary>
     internal List<Sawmill> OpenMills => Own(Mills, m => m.Works == null ? Acting.Number : m.Estate);
     private List<T> Own<T>(List<T> all, Func<T, int> estate) => Estates.Count == 1 ? all : all.FindAll(x => Mine(estate(x)));
@@ -74,8 +80,7 @@ partial class SimulationWorld
     {
         int number = Logistics.Estates.Count;
         Logistics.Estates.Add(new(number, name));
-        int before = Logistics.Acting.Number;
-        Logistics.Act(number); StartCareer(funds); Logistics.Act(before);
+        using (Logistics.As(number)) StartCareer(funds);
         return number;
     }
 }

@@ -37,7 +37,7 @@ partial class SimulationWorld
             Logistics.Status = current.Problem ?? "A nyomvonal vagy az ár megváltozott. Tervezd újra a kisvasutat.";
             yield break;
         }
-        if (!CanAfford(current.Cost)) { Logistics.Status = Economy.NoFunds; yield break; }
+        if (!Fundable(current.Cost)) yield break;
         // A station beside a compartment stands on a new landing.
         if (approved.Edit is { Station: true } && current.From >= 0 && Logistics.StackAt(current.From) == null && Logistics.SupplyYard(current.From) == null &&
             !Logistics.PlaceStack(current.From, railAccess: true)) yield break;

@@ -126,7 +126,7 @@ internal static class DepotPanel
             ImGui.EndDisabled();
             foreach (var m in world.Logistics.OwnMachines)
                 if (m.Home?.Site == depot) {
-                    Service(m.Id, false, m.Kind == ForestMachineKind.Harvester ? "Processzor" : m.Skidder ? "Vonszoló" : "Forwarder", m.Upkeep);
+                    Service(m.Id, false, m.Name, m.Upkeep);
                     if (m.LastLoadedRoute is { } route && ImGui.TreeNode($"Legutóbbi rakott út · #{m.Id}")) {
                         PlainText.Wrapped($"Indulás #{route.From}, érkezés #{route.To} · {route.Cargo:F1} m³");
                         PlainText.Wrapped($"Választott ág · köztes csempe #{route.Via} · {Estimate(route.Selected)}");

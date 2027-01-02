@@ -3,8 +3,6 @@ using System.Linq;
 
 namespace ForesTycoon;
 
-internal enum YearOutcome { Fine, Warned, Bankrupt }
-
 /// <summary>What the yearly review shows: the closed year's figures and what they mean for the estate.</summary>
 internal sealed record YearReview(long Year, double Income, double Spent, double Balance, double Delivered, double PlantedHectares,
     double? StockChange, int GoalsReached, int Goals, YearOutcome Outcome, bool Completed, string Verdict, double CreditLimit,
@@ -26,8 +24,8 @@ internal static class EstateStakes
     internal static (EstateSession Session, YearOutcome Outcome) AtYearClose(EstateSession session, double balance, double creditLimit)
     {
         if (session.FreePlay) return (session, YearOutcome.Fine);
-        if (balance > -creditLimit) return (session with { Warned = false }, YearOutcome.Fine);
-        return session.Warned ? (session, YearOutcome.Bankrupt) : (session with { Warned = true }, YearOutcome.Warned);
+        var outcome = Economy.JudgeYear(session.Warned, balance, creditLimit);
+        return (session with { Warned = outcome != YearOutcome.Fine }, outcome);
     }
 
     /// <summary>Shown once: the scene has missions and every one is reached at this year close.</summary>

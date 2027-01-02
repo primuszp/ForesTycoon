@@ -400,8 +400,8 @@ namespace ForesTycoon
         private void DrawCrewButton()
         {
             var waiting = world.Logistics.OwnSites.Find(world.Logistics.AwaitsCrew);
-            if (waiting == null && !world.Logistics.LandingAwaitsTruck && !world.Logistics.PileAwaitsForwarder) return;
-            string label = waiting != null ? "Brigád indítása" : world.Logistics.PileAwaitsForwarder ? "Kihordó küldése" : "Teherautó küldése";
+            if (waiting == null && !world.Logistics.WoodLeftBehind) return;
+            string label = waiting != null ? "Brigád indítása" : world.Logistics.AwaitsForwarder(true) ? "Kihordó küldése" : "Teherautó küldése";
             if (HudTheme.PrimaryButton(label)) { crewAsked = CrewBusy(); world.QueueDispatchCrew(waiting?.Tiles[0] ?? -1); }
             if (ImGui.IsItemHovered()) ImGui.SetTooltip("A kijelölt vágáshoz szabad processzort (vagy ha az nincs, vonszolót a brigádjával), út menti sarangot és teherautót küld. A fa a legközelebbi olyan üzembe megy, amely ezt a választékot fogadja. Ha nincs brigádra váró vágás, a szabad kihordót vagy teherautót küldi a várakozó fáért.");
         }

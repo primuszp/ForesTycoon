@@ -105,6 +105,8 @@ namespace ForesTycoon
         internal Depot Home;
         internal int Estate => Home?.Estate ?? 0;
         internal TruckKind Kind;
+        internal FleetVehicleType Type => Kind switch { TruckKind.Crane => FleetVehicleType.Truck, TruckKind.Semi => FleetVehicleType.Semi, TruckKind.Old => FleetVehicleType.OldTruck,
+            TruckKind.CraneRear => FleetVehicleType.CraneRear, _ => throw new InvalidOperationException($"Ismeretlen teherautó: {Kind}.") };
         /// <summary>A truck without a crane of its own: cheaper, but it needs a loader at the landing.</summary>
         internal bool Craneless { get => Kind is TruckKind.Semi or TruckKind.Old; set => Kind = value ? TruckKind.Semi : TruckKind.Crane; }
         internal RigidTruck Rigid => RigidTruck.Of(Kind);
@@ -243,6 +245,7 @@ namespace ForesTycoon
         {
             var site = new WorkResult<DepotSite>(); SimulationWork.Complete(CheckDepotWork(tile, site)); return site.Value.Problem;
         }
+        internal const string DepotNeedsClearing = "A telephely helyét fa, tuskó vagy faanyag foglalja. A buldózer (B) megtisztítja.";
         private readonly record struct DepotSite(string Problem, bool Trees = false, LogisticsInputs Inputs = default, int[] Footprint = null, Vector3 Position = default, Depot Hall = null);
         private IEnumerable<int> CheckDepotWork(int id, WorkResult<DepotSite> site, bool lot = false)
         {
@@ -257,7 +260,7 @@ namespace ForesTycoon
             bool trees = false, harvest = false;
             foreach (int tile in footprint) {
                 if (StackAt(tile) != null) { site.Value = new("A területet sarang foglalja. Előbb szállítsd el a fát és szüntesd meg a sarangot."); yield break; }
-                if (forest.HasPhysicalObjects(tile)) { site.Value = new("A telephely helyét fa, tuskó vagy faanyag foglalja. A buldózer (B) megtisztítja."); yield break; }
+                if (forest.HasPhysicalObjects(tile)) { site.Value = new(DepotNeedsClearing); yield break; }
                 trees |= forest.TryGetStand(tile, out _); yield return 1;
             }
             foreach (var harvestSite in Sites) {
@@ -275,10 +278,8 @@ namespace ForesTycoon
                 : "A telephely építését a pálya szabálya nem engedélyezi.", trees, inputs, footprint, position, hall);
         }
 
-        /// <summary>The vehicles the next depot brings instead of the rule's; a scene sets it while it is built.</summary>
-        internal FleetVehicleType[] StartingFleet;
-
-        internal IEnumerable<int> PlaceDepotWork(int id, WorkResult<bool> result, bool lot = false, int front = 0)
+        /// <param name="fleet">The vehicles it brings instead of the rule's; a scene gives them.</param>
+        internal IEnumerable<int> PlaceDepotWork(int id, WorkResult<bool> result, bool lot = false, int front = 0, FleetVehicleType[] fleet = null)
         {
             var site = new WorkResult<DepotSite>();
             foreach (int unit in CheckDepotWork(id, site, lot)) yield return unit;
@@ -292,8 +293,8 @@ namespace ForesTycoon
             if (trees) foreach (int unit in forest.ClearTerrainTilesWork(footprint)) yield return unit;
             var depot = new Depot { Estate = Acting.Number, TileId = id, Footprint = footprint, Position = site.Value.Position, Hall = site.Value.Hall, Front = terrain.FrontSide(footprint, front is >= 1 and <= 4 ? front : 0) + 1 };
             Depots.Add(depot); SetGates(depot); terrain.SetBuildingFootprint(footprint); yield return 1;
-            if (!lot && StartingFleet is { } fleet) {
-                StartingFleet = null; processors = forwarders = trucks = 0;
+            if (!lot && fleet != null) {
+                processors = forwarders = trucks = 0;
                 foreach (var type in fleet) { AddFleetVehicle(depot, type); yield return 1; }
             }
             foreach (var (type, count) in new[] { (FleetVehicleType.Processor, processors), (FleetVehicleType.Forwarder, forwarders), (FleetVehicleType.Truck, trucks) })
@@ -363,7 +364,7 @@ namespace ForesTycoon
         {
             truck.DeliveredOnOrder = 0; truck.Dispatched = false;
             truck.Source = source; truck.Destination = destination; truck.Target = mill ? null : StackAt(destination); truck.HomeRequested = false;
-            if (truck.Target == null && !mill) { truck.Target = new TimberStack { Id = nextStackId++, Tile = destination, Estate = Acting.Number }; Stacks.Add(truck.Target); InvalidateOrderPreviews(); }
+            if (truck.Target == null && !mill) { truck.Target = NewStack(destination); InvalidateOrderPreviews(); }
             if (approach.Length >= 2) {
                 foreach (int unit in TransitWork(truck, approach, TruckPhase.ToWork)) yield return unit;
             } else foreach (int unit in StartShuttleWork(truck, route)) yield return unit;

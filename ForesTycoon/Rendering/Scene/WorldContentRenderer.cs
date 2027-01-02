@@ -87,7 +87,7 @@ namespace ForesTycoon
             bool sawmills = false;
             float plot = width;
             foreach (var building in logistics.Mills) {
-                int side = building.Footprint == null ? 2 : (int)Math.Round(Math.Sqrt(building.Footprint.Length));
+                int side = building.Footprint == null ? 2 : TerrainMap.PlotSide(building.Footprint);
                 var site = TimberFrames.Site(terrain.Map, building.Position);
                 width = plot + (side - 2) * terrain.TileWidth;
                 if (building.Works is { Operational: false } works) {

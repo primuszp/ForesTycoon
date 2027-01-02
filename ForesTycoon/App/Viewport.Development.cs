@@ -32,22 +32,18 @@ sealed partial class Viewport
     {
         var l = world.Logistics;
         string Each(double price) => $"{price:N0} eFt";
+        if (node.Vehicle is { } vehicle) return Each(l.PurchasePrice(vehicle));
+        if (node.Plant is { } plant) return Each(l.PlantPrice(plant));
         return node.Id switch {
-            DevelopmentTree.Skidder => Each(l.PurchasePrice(FleetVehicleType.Skidder)), DevelopmentTree.Processor => Each(l.PurchasePrice(FleetVehicleType.Processor)),
-            DevelopmentTree.Forwarder => Each(l.PurchasePrice(FleetVehicleType.Forwarder)), DevelopmentTree.OldTruck => Each(l.PurchasePrice(FleetVehicleType.OldTruck)),
-            DevelopmentTree.CraneRear => Each(l.PurchasePrice(FleetVehicleType.CraneRear)), DevelopmentTree.CraneTruck => Each(l.PurchasePrice(FleetVehicleType.Truck)),
-            DevelopmentTree.Semi => Each(l.PurchasePrice(FleetVehicleType.Semi)), DevelopmentTree.SecondDepot => Each(world.Tuning[Tune.DepotPrice]),
-            DevelopmentTree.Yard => Each(world.Tuning[Tune.ParkingPrice]), DevelopmentTree.Lodge => Each(world.Tuning[Tune.ForestryOfficePrice]),
-            DevelopmentTree.Sawmill => Each(l.PlantPrice(ForestIndustry.Sawmill)), DevelopmentTree.TimberYard => Each(l.PlantPrice(ForestIndustry.TimberMerchant)),
-            DevelopmentTree.Power => Each(l.PlantPrice(ForestIndustry.PowerPlant)), DevelopmentTree.Paper => Each(l.PlantPrice(ForestIndustry.PaperMill)),
-            DevelopmentTree.PaperChain => $"{l.PlantPrice(ForestIndustry.KaolinPit):N0} eFt-tól", DevelopmentTree.Game => $"{Enum.GetValues<GameFixture>().Min(k => k.Price()):N0} eFt-tól",
-            _ => null };
+            DevelopmentTree.SecondDepot => Each(world.Tuning[Tune.DepotPrice]), DevelopmentTree.Yard => Each(world.Tuning[Tune.ParkingPrice]),
+            DevelopmentTree.Lodge => Each(world.Tuning[Tune.ForestryOfficePrice]), DevelopmentTree.PaperChain => $"{l.PlantPrice(ForestIndustry.KaolinPit):N0} eFt-tól",
+            DevelopmentTree.Game => $"{Enum.GetValues<GameFixture>().Min(k => k.Price()):N0} eFt-tól", _ => null };
     }
 
-    private static FleetVehicleType? VehicleOf(DevelopmentNode node) => node.Id switch {
-        DevelopmentTree.Skidder => FleetVehicleType.Skidder, DevelopmentTree.Processor => FleetVehicleType.Processor, DevelopmentTree.Forwarder => FleetVehicleType.Forwarder,
-        DevelopmentTree.OldTruck => FleetVehicleType.OldTruck, DevelopmentTree.CraneRear => FleetVehicleType.CraneRear, DevelopmentTree.CraneTruck => FleetVehicleType.Truck,
-        DevelopmentTree.Semi => FleetVehicleType.Semi, _ => null };
+    /// <summary>What a closed element still waits for.</summary>
+    private (string Text, NVec4 Colour) ClosedStatus(DevelopmentNode node) =>
+        world.StateOf(node) == DevelopmentState.Ready ? ($"Megnyitható · {node.Fee:N0} eFt", HudTheme.AmberAccent)
+        : (world.Opened(node.Parent) ? DeedText(node, world.DeedValue(node)) : $"Előbb: {ShortName(DevelopmentTree.Find(node.Parent))}", HudTheme.Muted);
 
     private void OpenDevelopment(string id = null)
     {
@@ -128,9 +124,8 @@ sealed partial class Viewport
         draw.AddRect(min, max, GameIcons.Color(picked ? HudTheme.Parchment : hover ? HudTheme.MossBright : state == DevelopmentState.Open ? HudTheme.Moss : state == DevelopmentState.Ready ? HudTheme.AmberAccent : ClosedEdge), 7, ImDrawFlags.None, picked ? 2.5f : 1.5f);
         var at = min + new NVec2(9, size.Y - text);
         FittedText(draw, at, size.X - 18, closed ? HudTheme.Muted : HudTheme.Parchment, node.Name);
-        string status = state switch { DevelopmentState.Open => "Megvan", DevelopmentState.Ready => $"Megnyitható · {node.Fee:N0} eFt",
-            _ when !world.Opened(node.Parent) => $"Előbb: {ShortName(DevelopmentTree.Find(node.Parent))}", _ => DeedText(node, world.DeedValue(node)) };
-        FittedText(draw, at + new NVec2(0, 18), size.X - 18, state switch { DevelopmentState.Open => HudTheme.Good, DevelopmentState.Ready => HudTheme.AmberAccent, _ => HudTheme.Muted }, status, ImGui.GetFontSize() * .88f);
+        var (status, colour) = state == DevelopmentState.Open ? ("Megvan", HudTheme.Good) : ClosedStatus(node);
+        FittedText(draw, at + new NVec2(0, 18), size.X - 18, colour, status, ImGui.GetFontSize() * .88f);
     }
 
     private void DrawDevelopmentDetails(ImDrawListPtr draw, DevelopmentNode node, NVec2 min, NVec2 size)
@@ -181,15 +176,15 @@ sealed partial class Viewport
     /// <summary>Where the player uses an open element: the dealer, or the tool that builds it.</summary>
     private (string Label, Action Act)? OpenedAction(DevelopmentNode node)
     {
-        if (VehicleOf(node) != null) return ("A gépkereskedéshez", () => OpenMachines(MachineTab.Purchase));
+        if (node.Vehicle != null) return ("A gépkereskedéshez", () => OpenMachines(MachineTab.Purchase));
         (string, Action) Tool(TerrainEditTool tool) => ("Megépítem", () => SelectTool(tool));
         (string, Action) Plant(ForestIndustry kind) => ("Megépítem", () => { interaction.Industry = kind; interaction.BuildOwnedPlant = true; SelectTool(TerrainEditTool.PlaceSawmill); });
+        if (node.Plant is { } plant) return Plant(plant);
         return node.Id switch {
             DevelopmentTree.Railway => ("Megépítem", () => OpenRailway(true)), DevelopmentTree.Depot => Tool(TerrainEditTool.Road),
             DevelopmentTree.Yard => Tool(TerrainEditTool.PlaceParking), DevelopmentTree.Asphalt => Tool(TerrainEditTool.Road), DevelopmentTree.SecondDepot => Tool(TerrainEditTool.PlaceDepot),
             DevelopmentTree.Planting => ("Ültetek", () => SelectTool(TerrainEditTool.PlantForest)), DevelopmentTree.Lodge => Tool(TerrainEditTool.PlaceForestryOffice), DevelopmentTree.Game => Tool(TerrainEditTool.PlaceGameFixture),
-            DevelopmentTree.Sawmill => Plant(ForestIndustry.Sawmill), DevelopmentTree.TimberYard => Plant(ForestIndustry.TimberMerchant), DevelopmentTree.Power => Plant(ForestIndustry.PowerPlant),
-            DevelopmentTree.Paper => Plant(ForestIndustry.PaperMill), DevelopmentTree.PaperChain => Plant(ForestIndustry.KaolinPit), _ => null };
+            DevelopmentTree.PaperChain => Plant(ForestIndustry.KaolinPit), _ => null };
     }
 
     /// <summary>The career's part of the journal card: what can be opened now, and how far the next element is.</summary>

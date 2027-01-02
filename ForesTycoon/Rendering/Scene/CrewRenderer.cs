@@ -70,8 +70,7 @@ internal sealed class CrewRenderer : IDisposable
             var now = to.People[i];
             if (now.Task == CrewTask.Aboard || Load((CrewRole)i) is not { } figure) { looks.Remove((machine.Id, (CrewRole)i)); continue; }
             var before = from.People[i].Task == CrewTask.Aboard ? now : from.People[i];
-            var at = before.At + (now.At - before.At) * amount;
-            double time = before.Task == now.Task && before.Time <= now.Time ? before.Time + (now.Time - before.Time) * amount : now.Time;
+            var (_, at, _, time, _, _, _) = now.Since(before, amount);
             if (!looks.TryGetValue((machine.Id, (CrewRole)i), out var look)) looks[(machine.Id, (CrewRole)i)] = look = new() { At = at, Yaw = now.Yaw, Seen = seconds, Time = i * 1.7 };
             double passed = Math.Clamp(seconds - look.Seen, 0, .5);
             if (passed > 0 || look.Clip == null) Advance(look, (CrewRole)i, now, at, time, passed, seconds);
