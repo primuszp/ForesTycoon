@@ -26,9 +26,16 @@ a tulajdonosnak kell döntenie. A projekt saját kódjának licencéről a `LICE
 | `Assets/Wildlife/fish.glb` | „Animated Low poly Fish” – Atlas (https://sketchfab.com/Atlasmodels) | CC BY 4.0 |
 | `Assets/Buildings/sawmill.glb` | „sawmill paropank” – kornilov-lenya (https://sketchfab.com/kornilov-lenya) | CC BY 4.0 |
 | `Assets/Vehicles/log-truck.glb` | Egy „trucks_collection” csomag rönkszállítójából válogatva | forrás és licenc tisztázandó |
-| `Assets/Models/*.glb` | A projekt saját modelljei (`tools/cad/build_models.py`) | a projekté |
+| `Assets/Models/*.glb` | A projekt saját modelljei (`tools/cad/build_models.py`, az emberek: `tools/figures`) | a projekté |
 
 A CC BY 4.0 szövege: https://creativecommons.org/licenses/by/4.0/ – a modelleket a játékhoz átméreteztük és átalakítottuk.
+
+## Fejlesztői szkriptek (a játék csomagjában nincsenek benne)
+
+| Fájl | Forrás | Licenc |
+| --- | --- | --- |
+| `.agents/skills/forestycoon-figurak/scripts/` – `_bpyx.py`, `rig_check.py`, `loop_check.py`, `bake_action.py` | https://github.com/EL4CTEO/blender-skills | MIT, a szövege a `licenses` mappában |
+| ugyanott – `review_render.py`, `compose_review.py`, `validate.py`, `roundtrip.py` | https://github.com/majidmanzarpour/blender-game-skills | MIT, a szövege a `licenses` mappában |
 
 ## Hangok a játék mappájában
 
