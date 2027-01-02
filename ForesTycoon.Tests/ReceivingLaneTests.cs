@@ -69,7 +69,7 @@ public sealed class ReceivingLaneTests
         using var _ = world;
         var truck = haul(At(17, 12), 200);
         for (int i = 0; i < 9000 && truck.Vehicle?.Kinematics?.Turning != true; i++) world.Update(1d / 30);
-        var v = truck.Vehicle;
+        var v = truck.Vehicle!;
         Assert.True(v.Kinematics?.Turning == true, $"{truck.Phase} {v.TransportState} {v.RoutePosition:F2}");
         v.ReplaceRoute([.. v.Route], v.RoadRoute, v.RoutePosition);
         Assert.True(v.Kinematics.Turning);
@@ -86,7 +86,7 @@ public sealed class ReceivingLaneTests
         var waits = haul(At(16, 12), 20);
         var mill = world.Logistics.Mills[0];
         for (int i = 0; i < 18000 && !(mill.Received > 19 && waits.Vehicle?.TransportState == VehicleTransportState.Waiting); i++) world.Update(1d / 30);
-        Assert.Equal(VehicleTransportState.Waiting, waits.Vehicle.TransportState);
+        Assert.Equal(VehicleTransportState.Waiting, waits.Vehicle?.TransportState);
         var second = haul(At(17, 12), 60);
         for (int i = 0; i < 27000 && mill.Received < 79; i++) world.Update(1d / 30);
         Assert.True(mill.Received >= 79, $"{mill.Received:F1} m3, first {waits.Phase} {waits.Vehicle?.RoutePosition:F2}, second {second.Phase} {second.Vehicle?.RoutePosition:F2} {second.Vehicle?.TrafficReason} {second.Vehicle?.TrafficWait:F0}");

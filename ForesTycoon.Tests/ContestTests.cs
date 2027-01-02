@@ -71,7 +71,7 @@ public sealed class ContestTests
         player.Income += 90000;   // what comes after no longer counts
         world.CloseContestYear(SimulationWorld.ContestYears + 1);
         Reload(world);
-        Assert.Equal(1, world.ContestWinner.Number);
+        Assert.Equal(1, world.ContestWinner?.Number);
         Assert.Equal(SimulationWorld.ContestYears + 1, world.Logistics.Estates[0].Worth.Count);
     }
 

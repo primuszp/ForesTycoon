@@ -53,7 +53,7 @@ public class RailwayRenderingTests
         int Draw(float load)
         {
             line.Cargo = load;
-            scene.DrawMills(terrain, logistics, classic);
+            scene.DrawMills(terrain, logistics, classic, 0);
             return backend.Vertices.Length;
         }
         int empty = Draw(0);
@@ -65,10 +65,10 @@ public class RailwayRenderingTests
         Assert.Equal(2, uploads); // the network's track and this line's stations
 
         logistics.Railways.Clear();
-        scene.DrawMills(terrain, logistics, classic);
+        scene.DrawMills(terrain, logistics, classic, 0);
         Assert.Equal(0, backend.LiveBuffers);
         logistics.UnfinishedTracks.Add(new RailLine { From = -1, To = -1, Tiles = [136,152] });
-        scene.DrawMills(terrain, logistics, classic);
+        scene.DrawMills(terrain, logistics, classic, 0);
         Assert.Equal(1, backend.LiveBuffers); // no stations yet: only the track
         Assert.Equal(3, uploads);
     }

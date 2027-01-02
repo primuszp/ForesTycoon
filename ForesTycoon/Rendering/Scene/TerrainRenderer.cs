@@ -222,7 +222,7 @@ namespace ForesTycoon
                     terrain.DrawTrees(forest, shadowContext, graphics);
                     yards.DrawProps();
                     gameFixtures.Draw(terrain, logistics);
-                    content.DrawMills(terrain, logistics, graphics, profile: activeFrame?.Profile ?? Presentation?.Invoke(), alpha: context.MotionInterpolationAlpha);
+                    content.DrawMills(terrain, logistics, graphics, context.AnimationSeconds, activeFrame?.Profile ?? Presentation?.Invoke(), alpha: context.MotionInterpolationAlpha);
                     wildlife.Draw(terrain, forest, graphics, context);
                     VehicleRenderer.Draw(vehicles, terrain, context.MotionInterpolationAlpha, Presentation?.Invoke(), frame);
                     machines.Draw(terrain, logistics, graphics, context.MotionInterpolationAlpha, activeFrame?.Profile ?? Presentation?.Invoke(), frame, effects, context.SimulationTimeSeconds);

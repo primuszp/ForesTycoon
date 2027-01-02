@@ -5,13 +5,13 @@ namespace ForesTycoon.Tests;
 public class WinchLoadTests
 {
     private const float High = 2.1f;
-    private static readonly List<WinchLoad.Lying> NoPile = null;
+    private static readonly List<WinchLoad.Lying> NoPile = null!;
 
     private static List<WinchLoad.Piece> Bundle(int count, float rope, float x = -5) => Enumerable.Range(0, count)
         .Select(i => new WinchLoad.Piece(1, i, .4f, new(x + 2.5f, (i - 1) * .42f, .2f), new(x - 2.5f, (i - 1) * .42f, .2f), rope)).ToList();
 
     private static void Run(WinchLoad load, ref double time, double seconds, Func<double, (Vector3 At, Vector3 Ahead)> machine, List<WinchLoad.Piece> pieces,
-        Func<float, float, float> ground = null, Action each = null)
+        Func<float, float, float>? ground = null, Action? each = null)
     {
         for (double end = time + seconds; time < end; time += 1d / 15) {
             var (at, ahead) = machine(time);

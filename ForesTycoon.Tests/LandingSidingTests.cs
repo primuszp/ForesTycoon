@@ -27,7 +27,7 @@ public sealed class LandingSidingTests
         Assert.True(l.PlaceStack(tile), l.Status);
         var stack = l.StackAt(tile);
         stack.Add(120, 12000); stack.Loader = true;
-        double price = world.SidingPrice(tile).Value, before = world.Expenses;
+        double price = world.SidingPrice(tile)!.Value, before = world.Expenses;
         Assert.True(price > 0);
         world.QueueLandingSiding(tile); world.ExecutePendingCommands();
 

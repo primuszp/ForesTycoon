@@ -116,7 +116,7 @@ public sealed class EstateTests
     {
         using var world = TwoEstates(out var l);
         As(world, 1, () => { l.Acting.Career.Open.UnionWith([DevelopmentTree.Sawmill, DevelopmentTree.Yard]); l.Income += 40000; world.QueuePlantInvestment(At(6, 15), ForestIndustry.Sawmill); });
-        int truck = l.Trucks.Find(t => t.Estate == 1).Id, own = l.Trucks.Find(t => t.Estate == 0).Id, plant = l.Mills[1].TileId;
+        int truck = l.Trucks.First(t => t.Estate == 1).Id, own = l.Trucks.First(t => t.Estate == 0).Id, plant = l.Mills[1].TileId;
         l.Mills[1].Works = new() { Condition = .5 };
         l.Stacks[0].Add(10, 1000); l.Stacks[1].Add(10, 1000);
         world.Career.Open.UnionWith(DevelopmentTree.Nodes.Select(n => n.Id));
@@ -153,7 +153,7 @@ public sealed class EstateTests
         l.Stacks[0].Add(10, 1000, new(new(10, 1000), default, default));
         l.Stacks[1].Add(30, 3000, new(new(30, 3000), default, default));   // fuller, and not the player's
         world.QueueDispatchCrew(-1); world.ExecutePendingCommands();
-        var (mine, theirs) = (l.Trucks.Find(t => t.Estate == 0), l.Trucks.Find(t => t.Estate == 1));
+        var (mine, theirs) = (l.Trucks.First(t => t.Estate == 0), l.Trucks.First(t => t.Estate == 1));
         Assert.True(mine.OnHaul, l.Status);
         Assert.Equal((l.Stacks[0], l.Mills[0].TileId), (mine.Source, mine.Destination));
         Assert.False(theirs.OnHaul);

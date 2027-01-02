@@ -18,7 +18,7 @@ public sealed class SkidderCrewTests
         internal HarvestSite Site => Logistics.Sites[0];
     }
 
-    private static Scene Build(bool trail, int thinning = 0, bool mark = true, Dictionary<string, double> tuning = null, int[] stand = null)
+    private static Scene Build(bool trail, int thinning = 0, bool mark = true, Dictionary<string, double>? tuning = null, int[]? stand = null)
     {
         stand ??= Stand;
         var map = new TerrainMap(TerrainSettings.Default.WithNodeSize(Side + 1, 42), (_, _) => 4);
@@ -646,7 +646,7 @@ public sealed class SkidderCrewTests
         int[] way = [.. Enumerable.Range(2, 20).Select(u => Tile(u, Road))];
         var truck = s.Vehicles.SpawnTransit(fromTheWest ? way : [.. way.Reverse()]);
         s.Vehicles.IsNarrow = _ => true;   // as at a junction
-        bool met = false; double held = 0; string why = null;
+        bool met = false; double held = 0; string? why = null;
         for (int i = 0; i < 300 * 30 && !truck.TransitArrived; i++) {
             Step(s);
             foreach (var x in new[] { s, other }) met |= Waits(x) && (x.Skidder.Kinematics.Units[0].Axle - truck.BodyPoint(0)).Length < 5;

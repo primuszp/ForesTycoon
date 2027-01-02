@@ -139,7 +139,6 @@ partial class ForestryLogistics
     // machine. In a closed stand the crown may brush its neighbours; the road stays the last resort.
     private bool FindFall(ForestMachine machine, in StandTimber target, bool across, out double angle)
     {
-        const float k = WorldScale.MetresToWorld;
         angle = 0;
         var tile = terrain.Tiles[target.Tile];
         var tree = StandingTree(target.Tile, target.Id).Settle(forest.ForestYear);

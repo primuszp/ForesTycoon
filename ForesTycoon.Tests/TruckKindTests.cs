@@ -49,7 +49,7 @@ public sealed class TruckKindTests
         var landing = l.Stacks[0];
         Assert.Equal(12, landing.StoredVolume);   // what waits there on the first day
         Assert.True(l.AssignTruck(l.Trucks[0], landing, l.Mills[0].TileId), l.Status);
-        float most = 0; SimulationWorld copy = null;
+        float most = 0; SimulationWorld? copy = null;
         for (int i = 0; i < 9000 && l.Trucks[0].Phase != TruckPhase.Parked; i++) {
             world.Update(1d / 30);
             most = Math.Max(most, l.Trucks[0].Vehicle?.CargoAmount ?? 0);
@@ -59,7 +59,7 @@ public sealed class TruckKindTests
         Assert.Equal(12, world.DeliveredTimber, 2);
         Assert.Equal(TruckPhase.Parked, l.Trucks[0].Phase);
         using (copy) {
-            var truck = copy.Logistics.Trucks[0];
+            var truck = copy!.Logistics.Trucks[0];
             Assert.Equal(RigidTruck.Of(truck.Kind), truck.Vehicle.Rigid);
             Assert.Equal(load, truck.Vehicle.CargoCapacity);
             for (int i = 0; i < 9000 && truck.Phase != TruckPhase.Parked; i++) copy.Update(1d / 30);

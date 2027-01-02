@@ -14,20 +14,22 @@ namespace ForesTycoon.Rendering
             public uint Color = 0xffffffff;
             public bool Drawing;
         }
-        private static BatchState State => RenderDevice.GetState(static () => new BatchState());
+        // The batch being emitted: finding the environment's state again for every vertex cost more than the vertex.
+        [ThreadStatic] private static BatchState active;
+        private static BatchState State => active ?? RenderDevice.GetState(static () => new BatchState());
         private static List<ColoredVertex> source => State.Source;
         private static List<ColoredVertex> expanded => State.Expanded;
         private static uint currentColor { get => State.Color; set => State.Color = value; }
-        private static bool drawing { get => State.Drawing; set => State.Drawing = value; }
 
         // Capture the existing procedural emitters without a GL context or a draw call.
         public static Vertex[] BuildGeometry(PrimitiveTopology primitiveType, Action draw)
         {
             var owner = RenderDevice.Environment;
-            var state = State;
+            BatchState state = RenderDevice.GetState(static () => new BatchState()), outer = active;
             if (draw == null) throw new ArgumentNullException(nameof(draw));
-            if (drawing) throw new InvalidOperationException("Primitive batches cannot be nested.");
-            drawing = true;
+            if (state.Drawing) throw new InvalidOperationException("Primitive batches cannot be nested.");
+            state.Drawing = true;
+            active = state;
             source.Clear();
             expanded.Clear();
             currentColor = 0xffffffff;
@@ -44,17 +46,19 @@ namespace ForesTycoon.Rendering
             finally
             {
                 state.Drawing = false;
+                active = outer;   // another environment may draw inside an emitter
             }
         }
 
         public static void Draw(PrimitiveTopology primitiveType, Action draw, (float WidthPixels, float DepthBias)? stroke = null)
         {
             var owner = RenderDevice.Environment;
-            var state = State;
+            BatchState state = RenderDevice.GetState(static () => new BatchState()), outer = active;
             if (draw == null) throw new ArgumentNullException(nameof(draw));
-            if (drawing) throw new InvalidOperationException("DynamicPrimitiveBatch.Draw cannot be nested.");
+            if (state.Drawing) throw new InvalidOperationException("DynamicPrimitiveBatch.Draw cannot be nested.");
 
-            drawing = true;
+            state.Drawing = true;
+            active = state;
             source.Clear();
             expanded.Clear();
             currentColor = 0xffffffff;
@@ -72,6 +76,7 @@ namespace ForesTycoon.Rendering
             finally
             {
                 state.Drawing = false;
+                active = outer;   // another environment may draw inside an emitter
             }
         }
 
@@ -81,8 +86,8 @@ namespace ForesTycoon.Rendering
         public static void Vertex3(float x, float y, float z) => Vertex3(new Vector3(x, y, z));
         public static void Vertex3(Vector3 position)
         {
-            if (!drawing) throw new InvalidOperationException("Vertices can only be submitted inside Draw.");
-            source.Add(new ColoredVertex(position, currentColor));
+            if (active is not { } batch) throw new InvalidOperationException("Vertices can only be submitted inside Draw.");
+            batch.Source.Add(new ColoredVertex(position, batch.Color));
         }
 
         /// <summary>Emits quads through a deformation of space, cut into pieces no longer than <paramref name="step"/>.</summary>

@@ -257,7 +257,7 @@ public partial class FleetTests
         var truck = l.Trucks.Single();
         Assert.True(l.AssignTruck(truck, source, Mill), l.Status);
         for (int i = 0; i < 300 && truck.Vehicle?.AtDepotGate != true; i++) Run(s, 1);
-        var v = truck.Vehicle;
+        var v = truck.Vehicle!;
         Assert.True(v.AtDepotGate);
         (v.TrafficTile, v.TrafficReason, v.TrafficWait, v.DockQueued) = (66, "Szabad útra vár", 16, false);
         v.PublishTraffic();

@@ -116,7 +116,7 @@ public sealed class RoadMannersTests
         Assert.Equal(VehicleTransportState.Returning, turning.TransportState);
         var approaching = s.Fleet.SpawnTransit(Road[6..]);
         s.Fleet.Update(1d / 30);
-        Assert.True(turning.Kinematics.Turning);
+        Assert.True(turning.Kinematics!.Turning);
         Assert.True(approaching.Meeting > .5, $"meeting {approaching.Meeting}");
     }
 
@@ -344,8 +344,8 @@ public sealed class RoadMannersTests
         var parked = Machine(s.Logistics, way[..11]);
         for (int i = 0; i < 3000 && !parked.Arrived; i++) s.Logistics.Update(4d / 30);
         parked.State = ForestMachineState.Parked;
-        var truck = truckWaits ? s.Fleet.SpawnTransit(way) : null;
-        var m = truckWaits ? null : Machine(s.Logistics, way);
+        var truck = truckWaits ? s.Fleet.SpawnTransit(way) : null!;
+        var m = truckWaits ? null! : Machine(s.Logistics, way);
         int ticks = 0;
         for (; ticks < 9000 && !(truckWaits ? truck.TransitArrived : m.Arrived); ticks++) { s.Logistics.Update(4d / 30); s.Fleet.Update(1d / 30); }
         Assert.True(truckWaits ? truck.TransitArrived : m.Arrived, truckWaits ? $"truck {truck.RoutePosition:F2} {truck.TrafficReason} {truck.TrafficWait:F0}" : $"machine {m.PathPosition:F2} {m.Blocked:F0}");

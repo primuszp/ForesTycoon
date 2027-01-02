@@ -77,7 +77,7 @@ namespace ForesTycoon
             vents.Clear();
         }
 
-        internal void DrawMills(Terrain terrain,ForestryLogistics logistics,GraphicsSettings settings,double seconds=0,ForesTycoon.Rules.PresentationProfile profile=null,float alpha=1)
+        internal void DrawMills(Terrain terrain,ForestryLogistics logistics,GraphicsSettings settings,double seconds,ForesTycoon.Rules.PresentationProfile profile=null,float alpha=1)
         {
             Smoke.Clear();
             if (logistics == null) return;
